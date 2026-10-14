@@ -1,0 +1,134 @@
+# murmur v1 spec
+
+murmur is a headless voice-note vault. A client records a thought and sends the audio. The server stores it, transcribes it, classifies it, and links it to related notes. Any client can read the vault back over HTTP or MCP.
+
+Decisions referenced as D-n live in [decisions.md](./decisions.md).
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Workspace | One vault. One SQLite database and one audio directory (D-7). |
+| Note | One captured recording plus everything derived from it. |
+| Capture | The source facts of a note: audio bytes and device metadata. Immutable (D-5). |
+| Derivation | A transcript, title, tag set, or link computed from a capture by a named model and version. |
+| Device | A client that holds a device token for one workspace (D-9). |
+| Operator | The person who runs the server and uses the CLI. |
+
+## Capabilities
+
+Every row is one contract with one handler, projected to every listed surface (D-3).
+
+| Name | HTTP | Surfaces | Milestone | Notes |
+| --- | --- | --- | --- | --- |
+| `captureNote` | `POST /notes` (raw `audio/wav` body, other fields in the query) | HTTP, MCP, CLI | built | Idempotent by `idempotencyKey` (D-6). Enqueues processing. |
+| `getNote` | `GET /notes/:noteId` | HTTP, MCP, CLI | built | Capture, state, transcript, title, summary, tags. |
+| `listNotes` | `POST /listNotes` | HTTP, MCP, CLI | built | Keyset paging by `(receivedAt, id)`, limit 1–100. |
+| `getNoteAudio` | `GET /notes/:noteId/audio` (raw `audio/wav`) | HTTP, MCP, CLI | built | Original recording. |
+| `searchNotes` | `GET /search?query=&limit=` | HTTP, MCP, CLI | built | FTS5 with stemming and prefix match (D-14). |
+| `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
+| `revokeDevice` | none | CLI | built | Approval-gated. |
+| `listDevices` | none | CLI | built | Read-only. |
+| `reprocessNote` | `POST /notes/:noteId/reprocess` | HTTP, CLI, MCP | not built | Re-run derivations with current models. |
+| `noteNeighbors` | `GET /notes/:noteId/neighbors` | HTTP, CLI, MCP | not built | Stored edges only; needs link derivation (D-14). |
+| `exportVault` | none | CLI | not built | Obsidian Markdown export (D-15). |
+
+Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, `NoteNotFound`, `UnsupportedAudio`, `AudioTooLarge`, `WorkspaceNotFound`, `Unauthenticated`, `VaultUnavailable`.
+
+## Ports (owned by `packages/core`)
+
+| Port | Job | Self-host adapter | Cloud adapter (M4) |
+| --- | --- | --- | --- |
+| `Vault` | Store and read notes, derivations, devices for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
+| `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
+| `Transcriber` | Audio bytes to text with language and model id | `packages/transcribe` OpenAI-compatible | Workers AI |
+| `Classifier` | Transcript to title, tags, summary | `packages/classify` on `effect/ai` | same |
+
+Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.
+
+## Data model (one workspace database)
+
+```
+notes            id (UUIDv7) PK, idempotency_key UNIQUE, device_id,
+                 recorded_at, received_at, audio_key, content_type,
+                 byte_length, sha256
+note_states      note_id FK, state, attempt, failure, changed_at
+                 (append-only receipts; latest row is current state)
+transcripts      id PK, note_id FK, text, language, model, created_at
+classifications  id PK, note_id FK, title, summary, model, created_at
+note_tags        note_id FK, tag, classification_id FK
+links            from_note FK, to_note FK, kind (tag|similar), weight,
+                 model, created_at
+notes_fts        FTS5(note_id UNINDEXED, title, transcript)
+devices          id PK, name, token_sha256, created_at, revoked_at
+```
+
+- `notes` holds source facts only (D-5). Everything else is derived and carries its model.
+- The current derivation is the newest row per note. Old rows stay for comparison and rollback.
+- Reads are bounded: every list has a limit and a keyset cursor (`bound-every-read`).
+
+## Lifecycle (M2)
+
+```
+captured ──▶ transcribing ──▶ classifying ──▶ linking ──▶ ready
+                 │                 │              │
+                 └────────┬────────┴──────────────┘
+                          ▼
+                      retrying ──(attempts left)──▶ previous state
+                          │
+                          └──(exhausted)──▶ failed
+```
+
+- XState owns states; `fromEffect` actors do the work (D-12).
+- Each transition appends a `note_states` row before the next actor starts.
+- A missing transcriber leaves notes in `captured`; capture still succeeds (D-5).
+
+## Workspace layout on disk (self-host)
+
+```
+<MURMUR_DATA_DIR>/
+  workspaces/
+    <workspaceId>/
+      vault.sqlite
+      audio/<noteId>.wav            (UUIDv7 ids sort by time)
+```
+
+## Configuration (declared in `.env.schema`)
+
+| Variable                     | Default     | Used by                    |
+| ---------------------------- | ----------- | -------------------------- |
+| `MURMUR_DATA_DIR`            | `./data`    | vault, audio               |
+| `MURMUR_HOST`                | `127.0.0.1` | `serve` (D-16)             |
+| `MURMUR_PORT`                | `3000`      | `serve`                    |
+| `MURMUR_WORKSPACE`           | `default`   | CLI and MCP operator calls |
+| `MURMUR_TRANSCRIBER_URL`     | unset (off) | transcribe (M2)            |
+| `MURMUR_TRANSCRIBER_API_KEY` | unset       | transcribe (M2), sensitive |
+| `MURMUR_TRANSCRIBER_MODEL`   | `whisper-1` | transcribe (M2)            |
+| `MURMUR_CLASSIFIER_URL`      | unset (off) | classify (M3)              |
+| `MURMUR_CLASSIFIER_API_KEY`  | unset       | classify (M3), sensitive   |
+| `MURMUR_CLASSIFIER_MODEL`    | unset       | classify (M3)              |
+
+## Status
+
+| Milestone | Scope | State |
+| --- | --- | --- |
+| M0 | Template cut, docs, core contracts and ports, SQLite vault, filesystem archive, capture/get/list over CLI, HTTP, MCP | done |
+| M1 | Raw audio upload, device tokens, `--host`, admin capabilities, `getNoteAudio`, Dockerfile | done |
+| M2 | Transcriber port and OpenAI-compatible adapter, lifecycle machine with persisted states and boot-time resume | done, no retries |
+| M3 | Classifier port and adapter, tags, FTS5 `searchNotes` | done; links and `noteNeighbors` not built |
+| M4 | Cloud: Worker, Durable Object vault, R2 archive, Workers AI, root D1 + Better Auth, Alchemy Stack | not started (`apps/infra` is an empty Stack) |
+
+## Known gaps
+
+- No automatic retries. A failed note stays `failed`; there is no `reprocessNote` yet.
+- Boot-time resume scans the configured workspace only, and capped at 100 notes.
+- The device-token hash is compared as a plain string; the secret is 256 bits so timing attacks are not practical, but a constant-time compare is a cheap hardening.
+- MCP and CLI run as the configured workspace without authentication; they are local operator surfaces.
+- Device management is CLI-only by design (D-18).
+- Cloud pieces (Durable Object vault, R2, Workers AI, tenancy) are designed behind the ports but not written.
+
+## Open questions
+
+- Should a device be able to read the vault, or only capture? Default: capture-only tokens; a `read` scope later.
+- Does the ESP32 need streaming upload for long recordings, or is one body per recording enough? Measure memory on the device first.
+- Embeddings for similarity: local model or API? Decide in M3 with a measurement.

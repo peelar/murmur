@@ -1,9 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off asyncFunction:off newPromise:off globalTimers:off -- Black-box tests of the built binary: they spawn dist/cli.js as a child process and assert on stdout, stderr, and exit codes. Node built-ins and a Promise-based stdio conversation are the right tools at that boundary, so the Effect-native diagnostics are off here.
 import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
-import { CallEntrySchema, OutcomeSchema } from "@rat-stack/devtools";
 import { Schema } from "effect";
 
 const cliDir = path.resolve(import.meta.dirname, "..");
@@ -12,7 +13,9 @@ const repoRoot = path.resolve(cliDir, "../..");
 
 const cliPath = path.join(cliDir, "dist", "cli.js");
 
-const readmePath = path.join(repoRoot, "README.md");
+const dataDirectory = mkdtempSync(path.join(tmpdir(), "murmur-e2e-"));
+
+const cliEnvironment = { ...process.env, MURMUR_DATA_DIR: dataDirectory };
 
 const decodeOpenApi = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -35,17 +38,6 @@ const decodeJsonRpcResponse = Schema.decodeUnknownSync(
   Schema.fromJsonString(JsonRpcResponse)
 );
 
-const decodeDevtoolsCall = Schema.decodeUnknownSync(
-  Schema.Struct({
-    structuredContent: Schema.Struct({
-      result: Schema.Struct({
-        entries: Schema.Array(CallEntrySchema),
-        matched: Schema.Int,
-      }),
-    }),
-  })
-);
-
 const decodeToolsList = Schema.decodeUnknownSync(
   Schema.Struct({
     tools: Schema.Array(
@@ -63,16 +55,17 @@ const runCli = (arguments_: readonly string[]) =>
   spawnSync(process.execPath, [cliPath, ...arguments_], {
     cwd: repoRoot,
     encoding: "utf-8",
+    env: cliEnvironment,
   });
 
 const mcpConversation = async (
-  messages: readonly object[],
-  flags: readonly string[] = []
+  messages: readonly object[]
 ): Promise<(typeof JsonRpcResponse.Type)[]> =>
   // oxlint-disable-next-line promise/avoid-new -- A child process conversation has no library Promise to return.
   await new Promise<(typeof JsonRpcResponse.Type)[]>((resolve, reject) => {
-    const child = spawn(process.execPath, [cliPath, "mcp", ...flags], {
+    const child = spawn(process.execPath, [cliPath, "mcp"], {
       cwd: repoRoot,
+      env: cliEnvironment,
       stdio: ["pipe", "pipe", "pipe"],
     });
 
@@ -122,44 +115,24 @@ describe("built CLI", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("USAGE");
-    expect(result.stdout).not.toContain("registerInterest");
 
-    for (const name of ["stats", "catalog", "openapi", "serve", "mcp"]) {
+    for (const name of [
+      "captureNote",
+      "getNote",
+      "listNotes",
+      "openapi",
+      "serve",
+      "mcp",
+    ]) {
       expect(result.stdout).toContain(name);
     }
   });
 
-  it("prints human-readable stats without --json", () => {
-    const result = runCli(["stats", readmePath]);
+  it("lists an empty vault", () => {
+    const result = runCli(["listNotes", "--limit", "5"]);
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain(readmePath);
-    expect(result.stdout).toMatch(/words:\s+\d+/u);
-  });
-
-  it("prints JSON stats and exits cleanly", () => {
-    const result = runCli(["stats", readmePath, "--json"]);
-
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain(`"path": "${readmePath}"`);
-    expect(result.stdout).toMatch(/"words": \d+/u);
-  });
-
-  it("reports the typed failure and exits one for a missing file", () => {
-    const result = runCli(["stats", "this-file-does-not-exist.txt"]);
-
-    expect(result.status).toBe(1);
-    expect(`${result.stdout}${result.stderr}`).toContain(
-      "Could not read this-file-does-not-exist.txt"
-    );
-  });
-
-  it("prints the catalog as TypeScript declarations", () => {
-    const result = runCli(["catalog", "--types"]);
-
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("declare const tools: {");
-    expect(result.stdout).toContain("readonly inspectFile: (input:");
+    expect(result.stdout).toContain('"notes": []');
   });
 
   it("prints an OpenAPI document with one path per capability", () => {
@@ -167,51 +140,12 @@ describe("built CLI", () => {
 
     expect(result.status).toBe(0);
     const document = decodeOpenApi(result.stdout);
-    expect(document.paths["/inspectFile"]?.post).toBeDefined();
+    expect(document.paths["/notes"]?.post).toBeDefined();
+    expect(document.paths["/notes/{noteId}"]?.get).toBeDefined();
   });
 });
 
-const initialize = [
-  {
-    id: 1,
-    jsonrpc: "2.0",
-    method: "initialize",
-    params: {
-      capabilities: {},
-      clientInfo: { name: "e2e", version: "0.0.0" },
-      protocolVersion: "2025-06-18",
-    },
-  },
-  { jsonrpc: "2.0", method: "notifications/initialized" },
-] as const;
-
 describe("built MCP server", () => {
-  it("runs a program against the capabilities in code mode", async () => {
-    const responses = await mcpConversation(
-      [
-        ...initialize,
-        {
-          id: 2,
-          jsonrpc: "2.0",
-          method: "tools/call",
-          params: {
-            arguments: {
-              code: `const stats = await tools.inspectFile({ path: ${JSON.stringify(readmePath)} }); return stats.lines > 10;`,
-            },
-            name: "execute",
-          },
-        },
-      ],
-      ["--code-mode"]
-    );
-
-    const call = responses.find((response) => response.id === 2);
-    expect(call?.error).toBeUndefined();
-    expect(call?.result).toMatchObject({
-      structuredContent: { logs: [], result: true },
-    });
-  });
-
   it("lists the capabilities as tools over stdio", async () => {
     const responses = await mcpConversation([
       {
@@ -233,46 +167,10 @@ describe("built MCP server", () => {
     const result = decodeToolsList(listing?.result);
 
     const tool = result.tools.find(
-      (candidate) => candidate.name === "inspectFile"
+      (candidate) => candidate.name === "listNotes"
     );
 
     expect(tool).toBeDefined();
     expect(tool?.annotations?.readOnlyHint).toBe(true);
-  });
-
-  it("records calls and answers rat_list_calls with --devtools", async () => {
-    const responses = await mcpConversation(
-      [
-        ...initialize,
-        {
-          id: 2,
-          jsonrpc: "2.0",
-          method: "tools/call",
-          params: {
-            arguments: {
-              code: `await tools.inspectFile({ path: ${JSON.stringify(readmePath)} }); return await tools.rat_list_calls({});`,
-            },
-            name: "execute",
-          },
-        },
-      ],
-      ["--devtools", "--code-mode"]
-    );
-
-    const call = responses.find((response) => response.id === 2);
-    expect(call?.error).toBeUndefined();
-
-    const { structuredContent } = decodeDevtoolsCall(call?.result);
-    const { entries, matched } = structuredContent.result;
-    const [entry] = entries;
-
-    expect(matched).toBe(1);
-    expect(entry).toMatchObject({
-      capability: "inspectFile",
-      input: { path: readmePath },
-    });
-    expect(
-      entry !== undefined && OutcomeSchema.guards.Succeeded(entry.outcome)
-    ).toBe(true);
   });
 });

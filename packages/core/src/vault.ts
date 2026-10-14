@@ -1,0 +1,100 @@
+import { Context, Data } from "effect";
+import type { Effect, Option } from "effect";
+
+import type { Classification } from "./classifier.js";
+import type { Device, DeviceId, DeviceRecord } from "./device.js";
+import type {
+  IdempotencyKey,
+  NewCapture,
+  Note,
+  NoteCursor,
+  NoteId,
+  NotePage,
+  NoteState,
+} from "./note.js";
+import type { Transcription } from "./transcriber.js";
+import type { VaultUnavailable } from "./vault-unavailable.js";
+import type { WorkspaceId } from "./workspace.js";
+
+export interface NoteStateChange {
+  readonly at: number;
+  readonly attempt: number;
+  readonly failure: string | null;
+  readonly state: NoteState;
+}
+
+export type RecordedCapture = Data.TaggedEnum<{
+  Duplicate: { readonly note: Note };
+  Recorded: { readonly note: Note };
+}>;
+
+export const recordedCapture = Data.taggedEnum<RecordedCapture>();
+
+export class Vault extends Context.Service<
+  Vault,
+  {
+    readonly recordCapture: (
+      workspace: WorkspaceId,
+      capture: NewCapture
+    ) => Effect.Effect<RecordedCapture, VaultUnavailable>;
+    readonly findByIdempotencyKey: (
+      workspace: WorkspaceId,
+      key: IdempotencyKey
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly getNote: (
+      workspace: WorkspaceId,
+      id: NoteId
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly registerDevice: (
+      workspace: WorkspaceId,
+      device: Omit<DeviceRecord, "revokedAt">
+    ) => Effect.Effect<void, VaultUnavailable>;
+    readonly findDevice: (
+      workspace: WorkspaceId,
+      id: DeviceId
+    ) => Effect.Effect<Option.Option<DeviceRecord>, VaultUnavailable>;
+    readonly revokeDevice: (
+      workspace: WorkspaceId,
+      id: DeviceId,
+      at: number
+    ) => Effect.Effect<boolean, VaultUnavailable>;
+    readonly listDevices: (
+      workspace: WorkspaceId
+    ) => Effect.Effect<readonly Device[], VaultUnavailable>;
+    readonly findAudioKey: (
+      workspace: WorkspaceId,
+      id: NoteId
+    ) => Effect.Effect<Option.Option<string>, VaultUnavailable>;
+    readonly recordState: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      change: NoteStateChange
+    ) => Effect.Effect<void, VaultUnavailable>;
+    readonly saveTranscript: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      transcription: Transcription,
+      at: number
+    ) => Effect.Effect<void, VaultUnavailable>;
+    readonly saveClassification: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      classification: Classification,
+      at: number
+    ) => Effect.Effect<void, VaultUnavailable>;
+    readonly findUnfinished: (
+      workspace: WorkspaceId,
+      limit: number
+    ) => Effect.Effect<readonly NoteId[], VaultUnavailable>;
+    readonly search: (
+      workspace: WorkspaceId,
+      query: string,
+      limit: number
+    ) => Effect.Effect<readonly Note[], VaultUnavailable>;
+    readonly listNotes: (
+      workspace: WorkspaceId,
+      limit: number,
+      after: Option.Option<NoteCursor>
+    ) => Effect.Effect<NotePage, VaultUnavailable>;
+  }
+>()("@murmur/core/Vault") {}

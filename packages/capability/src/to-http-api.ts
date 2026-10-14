@@ -10,6 +10,7 @@ import {
   HttpApiError,
   HttpApiGroup,
   HttpApiMiddleware,
+  HttpApiSchema,
   OpenApi,
 } from "effect/http-api";
 
@@ -28,6 +29,7 @@ import type {
   OutputOf,
   PathParamNames,
   PlainSchema,
+  RawBodyFieldOf,
 } from "./contract.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
 import type { RequirementsOf } from "./to-toolkit.js";
@@ -126,6 +128,16 @@ type RestFieldsOf<C, Path extends string> = Omit<
   PathParamNames<Path>
 >;
 
+type QueryFieldsOf<C, Route extends HttpRoute> = Omit<
+  InputOf<C>["fields"],
+  PathParamNames<Route["path"]> | RawBodyFieldOf<Route>
+>;
+
+type RawBodySchemaOf<
+  C,
+  Route extends HttpRoute,
+> = InputOf<C>["fields"][RawBodyFieldOf<Route> & keyof InputOf<C>["fields"]];
+
 type RoutedEndpointOf<
   C,
   Route extends HttpRoute,
@@ -136,12 +148,16 @@ type RoutedEndpointOf<
   [PathParamNames<Route["path"]>] extends [never]
     ? never
     : Schema.Struct<ParamFieldsOf<C, Route["path"]>>,
-  Route["method"] extends BodyMethod
-    ? never
-    : Schema.Struct<RestFieldsOf<C, Route["path"]>>,
-  Route["method"] extends BodyMethod
-    ? Schema.Struct<RestFieldsOf<C, Route["path"]>>
-    : never,
+  [RawBodyFieldOf<Route>] extends [never]
+    ? Route["method"] extends BodyMethod
+      ? never
+      : Schema.Struct<RestFieldsOf<C, Route["path"]>>
+    : Schema.Struct<QueryFieldsOf<C, Route>>,
+  [RawBodyFieldOf<Route>] extends [never]
+    ? Route["method"] extends BodyMethod
+      ? Schema.Struct<RestFieldsOf<C, Route["path"]>>
+      : never
+    : RawBodySchemaOf<C, Route>,
   never,
   OutputOf<C>,
   FailureOf<C> | typeof HttpApiError.BadRequestNoContent
@@ -297,6 +313,17 @@ export interface HttpApiProjection<
   readonly openApi: () => OpenApi.OpenAPISpec;
 }
 
+const rawBytes = (contentType: string) =>
+  Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array({ contentType }));
+
+const requestSchemas = (http: HttpRoute, input: Schema.Top) => {
+  if (http.body !== undefined) {
+    return { payload: rawBytes(http.body.contentType), query: input };
+  }
+
+  return BODY_METHODS.has(http.method) ? { payload: input } : { query: input };
+};
+
 const routedEndpoint = (
   contract: AnyContract,
   http: HttpRoute,
@@ -317,20 +344,35 @@ const routedEndpoint = (
     Object.entries(fields).filter(([name]) => names.includes(name))
   );
 
+  const rawField = http.body?.field;
+
+  if (rawField !== undefined && !Object.hasOwn(fields, rawField)) {
+    throw new Error(
+      `toHttpApi: ${contract.name}'s raw body names ${rawField}, which is not an input field`
+    );
+  }
+
   const input =
-    names.length === 0
+    names.length === 0 && rawField === undefined
       ? contract.input
       : Schema.Struct(
           Object.fromEntries(
-            Object.entries(fields).filter(([name]) => !names.includes(name))
+            Object.entries(fields).filter(
+              ([name]) => !names.includes(name) && name !== rawField
+            )
           )
         );
+
+  const success =
+    http.response === undefined
+      ? contract.output
+      : rawBytes(http.response.contentType);
 
   return route(http.method)(contract.name, http.path, {
     error,
     params: names.length === 0 ? undefined : Schema.Struct(params),
-    success: contract.output,
-    ...(BODY_METHODS.has(http.method) ? { payload: input } : { query: input }),
+    success,
+    ...requestSchemas(http, input),
   });
 };
 
@@ -346,6 +388,19 @@ const inputOf = (
 ): Effect.Effect<unknown, HttpApiError.HttpApiSchemaError> => {
   if (contract.http === undefined) {
     return Effect.succeed(request.payload);
+  }
+
+  const rawField = contract.http.body?.field;
+
+  if (rawField !== undefined) {
+    return HttpApiError.HttpApiSchemaError.wrap(
+      "Params",
+      Schema.decodeEffect(Schema.toType(contract.input))({
+        ...request.params,
+        ...request.query,
+        [rawField]: request.payload,
+      })
+    );
   }
 
   const parts = BODY_METHODS.has(contract.http.method)
@@ -379,7 +434,7 @@ const provideMiddleware = (
   index: number
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/provide/${String(index)}`,
+    `@murmur/capability/${id}/provide/${String(index)}`,
     { error: hook.failure }
   );
 
@@ -409,7 +464,7 @@ const refusalMiddleware = (
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/decode-refusal`
+    `@murmur/capability/${id}/decode-refusal`
   );
 
   const layer = HttpApiMiddleware.layerSchemaErrorTransform(key, (refusal) =>

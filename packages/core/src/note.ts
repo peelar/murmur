@@ -1,0 +1,85 @@
+import { Schema } from "effect";
+
+export const NoteIdSchema = Schema.String.check(Schema.isUUID(7)).pipe(
+  Schema.brand("NoteId")
+);
+
+export type NoteId = typeof NoteIdSchema.Type;
+
+export const IdempotencyKeySchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("IdempotencyKey")
+);
+
+export type IdempotencyKey = typeof IdempotencyKeySchema.Type;
+
+export const AudioContentTypeSchema = Schema.Literals(["audio/wav"]);
+
+export type AudioContentType = typeof AudioContentTypeSchema.Type;
+
+export const MAX_AUDIO_BYTES = 32 * 1024 * 1024;
+
+export const EpochMillis = Schema.Int.check(
+  Schema.isBetween({ maximum: 8_640_000_000_000_000, minimum: 0 })
+);
+
+export const NoteStateSchema = Schema.Literals([
+  "captured",
+  "transcribing",
+  "classifying",
+  "linking",
+  "ready",
+  "retrying",
+  "failed",
+]);
+
+export type NoteState = typeof NoteStateSchema.Type;
+
+export const NoteSchema = Schema.Struct({
+  byteLength: Schema.Int,
+  contentType: AudioContentTypeSchema,
+  deviceId: Schema.NullOr(Schema.String),
+  id: NoteIdSchema,
+  idempotencyKey: IdempotencyKeySchema,
+  receivedAt: EpochMillis,
+  recordedAt: EpochMillis,
+  sha256: Schema.String,
+  state: NoteStateSchema,
+  summary: Schema.NullOr(Schema.String),
+  tags: Schema.Array(Schema.String),
+  title: Schema.NullOr(Schema.String),
+  transcript: Schema.NullOr(Schema.String),
+});
+
+export type Note = typeof NoteSchema.Type;
+
+export const NoteCursorSchema = Schema.Struct({
+  id: NoteIdSchema,
+  receivedAt: EpochMillis,
+});
+
+export type NoteCursor = typeof NoteCursorSchema.Type;
+
+export const NotePageSchema = Schema.Struct({
+  next: Schema.NullOr(NoteCursorSchema),
+  notes: Schema.Array(NoteSchema),
+});
+
+export type NotePage = typeof NotePageSchema.Type;
+
+export const PageLimit = Schema.Int.check(
+  Schema.isBetween({ maximum: 100, minimum: 1 })
+);
+
+export const NewCaptureSchema = Schema.Struct({
+  audioKey: Schema.String,
+  byteLength: Schema.Int,
+  contentType: AudioContentTypeSchema,
+  deviceId: Schema.NullOr(Schema.String),
+  id: NoteIdSchema,
+  idempotencyKey: IdempotencyKeySchema,
+  receivedAt: EpochMillis,
+  recordedAt: EpochMillis,
+  sha256: Schema.String,
+});
+
+export type NewCapture = typeof NewCaptureSchema.Type;

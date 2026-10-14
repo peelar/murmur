@@ -1,0 +1,188 @@
+import { NodeServices } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
+import { localAudioArchiveLayer } from "@murmur/audio";
+import {
+  Classifier,
+  ClassificationFailed,
+  CurrentWorkspace,
+  getNote,
+  IdempotencyKeySchema,
+  captureNote,
+  NoteProcessor,
+  ProcessingSteps,
+  searchNotes,
+  Transcriber,
+  TranscriptionFailed,
+  WorkspaceIdSchema,
+} from "@murmur/core";
+import type { NoteId } from "@murmur/core";
+import { localVaultLayer } from "@murmur/vault";
+import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+
+const workspace = Schema.decodeSync(WorkspaceIdSchema)("pipeline");
+
+const key = Schema.decodeSync(IdempotencyKeySchema)(
+  "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
+);
+
+const wav = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]);
+
+const workingTranscriber = Layer.succeed(Transcriber, {
+  enabled: true,
+  transcribe: () =>
+    Effect.succeed({
+      language: "en",
+      model: "fake-stt",
+      text: "remember to plant tomatoes along the south fence",
+    }),
+});
+
+const workingClassifier = Layer.succeed(Classifier, {
+  classify: () =>
+    Effect.succeed({
+      model: "fake-llm",
+      summary: "Where the tomatoes go.",
+      tags: ["Garden Plans", "garden plans", "  ", "Tomatoes!"],
+      title: "Tomato planting",
+    }),
+  enabled: true,
+});
+
+const brokenTranscriber = Layer.succeed(Transcriber, {
+  enabled: true,
+  transcribe: () =>
+    Effect.fail(new TranscriptionFailed({ reason: "provider is down" })),
+});
+
+const brokenClassifier = Layer.succeed(Classifier, {
+  classify: () =>
+    Effect.fail(new ClassificationFailed({ reason: "model overloaded" })),
+  enabled: true,
+});
+
+const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
+  Layer.unwrap(
+    Effect.gen(function* provisionVault() {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped();
+
+      const foundations = Layer.mergeAll(
+        localVaultLayer({ directory }),
+        localAudioArchiveLayer({ directory }),
+        providers
+      );
+
+      return NoteProcessor.layer.pipe(
+        Layer.provideMerge(ProcessingSteps.layer),
+        Layer.provideMerge(foundations),
+        Layer.provideMerge(
+          Layer.succeed(CurrentWorkspace, { deviceId: null, id: workspace })
+        )
+      );
+    })
+  ).pipe(Layer.provideMerge(NodeServices.layer));
+
+const capture = captureNote.handler({
+  audio: wav,
+  contentType: "audio/wav",
+  idempotencyKey: key,
+  recordedAt: 1_760_000_000_000,
+});
+
+const untilSettled = (noteId: NoteId) =>
+  getNote.handler({ noteId }).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("20 millis"),
+      until: (note) => note.state === "ready" || note.state === "failed",
+    }),
+    Effect.timeout("15 seconds")
+  );
+
+it.live("turns a capture into a titled, tagged, searchable note", () =>
+  Effect.gen(function* fullPipeline() {
+    const { note } = yield* capture;
+    const settled = yield* untilSettled(note.id);
+
+    expect(settled.state).toBe("ready");
+    expect(settled.transcript).toBe(
+      "remember to plant tomatoes along the south fence"
+    );
+    expect(settled.title).toBe("Tomato planting");
+    expect(settled.summary).toBe("Where the tomatoes go.");
+    expect(settled.tags).toEqual(["garden-plans", "tomatoes"]);
+
+    const byStem = yield* searchNotes.handler({
+      limit: 10,
+      query: "planting tomato",
+    });
+
+    const byPrefix = yield* searchNotes.handler({ limit: 10, query: "fen" });
+    const miss = yield* searchNotes.handler({ limit: 10, query: "spaceship" });
+
+    const hostile = yield* searchNotes.handler({
+      limit: 10,
+      query: '"; DROP TABLE notes; -- (',
+    });
+
+    expect(byStem.notes.map((found) => found.id)).toEqual([note.id]);
+    expect(byPrefix.notes.map((found) => found.id)).toEqual([note.id]);
+    expect(miss.notes).toEqual([]);
+    expect(hostile.notes).toEqual([]);
+  }).pipe(
+    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+  )
+);
+
+it.live(
+  "keeps the recording and records the failure when transcription fails",
+  () =>
+    Effect.gen(function* transcriptionFails() {
+      const { note } = yield* capture;
+      const settled = yield* untilSettled(note.id);
+
+      expect(settled.state).toBe("failed");
+      expect(settled.byteLength).toBe(wav.byteLength);
+      expect(settled.transcript).toBeNull();
+    }).pipe(
+      Effect.provide(
+        vaultFor(Layer.merge(brokenTranscriber, workingClassifier))
+      )
+    )
+);
+
+it.live("keeps the transcript when classification fails", () =>
+  Effect.gen(function* classificationFails() {
+    const { note } = yield* capture;
+    const settled = yield* untilSettled(note.id);
+
+    expect(settled.state).toBe("failed");
+    expect(settled.transcript).toBe(
+      "remember to plant tomatoes along the south fence"
+    );
+    expect(settled.title).toBeNull();
+
+    const found = yield* searchNotes.handler({ limit: 10, query: "tomatoes" });
+
+    expect(found.notes.map((hit) => hit.id)).toEqual([note.id]);
+  }).pipe(
+    Effect.provide(vaultFor(Layer.merge(workingTranscriber, brokenClassifier)))
+  )
+);
+
+it.live(
+  "leaves notes captured, not failed, when no transcriber is configured",
+  () =>
+    Effect.gen(function* noTranscriber() {
+      const { note } = yield* capture;
+      yield* Effect.sleep("200 millis");
+      const later = yield* getNote.handler({ noteId: note.id });
+
+      expect(later.state).toBe("captured");
+    }).pipe(
+      Effect.provide(
+        vaultFor(
+          Layer.merge(Transcriber.disabledLayer, Classifier.disabledLayer)
+        )
+      )
+    )
+);

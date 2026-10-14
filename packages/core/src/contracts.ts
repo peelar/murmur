@@ -1,334 +1,130 @@
-import { defineContract } from "@rat-stack/capability/contract";
+import { defineContract } from "@murmur/capability/contract";
 import { Schema } from "effect";
 
-import { AssetReadError } from "./asset-read-error.js";
+import { ArchiveUnavailable } from "./archive-unavailable.js";
+import { AudioTooLarge } from "./audio-too-large.js";
+import { DeviceIdSchema, DeviceNameSchema, DeviceSchema } from "./device.js";
+import { EmptyAudio } from "./empty-audio.js";
+import { NoteNotFound } from "./note-not-found.js";
 import {
-  CafeNewsList,
-  CafeNewsQuery,
-  CafeProjectList,
-  CafeProjectQuery,
-} from "./cafe.js";
-import { NoPath } from "./no-path.js";
-import { FileStatsError, FileStatsSchema } from "./stats.js";
-import { UnknownPage } from "./unknown-page.js";
-import { UnknownPrompt } from "./unknown-prompt.js";
+  AudioContentTypeSchema,
+  EpochMillis,
+  IdempotencyKeySchema,
+  NoteIdSchema,
+  NotePageSchema,
+  NoteSchema,
+  PageLimit,
+} from "./note.js";
+import { VaultUnavailable } from "./vault-unavailable.js";
 
-export {
-  getFlagContract,
-  listFlagsContract,
-  setFlagContract,
-} from "./flag-contracts.js";
-
-export { UnknownPrompt } from "./unknown-prompt.js";
-
-export { AssetReadError } from "./asset-read-error.js";
-
-export {
-  CAFE_DIVERSITY_PENALTY,
-  CAFE_FRESHNESS_HOURS,
-  CafeAuthor,
-  CafeData,
-  CafeEngagement,
-  CafeLetter,
-  CafeNewsItem,
-  CafeNewsKind,
-  CafeNewsList,
-  CafeNewsQuery,
-  CafeNewsSort,
-  CafeProject,
-  CafeProjectList,
-  CafeProjectQuery,
-  CafeProjectSort,
-  CafeReply,
-  CafeSignal,
-  CafeStackEvidence,
-  CafeStory,
-  CafeThread,
-  GithubLogin,
-  HttpsUrl,
-  IsoDate,
-  OneLine,
-  RankedCafeNewsItem,
-  RepoName,
-  ReplyText,
-  XHandle,
-  XStatusUrl,
-  cafeDomain,
-  cafeLetterInitial,
-  cafeLetters,
-  cafeNewsScore,
-  cafeRankedAt,
-  cafeSignalWeights,
-  cafeSignals,
-  filterCafeProjects,
-  githubProfileUrl,
-  rankCafeNews,
-  selectCafeNews,
-  selectCafeProjects,
-  sortCafeNewsNewest,
-  sortCafeProjects,
-  verifiedLetters,
-  xProfileUrl,
-} from "./cafe.js";
-
-export type {
-  CafeDataValue,
-  CafeEngagementValue,
-  CafeLetterValue,
-  CafeNewsItemValue,
-  CafeNewsKindValue,
-  CafeProjectValue,
-  CafeSignalValue,
-  IsoDateValue,
-  RankedCafeNewsItemValue,
-} from "./cafe.js";
-
-export {
-  CardSchema,
-  ConceptProgressSchema,
-  LearnContextSchema,
-  LearnDepthSchema,
-  LearnEventSchema,
-  LearnPreferencesSchema,
-  ProgressSchema,
-} from "./learn-model.js";
-
-export {
-  learnCardContract,
-  learnDeckContract,
-  learnNextContract,
-  learnPreferencesContract,
-  learnRecordContract,
-  learnSetPreferencesContract,
-} from "./learn-contracts.js";
-
-export {
-  learnFeedbackContract,
-  learnFeedbackPollContract,
-  learnFeedbackStartContract,
-} from "./learn-feedback.js";
-
-export { NoPath } from "./no-path.js";
-
-export { UnknownPage } from "./unknown-page.js";
-
-const ContentKind = Schema.Literals(["law", "skill", "lore", "prompt"]);
-
-export const SearchMatch = Schema.Struct({
-  description: Schema.String,
-  digest: Schema.String,
-  excerpt: Schema.String,
-  id: Schema.String,
-  kind: ContentKind,
-  routePath: Schema.String,
-  score: Schema.Finite,
-  title: Schema.String,
+export const CaptureResult = Schema.Struct({
+  duplicate: Schema.Boolean,
+  note: NoteSchema,
 });
 
-export const SearchOutput = Schema.Struct({
-  matches: Schema.Array(SearchMatch),
-  total: Schema.Finite,
+export const captureNoteContract = defineContract("captureNote", {
+  annotations: { idempotent: true },
+  description:
+    "Store one voice recording as a new note. Replaying the same idempotencyKey returns the existing note and writes nothing.",
+  failure: Schema.Union([
+    AudioTooLarge,
+    EmptyAudio,
+    ArchiveUnavailable,
+    VaultUnavailable,
+  ]),
+  http: {
+    body: { contentType: "audio/wav", field: "audio" },
+    method: "POST",
+    path: "/notes",
+  },
+  input: Schema.Struct({
+    audio: Schema.Uint8Array,
+    contentType: AudioContentTypeSchema,
+    idempotencyKey: IdempotencyKeySchema.annotate({
+      description: "UUID the device generates once per recording",
+    }),
+    recordedAt: EpochMillis.annotate({
+      description: "Device clock at the start of the recording, epoch ms",
+    }),
+  }),
+  output: CaptureResult,
 });
 
-export const ReadOutput = Schema.Struct({
-  description: Schema.String,
-  digest: Schema.String,
-  id: Schema.String,
-  kind: ContentKind,
-  routePath: Schema.String,
-  sourcePath: Schema.String,
-  text: Schema.String,
-  title: Schema.String,
-});
-
-export class ResourceNotFound extends Schema.TaggedError<ResourceNotFound>()(
-  "ResourceNotFound",
-  {
-    id: Schema.String,
-    message: Schema.String,
-  }
-) {}
-
-export const LoreGroup = Schema.Literals([
-  "idea",
-  "concept",
-  "source",
-  "person",
-  "system",
-]);
-
-export const LorePageReference = Schema.Struct({
-  group: Schema.String,
-  id: Schema.String,
-  title: Schema.String,
-  url: Schema.String,
-});
-
-export const LoreNode = Schema.Struct({
-  description: Schema.String,
-  group: LoreGroup,
-  id: Schema.String,
-  slug: Schema.String,
-  terms: Schema.Array(Schema.String),
-  title: Schema.String,
-  url: Schema.String,
-});
-
-export const LoreEdgeKind = Schema.Literals(["link", "citation", "mention"]);
-
-export const LoreEdge = Schema.Struct({
-  excerpt: Schema.optional(Schema.String),
-  from: LorePageReference,
-  kind: LoreEdgeKind,
-  to: LorePageReference,
-});
-
-export const BacklinksOutput = Schema.Struct({
-  backlinks: Schema.Array(
-    Schema.Struct({
-      kind: LoreEdgeKind,
-      page: LorePageReference,
-    })
-  ),
-});
-
-export const NeighborsOutput = Schema.Struct({
-  neighbors: Schema.Array(
-    Schema.Struct({
-      distance: Schema.Finite,
-      node: LoreNode,
-    })
-  ),
-});
-
-export const MentionsOutput = Schema.Struct({
-  mentions: Schema.Array(
-    Schema.Struct({
-      excerpt: Schema.String,
-      page: LorePageReference,
-    })
-  ),
-});
-
-export const LorePathOutput = Schema.Struct({
-  edges: Schema.Array(LoreEdge),
-  nodes: Schema.Array(LoreNode),
-});
-
-export const backlinksContract = defineContract("backlinks", {
+export const getNoteContract = defineContract("getNote", {
   annotations: { idempotent: true, readOnly: true },
-  description: "List pages that link to or mention one lore page",
-  failure: Schema.Union([UnknownPage, AssetReadError]),
-  input: Schema.Struct({ slug: Schema.String }),
-  output: BacklinksOutput,
+  description: "Read one note by id",
+  failure: Schema.Union([NoteNotFound, VaultUnavailable]),
+  http: { method: "GET", path: "/notes/:noteId" },
+  input: Schema.Struct({ noteId: NoteIdSchema }),
+  output: NoteSchema,
 });
 
-export const neighborsContract = defineContract("neighbors", {
+export const listNotesContract = defineContract("listNotes", {
   annotations: { idempotent: true, readOnly: true },
   description:
-    "List lore pages within one or two incoming or outgoing graph hops",
-  failure: Schema.Union([UnknownPage, AssetReadError]),
+    "List notes newest first. Pass the returned next cursor to read the following page.",
+  failure: VaultUnavailable,
   input: Schema.Struct({
-    depth: Schema.Literals([1, 2]),
-    slug: Schema.String,
+    after: Schema.optional(
+      Schema.Struct({ id: NoteIdSchema, receivedAt: EpochMillis })
+    ),
+    limit: PageLimit,
   }),
-  output: NeighborsOutput,
+  output: NotePageSchema,
 });
 
-export const mentionsContract = defineContract("mentions", {
+export const getNoteAudioContract = defineContract("getNoteAudio", {
   annotations: { idempotent: true, readOnly: true },
+  description: "Read the original recording of a note",
+  failure: Schema.Union([NoteNotFound, ArchiveUnavailable, VaultUnavailable]),
+  http: {
+    method: "GET",
+    path: "/notes/:noteId/audio",
+    response: { contentType: "audio/wav" },
+  },
+  input: Schema.Struct({ noteId: NoteIdSchema }),
+  output: Schema.Uint8Array,
+});
+
+export const issueDeviceTokenContract = defineContract("issueDeviceToken", {
   description:
-    "Find unlinked mentions of one lore page and show their excerpts",
-  failure: Schema.Union([UnknownPage, AssetReadError]),
-  input: Schema.Struct({ slug: Schema.String }),
-  output: MentionsOutput,
-});
-
-export const pathContract = defineContract("path", {
-  annotations: { idempotent: true, readOnly: true },
-  description: "Find the shortest undirected chain between two lore pages",
-  failure: Schema.Union([UnknownPage, NoPath, AssetReadError]),
-  input: Schema.Struct({ from: Schema.String, to: Schema.String }),
-  output: LorePathOutput,
-});
-
-export const inspectFileContract = defineContract("inspectFile", {
-  annotations: { idempotent: true, readOnly: true },
-  description: "Count bytes, characters, words, and lines in a file",
-  failure: FileStatsError,
-  input: Schema.Struct({
-    path: Schema.String.annotate({ description: "File to inspect" }),
+    "Register a device and mint its bearer token. The token is shown once and cannot be recovered.",
+  failure: VaultUnavailable,
+  input: Schema.Struct({ name: DeviceNameSchema }),
+  needsApproval: true,
+  output: Schema.Struct({
+    deviceId: DeviceIdSchema,
+    token: Schema.String,
+    workspace: Schema.String,
   }),
-  output: FileStatsSchema,
 });
 
-export const PromptSlug = Schema.String.check(
-  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
-);
-
-export const PromptSummary = Schema.Struct({
-  credit: Schema.String,
-  description: Schema.String.check(Schema.isPattern(/\S/u)),
-  slug: PromptSlug,
-  title: Schema.String.check(Schema.isPattern(/\S/u)),
+export const revokeDeviceContract = defineContract("revokeDevice", {
+  annotations: { destructive: true, idempotent: true },
+  description: "Revoke a device so its token stops working",
+  failure: VaultUnavailable,
+  input: Schema.Struct({ deviceId: DeviceIdSchema }),
+  needsApproval: true,
+  output: Schema.Struct({ revoked: Schema.Boolean }),
 });
 
-export const Prompt = Schema.Struct({
-  ...PromptSummary.fields,
-  body: Schema.String.check(Schema.isPattern(/\S/u)),
-});
-
-export const listPromptsContract = defineContract("listPrompts", {
+export const listDevicesContract = defineContract("listDevices", {
   annotations: { idempotent: true, readOnly: true },
-  description: "List copyable rat-stack agent prompts",
-  failure: AssetReadError,
+  description: "List registered devices, including revoked ones",
+  failure: VaultUnavailable,
   input: Schema.Struct({}),
-  output: Schema.Struct({ prompts: Schema.Array(PromptSummary) }),
+  output: Schema.Struct({ devices: Schema.Array(DeviceSchema) }),
 });
 
-export const getPromptContract = defineContract("getPrompt", {
-  annotations: { idempotent: true, readOnly: true },
-  description: "Read one complete rat-stack agent prompt by slug",
-  failure: Schema.Union([UnknownPrompt, AssetReadError]),
-  input: Schema.Struct({ slug: PromptSlug }),
-  output: Prompt,
-});
-
-export const listCafeNewsContract = defineContract("listCafeNews", {
+export const searchNotesContract = defineContract("searchNotes", {
   annotations: { idempotent: true, readOnly: true },
   description:
-    "List reviewed CAFE stack news: Cloudflare, Alchemy, Foldkit and Effect releases, posts, videos, launches and X threads. Sort by rank (engagement signals with a freshness decay) or newest, and filter by kind.",
-  failure: AssetReadError,
-  input: CafeNewsQuery,
-  output: CafeNewsList,
-});
-
-export const listCafeProjectsContract = defineContract("listCafeProjects", {
-  annotations: { idempotent: true, readOnly: true },
-  description:
-    "List reviewed projects built on the CAFE stack, with per-letter stack evidence. Filter to projects that use every given letter and sort by last update or stars.",
-  failure: AssetReadError,
-  input: CafeProjectQuery,
-  output: CafeProjectList,
-});
-
-export const searchContract = defineContract("search", {
-  annotations: { idempotent: true, readOnly: true },
-  description:
-    "Search rat-stack repository law and skills. Returns stable resource ids for read.",
-  failure: AssetReadError,
+    "Full-text search over transcripts, titles, summaries, and tags. Words match by stem, and the last word matches as a prefix.",
+  failure: VaultUnavailable,
+  http: { method: "GET", path: "/search" },
   input: Schema.Struct({
-    limit: Schema.optional(Schema.Finite),
-    query: Schema.String,
+    limit: PageLimit,
+    query: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   }),
-  output: SearchOutput,
-});
-
-export const readContract = defineContract("read", {
-  annotations: { idempotent: true, readOnly: true },
-  description:
-    "Read one exact rat-stack law or skill document by the resource id returned from search.",
-  failure: Schema.Union([ResourceNotFound, AssetReadError]),
-  input: Schema.Struct({ id: Schema.String }),
-  output: ReadOutput,
+  output: Schema.Struct({ notes: Schema.Array(NoteSchema) }),
 });

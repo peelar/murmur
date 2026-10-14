@@ -17,6 +17,7 @@
           "effect/http/HttpClientRequest",
           "effect/http/HttpClientResponse",
           "effect/http/HttpRouter",
+          "effect/http/HttpServerRequest",
           "effect/http/HttpServer"
         ]
       }

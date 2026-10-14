@@ -1,0 +1,147 @@
+# Decision log
+
+Each entry records one decision, the rule that drove it, and what would reverse it. Newest last. Status is `accepted`, `proposed` (needs a spike or owner input), or `superseded by D-n`.
+
+## D-1 Build on a vendored rat-stack clone
+
+- Status: accepted (2026-10-14)
+- Decision: clone `joelhooks/rat-stack`, keep its history, rename the remote to `upstream`, and cut what murmur does not use. Do not hand-scaffold.
+- Why: the fence (oxlint plugins, anti-slop rules, `@effect/tsgo` diagnostics, lefthook, agent hooks) is most of the value and cannot be reproduced faithfully by hand.
+- Kept: `packages/capability` (contract, implement, CLI/HTTP/MCP projections), `packages/core` (reference slice), `apps/cli`, `apps/infra`, `scripts/` lint plugins, `tools/oxlint/anti-slop`, the playbooks in `skills/`.
+- Cut: `apps/site`, `apps/web` (Foldkit), `packages/{auth,database,deploy,check-harness,events,flags,intake-live,learn,lore,subscriber-delivery,code-snippets,devtools}`, code mode, RPC projections, the Pi harness, the publish workflow, rat-stack's `.brain/` content.
+- Reverse when: never wholesale; pull individual upstream fixes with `git fetch upstream`.
+
+## D-2 Toolchain is rat-stack's floor
+
+- Status: accepted
+- pnpm `11.3.0` workspaces + Turborepo, Node `>=24.18`, TypeScript 7 + `@effect/tsgo`, Effect `4.0.0`, XState `6.0.0-alpha.65` + `@xstate/effect`, Alchemy `2.0.0-beta.83`, Oxlint/Ultracite/Oxfmt, Vitest + `@effect/vitest`, varlock. Exact pins.
+- Rejected: Bun, Hono, oRPC, zod, Vercel AI SDK, Drizzle in callers. Each one bypasses a rat-stack rule (install story, `no-hand-rolled-surface`, Schema-is-the-contract, `no-core-adapters`).
+
+## D-3 One contract, every surface
+
+- Status: accepted
+- Every action is a capability: `defineContract` + `implement`, projected to HTTP (OpenAPI generated), MCP (stdio), and CLI. No hand-written routes or tools.
+- HTTP is the device surface. MCP lets an agent read the vault. CLI is the operator surface.
+- Admin actions (create workspace, issue and revoke device tokens) are approval-gated capabilities mounted only on the CLI, as rat-stack does with `setFlag`.
+
+## D-4 Raw audio bodies are a capability projection feature
+
+- Status: accepted, implemented (2026-10-14)
+- As built: a contract's `http` route may declare `body: { field, contentType }` (that input field is the raw request body, the other fields become query parameters) and `response: { contentType }` (the output is raw bytes). The projection wraps the field in `HttpApiSchema.asUint8Array`, so contracts stay transport-neutral and core never imports `effect/http-api`. A first draft annotated the schema inside the contract; the `no-core-adapters` lint rule rejected it.
+- Decision: extend `HttpRoute` in `packages/capability` with an optional raw body: one `Uint8Array` input field becomes the request body with a declared content type; the other input fields become query parameters. The HTTP projection builds it with `HttpApiSchema.asUint8Array`. MCP and CLI see the same field as base64 and a file path.
+- Device call: `POST /notes?recordedAt=…&idempotencyKey=…` with `Content-Type: audio/wav` and the WAV bytes as the body.
+- Why: an ESP32 should stream bytes, not base64 JSON. A hand-rolled route would break D-3.
+- Rejected: two-step upload URL (two round trips, and the second step is still a non-capability route); base64 JSON (memory on the device).
+- This is murmur's first deliberate change to an upstream rat-stack package. Record it in `PROVENANCE.md` when it lands.
+
+## D-5 Capture first, shape later
+
+- Status: accepted
+- Persist the audio and the device metadata before any processing. A capture never fails because transcription, classification, or linking fails.
+- Source facts (system of record): audio bytes, device id, device-reported `recordedAt`, server `receivedAt`, content type, byte length, SHA-256.
+- Derived copies (rebuildable): transcript, title, tags, links, search index. Each carries the model and version that produced it. `reprocessNote` rebuilds them.
+- Principles: `name-the-system-of-record`, `no-dual-writes`, `validate-before-durable-write`.
+
+## D-6 Captures are idempotent by device key
+
+- Status: accepted
+- The device sends an `idempotencyKey` (UUID it generates once per recording). The workspace store keeps it unique. A replay returns the existing note with `duplicate: true` and writes nothing.
+- Why: devices retry on flaky Wi-Fi. Principle `make-operations-idempotent`.
+
+## D-7 One SQLite database per workspace, behind a job-shaped port
+
+- Status: accepted
+- Core owns the `Vault` port. Its operations take a `WorkspaceId` explicitly.
+- `packages/vault` implements the port once against Effect's `SqlClient` (SQLite dialect) with `effect/sql` migrations. No Drizzle: Effect ships SQLite drivers for both runtimes we need.
+- Self-host vendor: `@effect/sql-sqlite-node`, one file per workspace at `<dataDir>/workspaces/<id>/vault.sqlite`, opened lazily and kept in an `RcMap` with an idle timeout.
+- Cloud vendor (M4): one Durable Object per workspace using `@effect/sql-sqlite-do`; the Worker-side `Vault` routes each call to the workspace's Durable Object. One writer per partition comes for free.
+- Rejected: a workspace-scoped service provided per request through `LayerMap.get` (needs a request `Scope`, and `aroundHandlers` cannot remove a requirement at the type level); D1 per workspace (account database limits, no co-located compute).
+- Reverse when: a workspace outgrows one SQLite file (not plausible for personal notes).
+
+## D-8 No root database for self-hosting
+
+- Status: accepted
+- Self-host needs no cross-workspace registry. Workspaces are directories. Device tokens name their workspace (D-9).
+- Cloud (M4) adds a root D1 database for people, workspace membership, and Better Auth sessions, reusing rat-stack's upstream `packages/database` and `packages/auth` cartridges.
+
+## D-9 Device tokens carry their workspace
+
+- Status: accepted
+- Format: `mm1.<workspaceId>.<deviceId>.<secret>`. The server parses the token with Schema, opens that workspace, and compares SHA-256 of the secret with the stored hash in its `devices` table.
+- The CLI mints tokens (`issueDeviceToken`, approval-gated). The secret is shown once.
+- Why: no root database on self-host (D-8), and the same token routes to a Durable Object in the cloud.
+
+## D-10 Transcription goes through one OpenAI-compatible adapter first
+
+- Status: accepted
+- Core owns the `Transcriber` port. The first adapter calls an OpenAI-compatible `/v1/audio/transcriptions` endpoint through Effect `HttpClient`, with status checks and Schema decoding at the adapter boundary.
+- One adapter covers hosted APIs (OpenAI, Groq) and self-hosted servers (faster-whisper / speaches, whisper.cpp server). The URL, key, and model are config.
+- Cloud (M4) adds a Workers AI adapter.
+
+## D-11 Audio format is fixed on the device
+
+- Status: accepted
+- v1 accepts `audio/wav`, 16 kHz, mono, 16-bit PCM. Other content types fail as `UnsupportedAudio` at the boundary.
+- Why: no transcoding on the server (no ffmpeg in Workers). Opus can come later if the transcriber accepts it directly.
+
+## D-12 Processing is a lifecycle machine with persisted state
+
+- Status: accepted, implemented without retries (2026-10-14)
+- As built: `transcribing → classifying → finishing → ready | failed` in `packages/core/src/process-machine.ts` with `fromEffect` actors over a `ProcessingSteps` service. Each step writes its state row to the workspace database before it starts. A bounded in-process queue (`NoteProcessor`) runs one note at a time. `serve` re-enqueues up to 100 unfinished notes at boot (a boot-time scan, not a request path). Not built: `retrying`, `linking`, automatic backoff.
+- Original design: `captured → transcribing → classifying → linking → ready`, with `retrying` and a terminal `failed`. XState owns the states; `fromEffect` actors call `Transcriber`, `Classifier`, and `Vault`.
+- The workspace store records each transition (an execution receipt). On boot, the server resumes every note not in `ready` or `failed`, with bounded concurrency.
+- Cloud (M4): a Durable Object alarm drives the same machine.
+
+## D-13 Classification is an OpenAI-compatible HTTP adapter behind a port
+
+- Status: accepted, implemented; supersedes the `effect/ai` plan (2026-10-14)
+- Core owns the `Classifier` port (title, summary, tags). `packages/classify` posts a chat completion with `response_format: json_object` through Effect `HttpClient`, checks the status, and decodes the verdict with Schema. Ollama, Groq, and OpenAI all work by URL.
+- Why not `effect/ai`: it needs an extra provider package and unstable APIs for one JSON call. Reverse when structured output across providers becomes a real need.
+- Tags are normalised in core (`normalizeTags`: lowercase slugs, at most 8, deduplicated), so the adapter stays dumb.
+
+## D-14 Links are derived at write time; reads stay bounded
+
+- Status: search implemented; links not built (2026-10-14)
+- As built: FTS5 (`porter unicode61`) over title, summary, transcript, and tags, reindexed inside the same transaction as each derivation write. Queries are reduced to quoted words, the last as a prefix, so user input cannot inject FTS syntax. There is one derivation row per note (a reprocess overwrites), not the history the spec first described.
+- Not built: similarity and shared-tag edges, `noteNeighbors`.
+- Edges: shared tag, and semantic similarity. Similar-note edges are computed when a note reaches `linking` and stored with a bounded neighbour count. Reads never scan the whole vault.
+- Full-text search uses SQLite FTS5. Check FTS5 support in Durable Object SQLite before M4.
+- Principle: `bound-every-read`. Measure before choosing the neighbour count; until then it is a labelled guess.
+
+## D-15 Obsidian is an export, not a store
+
+- Status: accepted (later)
+- A capability renders the vault as Markdown files with `[[links]]` and audio attachments. The database stays the system of record.
+
+## D-16 Self-host binds beyond localhost
+
+- Status: accepted, implemented (2026-10-14): `serve --host`, default `127.0.0.1`; every HTTP route needs a device token; the Docker image serves on `0.0.0.0`. MCP (stdio) and the CLI are operator surfaces and run as the configured workspace without a token.
+- rat-stack binds `serve` to `127.0.0.1` and requires sign-off to widen it. murmur's product is a LAN server for devices, so `serve` takes `--host`. Every HTTP capability except health requires a device token once auth lands (M1). Until then `serve` stays on localhost.
+- Put TLS in front with a reverse proxy (Caddy) on self-host. The ESP32 client must pin or trust that certificate.
+
+## D-17 pnpm version drift on this machine
+
+- Status: superseded by D-20
+- The repo pins pnpm `11.3.0`. This machine runs `11.25.0`, and npm registry DNS is blocked locally, so pnpm cannot fetch the pinned version. Run installs with `--pm-on-fail=warn` until the registry is reachable; then run `pnpm install` with the pinned version and commit the lockfile it writes.
+
+## D-18 Admin capabilities exist only on the CLI
+
+- Status: accepted, implemented
+- `issueDeviceToken`, `revokeDevice`, and `listDevices` are approval-gated capabilities mounted on the CLI only (`--yes` skips the prompt). The HTTP and MCP surfaces project `noteCapabilities` alone, so a leaked device token cannot mint tokens. Same pattern as upstream's `setFlag`.
+
+## D-19 Upstream lint rules for removed features are deleted
+
+- Status: accepted (2026-10-14)
+- Removed with their tests and config entries: `no-devtools-in-production`, `no-code-snippets-in-runtime`, `flag-removal-date`, `learn-snippet-idiom`, `audited-content-regex`. Each guarded code murmur no longer has. The remaining fence is untouched. This is the keep-or-cut rule, not a loosening.
+
+## D-20 Toolchain on this machine
+
+- Status: accepted; supersedes D-17
+- npm failed intermittently because the DHCP-assigned first DNS server (`192.168.0.78`) is dead; the router resolves fine. Run the pinned pnpm with `mise x pnpm@11.3.0 -- pnpm …`; nested pnpm calls from Turborepo reject any other version.
+
+## D-21 Prepare the source repository for publication
+
+- Status: accepted (2026-10-14)
+- Decision: keep upstream history and license notices, remove the inherited CAFE submission templates, and replace CI’s removed `sources:fetch` command with environment-schema validation. Exclude local environment files from Git and Docker contexts while retaining `.env.schema`.
+- Why: publication should expose murmur’s supported workflow, preserve attribution, and omit local credentials and vault data. Public documentation distinguishes built features from planned work.
+- Reverse when: a murmur-specific submission workflow or a test requiring fetched source objects is introduced.

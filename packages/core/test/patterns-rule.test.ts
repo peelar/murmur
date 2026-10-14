@@ -3,7 +3,6 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -22,8 +21,6 @@ const plugin = path.join(repoRoot, "scripts/oxlint-plugin-patterns.ts");
 const rules = [
   "rat-stack-patterns/acquire-release-constructs-in-acquire-body",
   "rat-stack-patterns/contract-binding-matches-name",
-  "rat-stack-patterns/flag-removal-date",
-  "rat-stack-patterns/learn-snippet-idiom",
   "rat-stack-patterns/no-module-level-mutable-state",
   "rat-stack-patterns/no-shared-pending-cache",
   "rat-stack-patterns/watch-effect-actors",
@@ -80,24 +77,6 @@ const eagerAcquire = "Build the resource inside acquire";
 const moduleState = "Module-level let and var are shared by every request";
 
 describe("rat-stack pattern rules", () => {
-  it("rejects missing removal dates through direct, aliased, and namespace declarations", () => {
-    const message = "Declare removeBy as a YYYY-MM-DD literal";
-
-    for (const source of [
-      'defineFlag("test", Schema.Boolean, { default: false, owner: "test" });',
-      'import { defineFlag as flag } from "@rat-stack/core/flags"; flag("test", Schema.Boolean, { default: false, owner: "test" });',
-      'import * as flags from "@rat-stack/flags"; flags.defineFlag("test", Schema.Boolean, { default: false, owner: "test", removeBy: "soon" });',
-    ]) {
-      expectRule(lintFixture("packages/core/src", source), message);
-    }
-
-    expect(
-      lintFixture(
-        "packages/core/src",
-        'defineFlag("test", Schema.Boolean, { default: false, owner: "test", removeBy: "2027-01-01" });'
-      ).status
-    ).toBe(0);
-  });
   it("turns every pattern rule on in the repo config", () => {
     const configSource = readFileSync(
       path.join(repoRoot, "oxlint.config.ts"),
@@ -289,40 +268,6 @@ describe("rat-stack pattern rules", () => {
     );
 
     expect(result.status).toBe(0);
-  });
-
-  it("flags a primitive service provided with provideService in a learn snippet", () => {
-    const primitive =
-      'import { Context, Effect } from "effect";\n\nexport class Greeting extends Context.Service<Greeting, string>()("Greeting") {}\n\nexport const main = Effect.gen(function* greet() { return yield* Greeting; }).pipe(Effect.provideService(Greeting, "hi"));\n';
-
-    const snippet = lintFixture(".brain/data/learn-cards", primitive);
-
-    const runtime = lintFixture("packages/core/src", primitive);
-
-    expectRuleSoft(snippet, "Shape the service as operations");
-    expectRuleSoft(snippet, "Give the service a namespaced key");
-    expectRuleSoft(snippet, "Attach static readonly layer");
-    expectRuleSoft(snippet, "Provide the service's static layer at the edge");
-    expect.soft(runtime.status).toBe(0);
-  });
-
-  it("accepts every learn card snippet in the repo", () => {
-    const directory = path.join(repoRoot, ".brain/data/learn-cards");
-
-    const snippets = readdirSync(directory).filter((file) =>
-      file.endsWith(".ts")
-    );
-
-    expect(snippets.length).toBeGreaterThan(0);
-
-    for (const file of snippets) {
-      const result = lintFixture(
-        ".brain/data/learn-cards",
-        readFileSync(path.join(directory, file), "utf-8")
-      );
-
-      expect.soft(result.output, file).not.toContain("learn-snippet-idiom");
-    }
   });
 
   it("flags an Effect-backed actor that is never watched", () => {

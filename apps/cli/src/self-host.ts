@@ -1,0 +1,109 @@
+import { localAudioArchiveLayer } from "@murmur/audio";
+import { openAiClassifierLayer } from "@murmur/classify";
+import {
+  Classifier,
+  ConfigService,
+  CurrentWorkspace,
+  NoteProcessor,
+  ProcessingSteps,
+  Transcriber,
+  WorkspaceIdSchema,
+} from "@murmur/core";
+import type { WorkspaceId } from "@murmur/core";
+import { openAiTranscriberLayer } from "@murmur/transcribe";
+import { localVaultLayer } from "@murmur/vault";
+import type { Redacted } from "effect";
+import { Config, Effect, Layer, Option, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+
+export const DEFAULT_WORKSPACE =
+  Schema.decodeSync(WorkspaceIdSchema)("default");
+
+export interface ProviderOptions {
+  readonly apiKey: Redacted.Redacted | undefined;
+  readonly baseUrl: string;
+  readonly model: string;
+}
+
+const provider = (prefix: string, defaultModel: string) =>
+  Config.all({
+    apiKey: Config.Redacted(`${prefix}_API_KEY`).pipe(Config.option),
+    baseUrl: Config.String(`${prefix}_URL`).pipe(Config.option),
+    model: Config.String(`${prefix}_MODEL`).pipe(
+      Config.withDefault(defaultModel)
+    ),
+  }).pipe(
+    Config.map(({ apiKey, baseUrl, model }) =>
+      baseUrl.pipe(
+        Option.map((url): ProviderOptions => ({
+          apiKey: Option.getOrUndefined(apiKey),
+          baseUrl: url,
+          model,
+        }))
+      )
+    )
+  );
+
+export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
+  "@murmur/cli/SelfHostConfig",
+  {
+    classifier: provider("MURMUR_CLASSIFIER", "gpt-4o-mini"),
+    directory: Config.String("MURMUR_DATA_DIR").pipe(
+      Config.withDefault("./data")
+    ),
+    transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
+    workspace: Config.schema(WorkspaceIdSchema, "MURMUR_WORKSPACE").pipe(
+      Config.withDefault(DEFAULT_WORKSPACE)
+    ),
+  }
+) {}
+
+export interface SelfHostOptions {
+  readonly classifier?: Option.Option<ProviderOptions> | undefined;
+  readonly directory: string;
+  readonly transcriber?: Option.Option<ProviderOptions> | undefined;
+  readonly workspace: WorkspaceId;
+}
+
+const transcriberLayerFor = (options: Option.Option<ProviderOptions>) =>
+  Option.match(options, {
+    onNone: () => Transcriber.disabledLayer,
+    onSome: (configured) =>
+      openAiTranscriberLayer(configured).pipe(
+        Layer.provide(FetchHttpClient.layer)
+      ),
+  });
+
+const classifierLayerFor = (options: Option.Option<ProviderOptions>) =>
+  Option.match(options, {
+    onNone: () => Classifier.disabledLayer,
+    onSome: (configured) =>
+      openAiClassifierLayer(configured).pipe(
+        Layer.provide(FetchHttpClient.layer)
+      ),
+  });
+
+export const selfHostLayer = (options: SelfHostOptions) => {
+  const foundations = Layer.mergeAll(
+    localVaultLayer({ directory: options.directory }),
+    localAudioArchiveLayer({ directory: options.directory }),
+    transcriberLayerFor(options.transcriber ?? Option.none()),
+    classifierLayerFor(options.classifier ?? Option.none())
+  );
+
+  const processing = NoteProcessor.layer.pipe(
+    Layer.provideMerge(ProcessingSteps.layer),
+    Layer.provideMerge(foundations)
+  );
+
+  return Layer.merge(
+    processing,
+    Layer.succeed(CurrentWorkspace, { deviceId: null, id: options.workspace })
+  );
+};
+
+export const selfHostFromConfig = Layer.unwrap(
+  Effect.gen(function* readSelfHostConfig() {
+    return selfHostLayer(yield* SelfHostConfig);
+  })
+).pipe(Layer.provide(SelfHostConfig.layer));

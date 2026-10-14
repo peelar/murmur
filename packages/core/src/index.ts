@@ -1,51 +1,126 @@
-export { joinInterest, JoinInterest } from "./join-interest.js";
-
 export { AppConfig } from "./app-config.js";
+
+export { AudioArchive, type StoredAudio } from "./audio-archive.js";
+
+export {
+  adminCapabilities,
+  capabilities,
+  noteCapabilities,
+} from "./capabilities.js";
+
+export { authenticateBearer } from "./authenticate.js";
+
+export {
+  DeviceIdSchema,
+  DeviceNameSchema,
+  DeviceRecordSchema,
+  DeviceSchema,
+  type Device,
+  type DeviceId,
+  type DeviceRecord,
+} from "./device.js";
+
+export {
+  bearerToken,
+  formatDeviceToken,
+  parseDeviceToken,
+  type ParsedDeviceToken,
+} from "./device-token.js";
+
+export { sha256Hex } from "./digest.js";
+
+export { Unauthenticated, UnauthenticatedResponse } from "./unauthenticated.js";
+
+export { captureNote } from "./capture-note.js";
 
 export { ConfigService } from "./config-service.js";
 
-export { FileInspector } from "./file-inspector.js";
-
 export {
-  ReadOutput,
-  ResourceNotFound,
-  SearchMatch,
-  SearchOutput,
-  inspectFileContract,
-  readContract,
-  searchContract,
+  CaptureResult,
+  captureNoteContract,
+  getNoteAudioContract,
+  getNoteContract,
+  issueDeviceTokenContract,
+  listDevicesContract,
+  revokeDeviceContract,
+  searchNotesContract,
+  listNotesContract,
 } from "./contracts.js";
 
-export { capabilities, inspectFile } from "./inspect-file.js";
+export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 
-export { PromptLibrary, getPrompt, listPrompts } from "./prompts.js";
+export { getNote } from "./get-note.js";
 
-export { CafeDataError } from "./cafe-data-error.js";
+export { getNoteAudio } from "./get-note-audio.js";
 
-export { CafeDataInvalid } from "./cafe-data-invalid.js";
+export { listNotes } from "./list-notes.js";
 
-export {
-  CafeDirectory,
-  cafeNewsFile,
-  cafeProjectsFile,
-  decodeCafeData,
-  decodeCafeEntries,
-  describeCafeDataError,
-  listCafeNews,
-  listCafeProjects,
-} from "./cafe-directory.js";
+export { searchNotes } from "./search-notes.js";
+
+export { Classifier, type Classification } from "./classifier.js";
+
+export { ClassificationFailed } from "./classification-failed.js";
+
+export { NoteProcessor } from "./note-processor.js";
 
 export {
-  inspectMachine,
-  runInspectMachine,
-  type InspectOutcome,
-} from "./inspect-machine.js";
+  processMachine,
+  processOutcome,
+  runProcessMachine,
+  type ProcessOutcome,
+} from "./process-machine.js";
+
+export { ProcessingFailed } from "./processing-failed.js";
+
+export { ProcessingSteps, type NoteRef } from "./processing-steps.js";
+
+export { MAX_TAGS, normalizeTags } from "./tags.js";
+
+export { Transcriber, type Transcription } from "./transcriber.js";
+
+export { TranscriptionFailed } from "./transcription-failed.js";
 
 export {
-  FileStatsError,
-  FileStatsSchema,
-  formatFileStats,
-  summarizeBytes,
-  summarizeText,
-  type FileStats,
-} from "./stats.js";
+  AudioContentTypeSchema,
+  EpochMillis,
+  IdempotencyKeySchema,
+  MAX_AUDIO_BYTES,
+  NewCaptureSchema,
+  NoteCursorSchema,
+  NoteIdSchema,
+  NotePageSchema,
+  NoteSchema,
+  NoteStateSchema,
+  PageLimit,
+  type AudioContentType,
+  type IdempotencyKey,
+  type NewCapture,
+  type Note,
+  type NoteCursor,
+  type NoteId,
+  type NotePage,
+  type NoteState,
+} from "./note.js";
+
+export { ArchiveUnavailable } from "./archive-unavailable.js";
+
+export { AudioTooLarge } from "./audio-too-large.js";
+
+export { EmptyAudio } from "./empty-audio.js";
+
+export { NoteNotFound } from "./note-not-found.js";
+
+export { VaultUnavailable } from "./vault-unavailable.js";
+
+export {
+  recordedCapture,
+  Vault,
+  type NoteStateChange,
+  type RecordedCapture,
+} from "./vault.js";
+
+export {
+  CurrentWorkspace,
+  WorkspaceIdSchema,
+  type WorkspaceId,
+} from "./workspace.js";

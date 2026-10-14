@@ -1,17 +1,12 @@
-import { toCommand } from "@rat-stack/capability";
-import { formatFileStats, inspectFile } from "@rat-stack/core";
-import { setFlag } from "@rat-stack/core/flag-write-capabilities";
+import { toCommand } from "@murmur/capability";
+import { CurrentWorkspace, NoteProcessor } from "@murmur/core";
 import { Console, Effect, Layer } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { intakeCommand } from "./intake.js";
 import {
   commandCapabilities,
-  SERVE_HOST,
-  DEVTOOLS_MCP_PATH,
-  codeMode,
-  devtoolsWebServer,
   http,
+  LOOPBACK_HOST,
   mcpServer,
   webServer,
 } from "./surfaces.js";
@@ -19,108 +14,62 @@ import { VERSION } from "./version.js";
 
 export { VERSION } from "./version.js";
 
-const capabilityCommands = commandCapabilities.map((capability) => {
-  const command =
-    capability === inspectFile
-      ? toCommand(capability, {
-          positional: ["path"],
-          render: formatFileStats,
-        }).pipe(Command.withAlias("stats"))
-      : toCommand(
-          capability,
-          capability === setFlag ? { promptForApproval: true } : undefined
-        );
-
-  return command;
-});
+const capabilityCommands = commandCapabilities.map((capability) =>
+  capability.contract.needsApproval
+    ? toCommand(capability, { promptForApproval: true })
+    : toCommand(capability)
+);
 
 const openapiCommand = Command.make("openapi", {}, () =>
   Console.log(JSON.stringify(http.openApi(), null, 2))
 ).pipe(Command.withDescription("Print the OpenAPI document for the REST API"));
 
-const devtoolsFlag = Flag.Boolean("devtools").pipe(
-  Flag.withDefault(false),
-  Flag.withDescription(
-    "Record every capability call and add the rat_* devtools tools"
-  )
-);
-
 const serveCommand = Command.make(
   "serve",
   {
-    devtools: devtoolsFlag,
+    host: Flag.String("host").pipe(
+      Flag.withDefault(LOOPBACK_HOST),
+      Flag.withDescription(
+        "Interface to bind. Every request needs a device token, so 0.0.0.0 is safe on a trusted network behind TLS"
+      )
+    ),
     port: Flag.Int("port").pipe(
       Flag.withDefault(3000),
       Flag.withDescription("TCP port to listen on")
     ),
   },
-  ({ devtools, port }) =>
-    devtools
-      ? Console.error(
-          `🐀 devtools MCP: http://${SERVE_HOST}:${port}${DEVTOOLS_MCP_PATH}`
-        ).pipe(
-          Effect.andThen(Layer.launch(devtoolsWebServer(port))),
-          Effect.orDie
-        )
-      : Layer.launch(webServer(port))
+  ({ host, port }) =>
+    Effect.gen(function* serve() {
+      const { id: workspace } = yield* CurrentWorkspace;
+
+      const resumed = yield* NoteProcessor.use((processor) =>
+        processor.resume(workspace)
+      ).pipe(Effect.orDie);
+
+      yield* Console.error(
+        `murmur: serving workspace ${workspace} on ${host}:${port}; resumed ${resumed} unfinished notes`
+      );
+
+      return yield* Layer.launch(webServer(port, host));
+    })
 ).pipe(
   Command.withDescription(
-    "Serve the REST API, /openapi.json, and /docs until interrupted; --devtools adds MCP at /__rat/mcp on 127.0.0.1"
+    "Serve the REST API, /openapi.json, and /docs until interrupted"
   )
 );
 
-const mcpCommand = Command.make(
-  "mcp",
-  {
-    codeMode: Flag.Boolean("code-mode").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription(
-        "Expose search and execute instead of one tool per capability"
-      )
-    ),
-    devtools: devtoolsFlag,
-  },
-  ({ codeMode: enabled, devtools }) => {
-    if (devtools) {
-      return enabled
-        ? Layer.launch(mcpServer.devtoolsCodeMode).pipe(Effect.orDie)
-        : Layer.launch(mcpServer.devtools).pipe(Effect.orDie);
-    }
-
-    return enabled
-      ? Layer.launch(mcpServer.codeMode).pipe(Effect.orDie)
-      : Layer.launch(mcpServer.tools).pipe(Effect.orDie);
-  }
+const mcpCommand = Command.make("mcp", {}, () =>
+  Layer.launch(mcpServer).pipe(Effect.orDie)
 ).pipe(
   Command.withDescription("Serve the capabilities as an MCP server over stdio")
 );
 
-const catalogCommand = Command.make(
-  "catalog",
-  {
-    types: Flag.Boolean("types").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription(
-        "Print the TypeScript declarations a code-mode program sees"
-      )
-    ),
-  },
-  ({ types }) =>
-    Console.log(
-      types ? codeMode.declarations : JSON.stringify(codeMode.catalog, null, 2)
-    )
-).pipe(
+export const rootCommand = Command.make("murmur").pipe(
   Command.withDescription(
-    "Print the capability catalog as JSON Schema, or as TypeScript with --types"
-  )
-);
-
-export const rootCommand = Command.make("rat-stack").pipe(
-  Command.withDescription("Agent-first file inspection: CLI, REST, and MCP"),
+    "Headless voice-memo vault: CLI, REST, and MCP over one set of capabilities"
+  ),
   Command.withSubcommands([
     ...capabilityCommands,
-    catalogCommand,
-    intakeCommand,
     openapiCommand,
     serveCommand,
     mcpCommand,

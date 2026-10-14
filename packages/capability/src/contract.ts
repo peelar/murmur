@@ -20,9 +20,20 @@ export type InputSchema = Schema.Struct<Record<string, PlainSchema>>;
 
 export type HttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 
+export interface HttpRawBody {
+  readonly contentType: string;
+  readonly field: string;
+}
+
+export interface HttpRawResponse {
+  readonly contentType: string;
+}
+
 export interface HttpRoute {
+  readonly body?: HttpRawBody;
   readonly method: HttpMethod;
   readonly path: `/${string}`;
+  readonly response?: HttpRawResponse;
 }
 
 type SegmentParam<Segment extends string> = Segment extends `:${infer Name}`
@@ -38,6 +49,12 @@ type StrayParams<Http extends HttpRoute, Input extends InputSchema> = Exclude<
   PathParamNames<Http["path"]>,
   keyof Input["fields"]
 >;
+
+export type RawBodyFieldOf<Http> = Http extends {
+  readonly body: { readonly field: infer Field extends string };
+}
+  ? Field
+  : never;
 
 export type RouteParamsCheck<
   Http,
