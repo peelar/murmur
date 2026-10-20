@@ -37,7 +37,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 
 ## Browser client
 
-`GET /` serves a notes browser using `listNotes`, `getNote`, `searchNotes`, and `getNoteAudio` under `/browser`. A trusted Tailscale Serve proxy supplies user identity; the server verifies its socket address and authenticates `MURMUR_WEB_TOKEN` against the device store on every request. The browser holds no credential. Playback uses revocable object URLs, reads remain bounded, and direct device APIs retain bearer authentication.
+`GET /` serves a small notes browser. It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, and `getNoteAudio` under `/browser`. The server authenticates its configured `MURMUR_WEB_TOKEN` after verifying the request came from the trusted local Tailscale Serve proxy with a Tailscale user identity. The browser receives no device token and uses no credential storage. Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
 
 ## Ports (owned by `packages/core`)
 
@@ -105,6 +105,7 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_HOST` | `127.0.0.1` | `serve` (D-16) |
 | `MURMUR_PORT` | `3000` | `serve` |
 | `MURMUR_WORKSPACE` | `default` | CLI and MCP operator calls |
+| `MURMUR_WEB_URL` | unset | Canonical HTTPS browser address |
 | `MURMUR_WEB_TOKEN` | unset | Server-side browser credential, sensitive |
 | `MURMUR_WEB_PROXY_ADDRESS` | `127.0.0.1` | Trusted Tailscale proxy peer |
 | `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |

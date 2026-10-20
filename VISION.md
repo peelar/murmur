@@ -4,7 +4,7 @@ murmur is a vault for spoken thoughts. Press a button, say the thing, let go. Th
 
 ## What it is
 
-- **API-first.** A small browser client lets you read transcripts and play recordings. HTTP, MCP, and the CLI expose the same capabilities. The first client is an ESP32 dictaphone; an agent reading the vault over MCP is the second.
+- **API-first.** A small browser client lets you record notes, read transcripts, and play recordings. HTTP, MCP, and the CLI expose the same capabilities. The first client is an ESP32 dictaphone; an agent reading the vault over MCP is the second.
 - **Self-hosted first.** One process, one data directory, one SQLite file per workspace. No cloud account, no root database, no external queue.
 - **Cloud-ready by construction.** Every provider sits behind a port in core. The cloud offering swaps Layers (Durable Object SQLite, R2, Workers AI) and adds tenancy through Alchemy. It never forks the domain.
 

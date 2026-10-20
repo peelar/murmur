@@ -7,16 +7,11 @@ import {
   authenticateBearer,
   CurrentWorkspace,
   noteCapabilities,
-  getNote,
-  getNoteAudio,
-  listNotes,
-  searchNotes,
   UnauthenticatedResponse,
 } from "@murmur/core";
-import { Effect, Layer, Logger } from "effect";
+import { Effect, Layer, Logger, Option } from "effect";
 import { McpServer } from "effect/ai";
-import type { HttpServerRequest } from "effect/http";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
 import { authenticateBrowser, BrowserConfig } from "./browser-auth.js";
@@ -37,45 +32,54 @@ export const http = toHttpApi("Murmur", noteCapabilities, {
   provide: [deviceAuth],
 });
 
-export const browserHttp = toHttpApi(
-  "MurmurBrowser",
-  [getNote, getNoteAudio, listNotes, searchNotes],
-  {
-    prefix: "/browser",
-    provide: [
-      {
-        failure: UnauthenticatedResponse,
-        from: authenticateBrowser,
-        tag: CurrentWorkspace,
-      },
-    ],
-  }
-);
+export const browserHttp = toHttpApi("MurmurBrowser", noteCapabilities, {
+  prefix: "/browser",
+  provide: [
+    {
+      failure: UnauthenticatedResponse,
+      from: authenticateBrowser,
+      tag: CurrentWorkspace,
+    },
+  ],
+});
 
 export const tools = toToolkit(noteCapabilities);
 
 const browserRoutes = Layer.unwrap(
   Effect.gen(function* browserRoutes() {
     const assets = yield* loadWebAssets;
+    const config = yield* BrowserConfig;
 
     return HttpRouter.addAll(
       assets.map((asset) =>
         HttpRouter.route(
           "GET",
           asset.route,
-          Effect.sync(() =>
-            HttpServerResponse.text(asset.body, {
+          Effect.gen(function* serveBrowserAsset() {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+
+            if (
+              asset.route === "/" &&
+              Option.isSome(config.publicUrl) &&
+              request.headers["x-forwarded-proto"] !== "https"
+            ) {
+              return HttpServerResponse.redirect(config.publicUrl.value, {
+                headers: { "cache-control": "no-store" },
+              });
+            }
+
+            return HttpServerResponse.text(asset.body, {
               contentType: asset.contentType,
               headers: {
                 "cache-control": "no-store",
                 "content-security-policy":
                   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-                "permissions-policy": "microphone=(), camera=()",
+                "permissions-policy": "microphone=(self), camera=()",
                 "referrer-policy": "no-referrer",
                 "x-content-type-options": "nosniff",
               },
-            })
-          )
+            });
+          })
         )
       )
     );

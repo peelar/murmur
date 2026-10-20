@@ -105,6 +105,7 @@ describe("serve", () => {
 
         const config = BrowserConfig.configLayer({
           proxyAddress: "127.0.0.1",
+          publicUrl: Option.none(),
           token: Option.some(Redacted.make(token)),
         });
 
@@ -143,6 +144,37 @@ describe("serve", () => {
           ))._tag
         ).toBe("Unauthenticated");
 
+        const browserWrite = HttpServerRequest.fromWeb(
+          new Request("http://murmur/browser/notes", {
+            headers: {
+              host: "murmur",
+              origin: "http://murmur",
+              "tailscale-user-login": "operator@example.com",
+            },
+            method: "POST",
+          })
+        ).modify({ remoteAddress: Option.some("127.0.0.1") });
+
+        const authorized = yield* authenticateBrowser(browserWrite).pipe(
+          Effect.provide(config)
+        );
+
+        expect(authorized.deviceId).toBe(deviceId);
+
+        const crossOrigin = browserWrite.modify({
+          headers: {
+            ...browserWrite.headers,
+            origin: "https://untrusted.example",
+          },
+        });
+
+        expect(
+          (yield* authenticateBrowser(crossOrigin).pipe(
+            Effect.provide(config),
+            Effect.flip
+          ))._tag
+        ).toBe("Unauthenticated");
+
         yield* revokeDevice
           .handler({ deviceId })
           .pipe(Effect.provide(Approval.allowAll));
@@ -169,6 +201,7 @@ describe("serve", () => {
           Effect.provide(
             BrowserConfig.configLayer({
               proxyAddress: "127.0.0.1",
+              publicUrl: Option.none(),
               token: Option.none(),
             })
           ),
@@ -177,7 +210,7 @@ describe("serve", () => {
 
         expect(failure._tag).toBe("Unauthenticated");
         const capture = yield* HttpClient.post("/browser/notes");
-        expect(capture.status).toBe(404);
+        expect(capture.status).toBe(401);
 
         const listing = yield* HttpClient.execute(
           HttpClientRequest.post("/browser/listNotes").pipe(

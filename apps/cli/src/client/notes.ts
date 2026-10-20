@@ -5,6 +5,7 @@ import type {
 } from "@murmur/core/contracts";
 
 import { request } from "./api.js";
+import { mountRecorder } from "./recorder.js";
 
 type Note = typeof getNoteContract.output.Type;
 
@@ -424,6 +425,12 @@ const start = () => {
     );
   }
 
+  mountRecorder((id) => {
+    selectedId = id;
+    query = "";
+    input("search").value = "";
+    void loadNotes();
+  });
   void loadNotes();
 };
 

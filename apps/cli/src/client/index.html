@@ -15,9 +15,41 @@
       >
       <div class="header-actions">
         <span id="connection">Your vault</span>
+        <button id="record-start" class="primary">Record a note</button>
       </div>
     </header>
     <main>
+      <section
+        id="recorder"
+        class="recorder-panel"
+        aria-labelledby="recorder-title"
+        hidden
+      >
+        <div class="recorder-heading">
+          <h2 id="recorder-title">New recording</h2>
+          <span id="record-time" aria-live="off">0:00</span>
+        </div>
+        <p id="record-status" role="status">Ready to record.</p>
+        <audio
+          id="record-preview"
+          controls
+          preload="metadata"
+          hidden
+          aria-label="Recording preview"
+        ></audio>
+        <div class="recorder-actions">
+          <button id="record-stop" class="primary" hidden>
+            Stop recording
+          </button>
+          <button id="record-send" class="primary" hidden>
+            Send recording
+          </button>
+          <a id="record-download" download="murmur-recording.wav" hidden
+            >Download recording</a
+          >
+          <button id="record-discard" class="quiet" hidden>Discard</button>
+        </div>
+      </section>
       <div id="workspace" class="workspace">
         <aside class="sidebar" aria-label="Notes">
           <div class="list-heading">

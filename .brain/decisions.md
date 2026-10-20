@@ -200,3 +200,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Deployment: Tailscale Serve fronts port 3000 and forwards to guest loopback. The Docker bridge gateway is the trusted proxy peer. Direct LAN callers cannot impersonate the proxy by supplying identity or forwarding headers. Keep this path private; do not configure the proxy address as an external client address.
 - Why: the operator wants the credential in environment variables, with access controlled by the existing tailnet rather than a browser-held secret. Original device APIs retain bearer authentication, and browser access cannot capture notes or manage devices.
 - Reverse when: public or per-workspace browser access requires a separate user-session capability.
+
+## D-26 Record and send notes from the browser
+
+- Status: accepted, requested by owner (2026-10-20); extends D-23 and D-24.
+- Decision: extend the server-authenticated browser projection with the existing captureNote capability. Native MediaRecorder owns microphone recording events; Web Audio converts its result to 16 kHz mono PCM WAV. No new dependency, port, durable lifecycle, or alternate writer is introduced.
+- The browser retains one unsent recording in memory for preview, download, discard, or upload retry. Generate its capture key once; retries reuse it. Stop microphone tracks after recording and release playback URLs on discard or navigation. Unsent audio does not survive closing the page.
+- Require HTTPS for microphone access. MURMUR_WEB_URL declares the canonical HTTPS address and redirects HTTP page visits. Browser writes additionally require a matching Origin. The trusted Tailscale proxy and server-held device credential still gate every browser request; the original bearer-authenticated device API is unchanged.
+- SQLite and the audio archive become authoritative when captureNote acknowledges the upload. The existing server processing machine derives transcripts afterwards. The native recorder clock stops near the duration implied by the existing 32 MiB WAV limit; conversion also checks actual output size.
+- Why: the website must be a recording client as well as a reader. Reusing captureNote preserves capture-first behavior, device attribution, and idempotency.
+- Reverse when: offline drafts, background recording, or a separate client require durable browser storage or a larger application. Keep the same capture contract.
