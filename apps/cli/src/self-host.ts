@@ -1,5 +1,11 @@
 import { localAudioArchiveLayer } from "@murmur/audio";
-import { openAiClassifierLayer } from "@murmur/classify";
+import {
+  jevClassifierLayer,
+  openAiClassifierLayer,
+  TagDefinitionsSchema,
+  TagThresholdSchema,
+} from "@murmur/classify";
+import type { JevClassifierOptions } from "@murmur/classify";
 import {
   Classifier,
   ConfigService,
@@ -44,6 +50,35 @@ const provider = (prefix: string, defaultModel: string) =>
     )
   );
 
+const jevProvider = Config.String("MURMUR_JEV_URL").pipe(
+  Config.option,
+  Config.flatMap(
+    Option.match({
+      onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
+      onSome: (baseUrl) =>
+        Config.all({
+          apiKey: Config.Redacted("MURMUR_JEV_API_KEY").pipe(
+            Config.option,
+            Config.map(Option.getOrUndefined)
+          ),
+          model: Config.String("MURMUR_JEV_MODEL").pipe(
+            Config.withDefault("jev-latest")
+          ),
+          tags: Config.schema(
+            Schema.fromJsonString(TagDefinitionsSchema),
+            "MURMUR_JEV_TAGS"
+          ),
+          threshold: Config.schema(
+            TagThresholdSchema,
+            "MURMUR_JEV_THRESHOLD"
+          ).pipe(Config.withDefault(0.5)),
+        }).pipe(
+          Config.map((configured) => Option.some({ ...configured, baseUrl }))
+        ),
+    })
+  )
+);
+
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
@@ -51,6 +86,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
+    jev: jevProvider,
     transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
     workspace: Config.schema(WorkspaceIdSchema, "MURMUR_WORKSPACE").pipe(
       Config.withDefault(DEFAULT_WORKSPACE)
@@ -61,6 +97,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
 export interface SelfHostOptions {
   readonly classifier?: Option.Option<ProviderOptions> | undefined;
   readonly directory: string;
+  readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
   readonly workspace: WorkspaceId;
 }
@@ -84,11 +121,24 @@ const classifierLayerFor = (options: Option.Option<ProviderOptions>) =>
   });
 
 export const selfHostLayer = (options: SelfHostOptions) => {
+  const textClassifier = classifierLayerFor(
+    options.classifier ?? Option.none()
+  );
+
+  const classifier = Option.match(options.jev ?? Option.none(), {
+    onNone: () => textClassifier,
+    onSome: (configured) =>
+      jevClassifierLayer(configured).pipe(
+        Layer.provide(textClassifier),
+        Layer.provide(FetchHttpClient.layer)
+      ),
+  });
+
   const foundations = Layer.mergeAll(
     localVaultLayer({ directory: options.directory }),
     localAudioArchiveLayer({ directory: options.directory }),
     transcriberLayerFor(options.transcriber ?? Option.none()),
-    classifierLayerFor(options.classifier ?? Option.none())
+    classifier
   );
 
   const processing = NoteProcessor.layer.pipe(

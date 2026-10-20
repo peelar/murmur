@@ -62,6 +62,23 @@ Audio is 16 kHz mono 16-bit PCM WAV. Without a transcriber, notes stay `captured
 
 Other surfaces: `pnpm cli mcp` serves the vault to an agent over stdio; `pnpm cli searchNotes --query tomato --limit 5` is the same capability on the command line.
 
+## Classify notes with Jev
+
+[Jev](https://docs.typesafe.ai/primitives/noul) uses TypeSafe's System One API. Configure tags with descriptions in the server environment:
+
+```sh
+export MURMUR_JEV_URL=https://api.typesafe.ai/v1
+export MURMUR_JEV_API_KEY=your-typesafe-key
+export MURMUR_JEV_TAGS='[{"name":"Family","description":"Notes about my mother, father and other relatives"},{"name":"Work","description":"Projects, colleagues and work tasks"}]'
+pnpm cli serve
+```
+
+Murmur sends the transcript and one independent yes/no question per tag. A note can match several tags or none. Names become lowercase slugs (`Family` → `family`); names that normalize to the same slug are rejected. At most eight matches are stored, ranked by probability.
+
+`MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Tag definitions are loaded at startup and apply to newly processed notes; existing notes are unchanged.
+
+With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy. Without `MURMUR_JEV_URL`, the existing classifier behaves as before. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
+
 ## Layout
 
 | Path | Package | Role |
@@ -71,7 +88,7 @@ Other surfaces: `pnpm cli mcp` serves the vault to an agent over stdio; `pnpm cl
 | `packages/vault` | `@murmur/vault` | Workspace SQLite storage |
 | `packages/audio` | `@murmur/audio` | Local audio archive |
 | `packages/transcribe` | `@murmur/transcribe` | OpenAI-compatible transcription |
-| `packages/classify` | `@murmur/classify` | OpenAI-compatible titles, summaries, and tags |
+| `packages/classify` | `@murmur/classify` | OpenAI-compatible titles and summaries; Jev tag classification |
 | `apps/cli` | `@murmur/cli` | Self-host composition root |
 | `apps/infra` | `@murmur/infra` | Alchemy Stack for the cloud offering |
 

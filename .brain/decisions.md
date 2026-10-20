@@ -164,3 +164,14 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - The self-host guest joins Tailscale as its own `murmur` node for operator access. LAN access remains available for the ESP32; tailnet access does not require a Proxmox SSH tunnel.
 - Why: the initial self-host machine has an Intel N100 and no NVIDIA GPU. Validate latency with speech on that machine before choosing a larger model or changing the adapter's three-minute timeout.
 - Reverse when: measured transcription quality or latency requires another model, accelerator, or compatible service. No core port or application dependency changes are required.
+
+## D-25 Use System One decisions for a configured tag taxonomy
+
+- Status: accepted, requested by owner (2026-10-20); extends D-13.
+- Decision: add a Jev adapter in `packages/classify` behind the existing `Classifier` port. Use TypeSafe's documented bearer-authenticated `POST /v1/systemone` protocol, not chat completions. No SDK or dependency changes are needed.
+- The operator owns tag names and descriptions in `MURMUR_JEV_TAGS`, loaded at startup. One independent Noul question per tag permits multiple matches or no match. Names must produce distinct nonempty normalized slugs. Select probabilities strictly above the configurable threshold (default 0.5), highest first, retaining the existing eight-tag limit. This threshold is an initial equal-cost decision policy, not a measured accuracy guarantee.
+- Jev does not generate strings. Alone it supplies tags with empty title and summary. When the existing text classifier is configured, retain its title and summary and replace its generated tags. Either provider failing uses the existing failed-processing receipt; source audio and the stored transcript survive.
+- SQLite remains authoritative for derived classifications; ProcessingSteps is the writer. Save the resolved Jev model from the response and adapter version `jev-tags-v1`; combined classifications identify both providers. Configuration changes affect future processing, not stored notes. Taxonomy snapshots and probabilities are not persisted by the existing port; historical taxonomy reconstruction would require an explicit schema change.
+- Keep the existing classifier's two-minute request timeout for this first adapter. No new retry, concurrency, or performance limits are introduced. Measure provider behavior before changing this policy.
+- Sources: https://docs.typesafe.ai/primitives/noul and https://api.typesafe.ai/openapi.json (checked 2026-10-20).
+- Reverse when: a different decision protocol is needed, taxonomy editing needs a workspace capability, or evaluation calls for a different match policy. Keep vendor details outside core.
