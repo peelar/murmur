@@ -1,6 +1,6 @@
 # murmur
 
-A headless vault for spoken thoughts. A client records a voice note and sends the audio; the server stores it, transcribes it, adds a title, summary, and tags. Read the vault back over HTTP or MCP.
+A vault for spoken thoughts. A client records a voice note and sends the audio; the server stores it, transcribes it, adds a title, summary, and tags. Read the vault back over HTTP or MCP.
 
 - Self-hosted first: one process, one data directory, one SQLite file per workspace.
 - Cloud-ready: every provider sits behind a port, so a Cloudflare offering (Durable Objects, R2, Workers AI) deploys through Alchemy without forking the domain.
@@ -59,6 +59,8 @@ curl -X POST "http://HOST:3000/notes?idempotencyKey=$(uuidgen)&contentType=audio
 ```
 
 Audio is 16 kHz mono 16-bit PCM WAV. Without a transcriber, notes stay `captured` and are processed the next time `serve` starts with one configured. Put a reverse proxy with TLS in front before exposing the port beyond your LAN.
+
+Open `/` to browse notes, search transcripts, and play recordings. Set `MURMUR_WEB_TOKEN` on the server and use Tailscale Serve. Set `MURMUR_WEB_PROXY_ADDRESS` to the exact proxy socket address (the bridge gateway for Docker). The browser receives no device token; direct device APIs still require bearer authentication. API documentation remains at `/docs`.
 
 Other surfaces: `pnpm cli mcp` serves the vault to an agent over stdio; `pnpm cli searchNotes --query tomato --limit 5` is the same capability on the command line.
 

@@ -175,3 +175,21 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Keep the existing classifier's two-minute request timeout for this first adapter. No new retry, concurrency, or performance limits are introduced. Measure provider behavior before changing this policy.
 - Sources: https://docs.typesafe.ai/primitives/noul and https://api.typesafe.ai/openapi.json (checked 2026-10-20).
 - Reverse when: a different decision protocol is needed, taxonomy editing needs a workspace capability, or evaluation calls for a different match policy. Keep vendor details outside core.
+
+## D-23 Serve a small notes browser with the self-host backend
+
+- Status: accepted, requested by owner (2026-10-20)
+- Decision: serve static HTML, CSS, and browser JavaScript at `/` with the existing HTTP server. Browse and search notes, read transcripts, and play recordings through the existing authenticated capability projections.
+- SQLite and the audio archive stay authoritative. The browser holds a view of one bounded page and the selected recording; capture support is extended by D-26.
+- Token placement was superseded by D-24. Recordings use revocable object URLs for playback; tokens never appear in URLs or generated assets.
+- Why: the operator needs a simple way to read and listen to captured notes on the deployed server. Native browser controls need no new framework, dependency, or build service. This supersedes the earlier no-web-UI scope in VISION.
+- Reverse when: editing or a larger client warrants a separate application. Keep note access behind the same capability contracts.
+
+## D-24 Keep the browser credential in the server environment
+
+- Status: accepted, requested by owner (2026-10-20); supersedes D-23 browser session storage.
+- Decision: `MURMUR_WEB_TOKEN` is sensitive server configuration. The browser sends no bearer token, has no token prompt, and clears the previous session-storage key on upgrade.
+- Serve a separate read-only projection under `/browser`, using the same four read capabilities. Require an exact trusted proxy socket address (`MURMUR_WEB_PROXY_ADDRESS`) and a Tailscale Serve identity header before authenticating the configured token against the existing device store on every request. Missing configuration, absent identity, direct requests, and revoked tokens fail closed.
+- Deployment: Tailscale Serve fronts port 3000 and forwards to guest loopback. The Docker bridge gateway is the trusted proxy peer. Direct LAN callers cannot impersonate the proxy by supplying identity or forwarding headers. Keep this path private; do not configure the proxy address as an external client address.
+- Why: the operator wants the credential in environment variables, with access controlled by the existing tailnet rather than a browser-held secret. Original device APIs retain bearer authentication, and browser access cannot capture notes or manage devices.
+- Reverse when: public or per-workspace browser access requires a separate user-session capability.

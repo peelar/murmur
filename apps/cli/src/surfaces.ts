@@ -7,16 +7,22 @@ import {
   authenticateBearer,
   CurrentWorkspace,
   noteCapabilities,
+  getNote,
+  getNoteAudio,
+  listNotes,
+  searchNotes,
   UnauthenticatedResponse,
 } from "@murmur/core";
-import { Layer, Logger } from "effect";
+import { Effect, Layer, Logger } from "effect";
 import { McpServer } from "effect/ai";
-import { HttpRouter } from "effect/http";
 import type { HttpServerRequest } from "effect/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
+import { authenticateBrowser, BrowserConfig } from "./browser-auth.js";
 import { mcpProtocols } from "./mcp-protocols.js";
 import { VERSION } from "./version.js";
+import { loadWebAssets } from "./web-assets.js";
 
 export { capabilities as commandCapabilities } from "@murmur/core";
 
@@ -31,13 +37,61 @@ export const http = toHttpApi("Murmur", noteCapabilities, {
   provide: [deviceAuth],
 });
 
+export const browserHttp = toHttpApi(
+  "MurmurBrowser",
+  [getNote, getNoteAudio, listNotes, searchNotes],
+  {
+    prefix: "/browser",
+    provide: [
+      {
+        failure: UnauthenticatedResponse,
+        from: authenticateBrowser,
+        tag: CurrentWorkspace,
+      },
+    ],
+  }
+);
+
 export const tools = toToolkit(noteCapabilities);
 
-export const routes = Layer.merge(
+const browserRoutes = Layer.unwrap(
+  Effect.gen(function* browserRoutes() {
+    const assets = yield* loadWebAssets;
+
+    return HttpRouter.addAll(
+      assets.map((asset) =>
+        HttpRouter.route(
+          "GET",
+          asset.route,
+          Effect.sync(() =>
+            HttpServerResponse.text(asset.body, {
+              contentType: asset.contentType,
+              headers: {
+                "cache-control": "no-store",
+                "content-security-policy":
+                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+                "permissions-policy": "microphone=(), camera=()",
+                "referrer-policy": "no-referrer",
+                "x-content-type-options": "nosniff",
+              },
+            })
+          )
+        )
+      )
+    );
+  })
+).pipe(Layer.provide(BrowserConfig.layer));
+
+export const routes = Layer.mergeAll(
   HttpApiBuilder.layer(http.api, { openapiPath: "/openapi.json" }).pipe(
     Layer.provide(http.layer)
   ),
-  HttpApiScalar.layer(http.api, { path: "/docs" })
+  HttpApiScalar.layer(http.api, { path: "/docs" }),
+  browserRoutes,
+  HttpApiBuilder.layer(browserHttp.api).pipe(
+    Layer.provide(browserHttp.layer),
+    Layer.provide(BrowserConfig.layer)
+  )
 );
 
 export const LOOPBACK_HOST = "127.0.0.1";
