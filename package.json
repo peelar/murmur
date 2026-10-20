@@ -8,7 +8,7 @@
   "scripts": {
     "alchemy": "pnpm --filter @murmur/infra exec alchemy",
     "build": "turbo run build",
-    "check": "pnpm run lockfile:check && varlock load && turbo run typecheck && ultracite check && oxfmt --check .",
+    "check": "pnpm check:version && pnpm run lockfile:check && varlock load && turbo run typecheck && ultracite check && oxfmt --check .",
     "cli": "turbo run build --filter=@murmur/cli && node apps/cli/dist/cli.js",
     "env:check": "varlock load",
     "fix": "ultracite fix && oxfmt .",
@@ -24,9 +24,13 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "typecheck-scripts": "tsc --noEmit -p tsconfig.json",
-    "vendor:agent-sources": "./scripts/vendor-agent-sources.sh"
+    "vendor:agent-sources": "./scripts/vendor-agent-sources.sh",
+    "changeset": "changeset",
+    "version": "changeset version && node scripts/sync-version.mjs && pnpm install --lockfile-only --ignore-scripts",
+    "check:version": "node scripts/sync-version.mjs --check"
   },
   "devDependencies": {
+    "@changesets/cli": "2.31.1",
     "@effect/tsgo": "0.51.1",
     "@oxlint/plugins": "1.88.0",
     "@types/node": "24.13.6",

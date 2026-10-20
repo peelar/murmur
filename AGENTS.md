@@ -107,3 +107,10 @@ Inspect status before editing. Stage only files changed for the task. Do not com
 
 - Safe by default: a capability with tests; an adapter behind an existing port; new or tighter tests and lint rules; docs and `.brain/` edits; removing a surface by the keep-or-cut skill.
 - Needs owner sign-off: dependency versions; any edit that loosens `oxlint.config.ts`, `tsconfig.base.json` diagnostics, `lefthook.yml`, or `scripts/vcs-command-policy.js`; a new port in core; `pnpm infra:deploy` or `infra:destroy`; deleting `.agent_sources/` or `vendor/`.
+
+## Releases
+
+- Use Changesets for user-visible changes and select `@murmur/cli`, the self-host release unit. Internal workspace packages are not separately released.
+- Behavior-preserving internal changes may use the explicit `skip changeset` PR label. Keep this exception narrow.
+- Use `pnpm run version` to generate the changelog and synchronize versions. Run `pnpm check:version` before tagging `v<version>`.
+- Follow `.changeset/README.md` for version PRs, Linux release artifacts, and publication.

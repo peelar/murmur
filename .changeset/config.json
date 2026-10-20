@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@2.3.1/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "@murmur/audio",
+    "@murmur/capability",
+    "@murmur/classify",
+    "@murmur/core",
+    "@murmur/infra",
+    "@murmur/transcribe",
+    "@murmur/vault"
+  ],
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  }
+}

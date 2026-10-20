@@ -145,3 +145,12 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Decision: keep upstream history and license notices, remove the inherited CAFE submission templates, and replace CI’s removed `sources:fetch` command with environment-schema validation. Exclude local environment files from Git and Docker contexts while retaining `.env.schema`.
 - Why: publication should expose murmur’s supported workflow, preserve attribution, and omit local credentials and vault data. Public documentation distinguishes built features from planned work.
 - Reverse when: a murmur-specific submission workflow or a test requiring fetched source objects is introduced.
+
+## D-27 Version the self-host application with Changesets
+
+- Status: accepted, requested by owner (2026-10-20).
+- Decision: reuse Pinch's Changesets PR check, explicit `skip changeset` label for behavior-preserving internal work, version PR, and tag-triggered GitHub release pattern. Pin `@changesets/cli` at `2.31.1`, matching Pinch; existing stack pins stay unchanged.
+- `@murmur/cli/package.json` is the release version authority. Changesets versions this private application; the other private workspace packages remain implementation details. The version command synchronizes the root manifest and the CLI version constant, and checks reject drift before release.
+- Feature PRs carry application changesets. Changesets produces the CLI changelog and version PR. A matching `v<version>` tag builds a Linux x64 self-host archive with production dependencies and SHA-256 checksum; no npm publication or cloud deployment is introduced.
+- GitHub releases start as drafts for artifact inspection before publication. The Linux package needs Node 24.18.0 or newer and is built on Ubuntu 24.04. Native SQLite dependencies make it specific to Linux x64.
+- Reverse when: independently distributed workspace packages, another supported platform, or a container registry becomes a release requirement.

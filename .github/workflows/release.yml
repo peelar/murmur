@@ -1,0 +1,38 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.18.0
+      - run: corepack enable && corepack prepare pnpm@11.3.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:version
+      - name: Check release tag
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./apps/cli/package.json").version')"
+      - run: pnpm env:check
+      - run: pnpm turbo run check test build --concurrency=1
+      - name: Package Linux x64 application
+        run: |
+          pnpm --filter @murmur/cli --prod deploy --legacy "$RUNNER_TEMP/murmur"
+          cp LICENSE "$RUNNER_TEMP/murmur/"
+          node "$RUNNER_TEMP/murmur/dist/cli.js" --help
+          mkdir -p dist
+          tar -C "$RUNNER_TEMP" -czf dist/murmur-linux-x64.tar.gz murmur
+          cd dist
+          sha256sum murmur-linux-x64.tar.gz > murmur-linux-x64.tar.gz.sha256
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Murmur $GITHUB_REF_NAME" dist/murmur-linux-x64.tar.gz dist/murmur-linux-x64.tar.gz.sha256 LICENSE
