@@ -154,3 +154,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Feature PRs carry application changesets. Changesets produces the CLI changelog and version PR. A matching `v<version>` tag builds a Linux x64 self-host archive with production dependencies and SHA-256 checksum; no npm publication or cloud deployment is introduced.
 - GitHub releases start as drafts for artifact inspection before publication. The Linux package needs Node 24.18.0 or newer and is built on Ubuntu 24.04. Native SQLite dependencies make it specific to Linux x64.
 - Reverse when: independently distributed workspace packages, another supported platform, or a container registry becomes a release requirement.
+
+## D-22 Self-host transcription beside the backend
+
+- Status: accepted (2026-10-20)
+- Decision: use Speaches with multilingual faster-whisper on CPU through the existing OpenAI-compatible adapter. Keep its endpoint private to the deployment; devices upload audio through Murmur's authenticated capture capability.
+- Source facts remain in Murmur's audio archive and workspace SQLite database. Whisper models are a disposable download cache. Only Murmur writes vault records.
+- Classification stays disabled for the initial device deployment. Transcription alone can complete a note; titles, summaries, and tags require a separate configured classifier.
+- The self-host guest joins Tailscale as its own `murmur` node for operator access. LAN access remains available for the ESP32; tailnet access does not require a Proxmox SSH tunnel.
+- Why: the initial self-host machine has an Intel N100 and no NVIDIA GPU. Validate latency with speech on that machine before choosing a larger model or changing the adapter's three-minute timeout.
+- Reverse when: measured transcription quality or latency requires another model, accelerator, or compatible service. No core port or application dependency changes are required.
