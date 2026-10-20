@@ -6,6 +6,16 @@ const assets = [
     file: "api.js",
     route: "/assets/api.js",
   },
+  {
+    contentType: "text/javascript; charset=utf-8",
+    file: "recorder.js",
+    route: "/assets/recorder.js",
+  },
+  {
+    contentType: "text/javascript; charset=utf-8",
+    file: "wav.js",
+    route: "/assets/wav.js",
+  },
   { contentType: "text/html; charset=utf-8", file: "index.html", route: "/" },
   {
     contentType: "text/css; charset=utf-8",

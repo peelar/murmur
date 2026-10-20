@@ -43,6 +43,32 @@ const browserServer = (token: string) =>
     )
   );
 
+const originFor = (server: HttpServer.HttpServer["Service"]) => {
+  const address = new URL(HttpServer.formatAddress(server.address));
+
+  address.hostname = "127.0.0.1";
+
+  return address.origin;
+};
+
+const upload = (requestOrigin?: string) => {
+  const request = HttpClientRequest.post(
+    "/browser/notes?idempotencyKey=6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2&contentType=audio%2Fwav&recordedAt=1760000000000"
+  ).pipe(
+    HttpClientRequest.setHeader("tailscale-user-login", "operator@example.com"),
+    HttpClientRequest.bodyUint8Array(
+      Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
+      "audio/wav"
+    )
+  );
+
+  return HttpClient.execute(
+    requestOrigin === undefined
+      ? request
+      : request.pipe(HttpClientRequest.setHeader("origin", requestOrigin))
+  );
+};
+
 it.effect(
   "authenticates browser HTTP reads and rejects absent identity and revoked credentials",
   () =>
@@ -64,7 +90,7 @@ it.effect(
         const server = yield* HttpServer.HttpServer;
 
         const headers = {
-          origin: HttpServer.formatAddress(server.address),
+          origin: originFor(server),
           "tailscale-user-login": "operator@example.com",
         };
 
@@ -75,8 +101,9 @@ it.effect(
           )
         );
 
-        expect(listing.status).toBe(200);
-        expect(JSON.stringify(yield* listing.json)).toContain(note.id);
+        const listed = yield* listing.json;
+        expect(listing.status, JSON.stringify(listed)).toBe(200);
+        expect(JSON.stringify(listed)).toContain(note.id);
 
         const detail = yield* HttpClient.execute(
           HttpClientRequest.get(`/browser/notes/${note.id}`).pipe(
@@ -111,6 +138,42 @@ it.effect(
         );
 
         expect(revoked.status).toBe(401);
+      }).pipe(Effect.provide(browserServer(token)));
+    }).pipe(Effect.provide(foundations))
+);
+
+it.effect(
+  "captures browser uploads once and rejects missing or cross-site origins",
+  () =>
+    Effect.gen(function* browserCapture() {
+      const { token } = yield* issueDeviceToken
+        .handler({ name: "browser" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      yield* Effect.gen(function* capturesOverHttp() {
+        const server = yield* HttpServer.HttpServer;
+        const origin = originFor(server);
+
+        expect((yield* upload("https://untrusted.example")).status).toBe(401);
+        expect((yield* upload()).status).toBe(401);
+        const first = yield* upload(origin);
+        const firstBody = yield* first.json;
+        expect(first.status, JSON.stringify(firstBody)).toBe(200);
+
+        const decode = Schema.decodeUnknownEffect(
+          Schema.Struct({
+            duplicate: Schema.Boolean,
+            note: Schema.Struct({ id: Schema.String }),
+          })
+        );
+
+        const captured = yield* decode(firstBody);
+        expect(captured.duplicate).toBe(false);
+        const replay = yield* upload(origin);
+        expect(replay.status).toBe(200);
+        const repeated = yield* decode(yield* replay.json);
+        expect(repeated.duplicate).toBe(true);
+        expect(repeated.note.id).toBe(captured.note.id);
       }).pipe(Effect.provide(browserServer(token)));
     }).pipe(Effect.provide(foundations))
 );
