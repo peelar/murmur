@@ -42,7 +42,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 | `Vault` | Store and read notes, derivations, devices for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
 | `Transcriber` | Audio bytes to text with language and model id | `packages/transcribe` OpenAI-compatible | Workers AI |
-| `Classifier` | Transcript to title, tags, summary | `packages/classify` on `effect/ai` | same |
+| `Classifier` | Transcript to title, tags, summary | `packages/classify`: OpenAI-compatible text and optional Jev tags | same |
 
 Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.
 
@@ -107,6 +107,8 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_CLASSIFIER_URL`      | unset (off) | classify (M3)              |
 | `MURMUR_CLASSIFIER_API_KEY`  | unset       | classify (M3), sensitive   |
 | `MURMUR_CLASSIFIER_MODEL`    | unset       | classify (M3)              |
+
+Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`jev-latest`), `MURMUR_JEV_TAGS` (nonempty JSON array of name/description objects), and `MURMUR_JEV_THRESHOLD` (`0.5`). Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
 
 ## Status
 
