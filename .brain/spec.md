@@ -1,6 +1,6 @@
 # murmur v1 spec
 
-murmur is a headless voice-note vault. A client records a thought and sends the audio. The server stores it, transcribes it, classifies it, and links it to related notes. Any client can read the vault back over HTTP or MCP.
+murmur is an API-first voice-note vault. A client records a thought and sends the audio. The server stores it, transcribes it, classifies it, and links it to related notes. Any client can read the vault back over HTTP or MCP.
 
 Decisions referenced as D-n live in [decisions.md](./decisions.md).
 
@@ -34,6 +34,10 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `exportVault` | none | CLI | not built | Obsidian Markdown export (D-15). |
 
 Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, `NoteNotFound`, `UnsupportedAudio`, `AudioTooLarge`, `WorkspaceNotFound`, `Unauthenticated`, `VaultUnavailable`.
+
+## Browser client
+
+`GET /` serves a notes browser using `listNotes`, `getNote`, `searchNotes`, and `getNoteAudio` under `/browser`. A trusted Tailscale Serve proxy supplies user identity; the server verifies its socket address and authenticates `MURMUR_WEB_TOKEN` against the device store on every request. The browser holds no credential. Playback uses revocable object URLs, reads remain bounded, and direct device APIs retain bearer authentication.
 
 ## Ports (owned by `packages/core`)
 
@@ -95,18 +99,20 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 
 ## Configuration (declared in `.env.schema`)
 
-| Variable                     | Default     | Used by                    |
-| ---------------------------- | ----------- | -------------------------- |
-| `MURMUR_DATA_DIR`            | `./data`    | vault, audio               |
-| `MURMUR_HOST`                | `127.0.0.1` | `serve` (D-16)             |
-| `MURMUR_PORT`                | `3000`      | `serve`                    |
-| `MURMUR_WORKSPACE`           | `default`   | CLI and MCP operator calls |
-| `MURMUR_TRANSCRIBER_URL`     | unset (off) | transcribe (M2)            |
-| `MURMUR_TRANSCRIBER_API_KEY` | unset       | transcribe (M2), sensitive |
-| `MURMUR_TRANSCRIBER_MODEL`   | `whisper-1` | transcribe (M2)            |
-| `MURMUR_CLASSIFIER_URL`      | unset (off) | classify (M3)              |
-| `MURMUR_CLASSIFIER_API_KEY`  | unset       | classify (M3), sensitive   |
-| `MURMUR_CLASSIFIER_MODEL`    | unset       | classify (M3)              |
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `MURMUR_DATA_DIR` | `./data` | vault, audio |
+| `MURMUR_HOST` | `127.0.0.1` | `serve` (D-16) |
+| `MURMUR_PORT` | `3000` | `serve` |
+| `MURMUR_WORKSPACE` | `default` | CLI and MCP operator calls |
+| `MURMUR_WEB_TOKEN` | unset | Server-side browser credential, sensitive |
+| `MURMUR_WEB_PROXY_ADDRESS` | `127.0.0.1` | Trusted Tailscale proxy peer |
+| `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
+| `MURMUR_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
+| `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
+| `MURMUR_CLASSIFIER_URL` | unset (off) | classify (M3) |
+| `MURMUR_CLASSIFIER_API_KEY` | unset | classify (M3), sensitive |
+| `MURMUR_CLASSIFIER_MODEL` | unset | classify (M3) |
 
 Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`jev-latest`), `MURMUR_JEV_TAGS` (nonempty JSON array of name/description objects), and `MURMUR_JEV_THRESHOLD` (`0.5`). Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
 

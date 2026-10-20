@@ -7,9 +7,9 @@
   },
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/client/tsconfig.json",
     "test": "vitest run",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p src/client/tsconfig.json && cp src/client/*.html src/client/*.css dist/client/",
     "cli": "pnpm run --silent build && node dist/cli.js",
     "check": "pnpm run typecheck",
     "pretest": "pnpm run --silent build",

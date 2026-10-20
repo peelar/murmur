@@ -2,14 +2,16 @@ import { NodeHttpServer, NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Approval } from "@murmur/capability";
 import { DeviceIdSchema, issueDeviceToken, revokeDevice } from "@murmur/core";
-import { Effect, FileSystem, Layer, Schema } from "effect";
+import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
 import {
   HttpClient,
   HttpClientRequest,
   HttpRouter,
   HttpServer,
+  HttpServerRequest,
 } from "effect/http";
 
+import { authenticateBrowser, BrowserConfig } from "../src/browser-auth.js";
 import { DEFAULT_WORKSPACE, selfHostLayer } from "../src/self-host.js";
 import { LOOPBACK_HOST, routes, serverLayer } from "../src/surfaces.js";
 
@@ -64,6 +66,129 @@ const mintToken = issueDeviceToken
   .pipe(Effect.provide(Approval.allowAll));
 
 describe("serve", () => {
+  it.effect(
+    "serves the browser assets without exposing anonymous vault reads",
+    () =>
+      Effect.gen(function* browserAssets() {
+        const page = yield* HttpClient.get("/");
+        expect(page.status).toBe(200);
+        expect(page.headers["content-type"]).toContain("text/html");
+        expect(page.headers["content-security-policy"]).toContain(
+          "connect-src 'self'"
+        );
+        expect(page.headers["cache-control"]).toBe("no-store");
+        const html = yield* page.text;
+        expect(html).toContain("/assets/notes.js");
+        expect(html).not.toContain('type="password"');
+        const script = yield* HttpClient.get("/assets/notes.js");
+        expect(script.status).toBe(200);
+        expect(script.headers["content-type"]).toContain("text/javascript");
+        const style = yield* HttpClient.get("/assets/notes.css");
+        expect(style.status).toBe(200);
+        expect(style.headers["content-type"]).toContain("text/css");
+
+        const notes = yield* HttpClient.execute(
+          HttpClientRequest.post("/listNotes").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ limit: 30 })
+          )
+        );
+
+        expect(notes.status).toBe(401);
+      }).pipe(Effect.provide(AppLayer))
+  );
+
+  it.effect(
+    "uses the server token only for requests from the trusted identity proxy",
+    () =>
+      Effect.gen(function* proxyAuthentication() {
+        const { token, deviceId } = yield* mintToken;
+
+        const config = BrowserConfig.configLayer({
+          proxyAddress: "127.0.0.1",
+          token: Option.some(Redacted.make(token)),
+        });
+
+        const proxied = HttpServerRequest.fromWeb(
+          new Request("http://murmur/browser/listNotes", {
+            headers: { "Tailscale-User-Login": "operator@example.com" },
+          })
+        ).modify({ remoteAddress: Option.some("::ffff:127.0.0.1") });
+
+        const identity = yield* authenticateBrowser(proxied).pipe(
+          Effect.provide(config)
+        );
+
+        expect(identity.id).toBe(DEFAULT_WORKSPACE);
+        expect(identity.deviceId).toBe(deviceId);
+
+        const lan = proxied.modify({
+          remoteAddress: Option.some("192.168.0.5"),
+        });
+
+        const refused = yield* authenticateBrowser(lan).pipe(
+          Effect.provide(config),
+          Effect.flip
+        );
+
+        expect(refused._tag).toBe("Unauthenticated");
+
+        const direct = HttpServerRequest.fromWeb(
+          new Request("http://murmur/browser/listNotes")
+        ).modify({ remoteAddress: Option.some("127.0.0.1") });
+
+        expect(
+          (yield* authenticateBrowser(direct).pipe(
+            Effect.provide(config),
+            Effect.flip
+          ))._tag
+        ).toBe("Unauthenticated");
+
+        yield* revokeDevice
+          .handler({ deviceId })
+          .pipe(Effect.provide(Approval.allowAll));
+        expect(
+          (yield* authenticateBrowser(proxied).pipe(
+            Effect.provide(config),
+            Effect.flip
+          ))._tag
+        ).toBe("Unauthenticated");
+      }).pipe(Effect.provide(AppLayer))
+  );
+
+  it.effect(
+    "keeps the browser projection disabled when no server token is configured",
+    () =>
+      Effect.gen(function* missingBrowserToken() {
+        const proxied = HttpServerRequest.fromWeb(
+          new Request("http://murmur/browser/listNotes", {
+            headers: { "Tailscale-User-Login": "operator@example.com" },
+          })
+        ).modify({ remoteAddress: Option.some("127.0.0.1") });
+
+        const failure = yield* authenticateBrowser(proxied).pipe(
+          Effect.provide(
+            BrowserConfig.configLayer({
+              proxyAddress: "127.0.0.1",
+              token: Option.none(),
+            })
+          ),
+          Effect.flip
+        );
+
+        expect(failure._tag).toBe("Unauthenticated");
+        const capture = yield* HttpClient.post("/browser/notes");
+        expect(capture.status).toBe(404);
+
+        const listing = yield* HttpClient.execute(
+          HttpClientRequest.post("/browser/listNotes").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ limit: 30 })
+          )
+        );
+
+        expect(listing.status).toBe(401);
+      }).pipe(Effect.provide(AppLayer))
+  );
+
   it.effect("binds to the loopback interface by default", () =>
     Effect.gen(function* bindsLoopback() {
       const server = yield* HttpServer.HttpServer;
