@@ -155,6 +155,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - GitHub releases start as drafts for artifact inspection before publication. The Linux package needs Node 24.18.0 or newer and is built on Ubuntu 24.04. Native SQLite dependencies make it specific to Linux x64.
 - Reverse when: independently distributed workspace packages, another supported platform, or a container registry becomes a release requirement.
 
+## D-28 Refresh installed workspace metadata after versioning
+
+- Status: accepted (2026-10-20).
+- Decision: run a full pnpm install after Changesets updates manifests, before the version automation commits. Keep `verifyDepsBeforeRun: error` and every hook enabled.
+- Why: a lockfile-only install leaves pnpm 11's installed workspace metadata stale. The first automated version commit correctly failed both hooks with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`.
+- Reverse when: the pinned pnpm version proves it refreshes installed metadata during a lockfile-only install.
+
 ## D-22 Self-host transcription beside the backend
 
 - Status: accepted (2026-10-20)
