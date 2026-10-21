@@ -3,10 +3,13 @@ import { Context, Effect, Layer } from "effect";
 import { ClassificationFailed } from "./classification-failed.js";
 import type { TaxonomyEntry } from "./taxonomy.js";
 
-export interface Classification {
+export interface TagClassification {
   readonly model: string;
-  readonly summary: string;
   readonly tags: readonly string[];
+}
+
+export interface Classification extends TagClassification {
+  readonly summary: string;
   readonly title: string;
 }
 
@@ -16,7 +19,7 @@ export class Classifier extends Context.Service<
     readonly classify: (
       transcript: string,
       tags: readonly TaxonomyEntry[]
-    ) => Effect.Effect<Classification, ClassificationFailed>;
+    ) => Effect.Effect<TagClassification, ClassificationFailed>;
     readonly enabled: boolean;
   }
 >()("@murmur/core/Classifier") {
@@ -25,7 +28,7 @@ export class Classifier extends Context.Service<
       Effect.fail(
         new ClassificationFailed({
           reason:
-            "No classifier is configured. Set MURMUR_CLASSIFIER_URL to an OpenAI-compatible endpoint.",
+            "Tag classification is disabled. Set MURMUR_JEV_API_KEY and enable MURMUR_JEV_ENABLED.",
         })
       ),
     enabled: false,

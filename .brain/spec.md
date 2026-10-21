@@ -49,7 +49,8 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 | `Vault` | Store and read notes, derivations, devices and taxonomy for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
 | `Transcriber` | Audio bytes to text with language and model id; picks among configured languages by confidence (D-31) | `packages/transcribe` OpenAI-compatible | Workers AI |
-| `Classifier` | Transcript to title, summary, and tags from the saved workspace list; off without tags (D-35) | `packages/classify`: OpenAI-compatible text and optional Jev tags | same |
+| `Classifier` | Transcript to tags from the saved workspace list; off without tags (D-38) | `packages/classify`: Jev System One | same |
+| `Summarizer` | Transcript to generated title and summary, independently optional (D-38) | `packages/summarize`: OpenAI-compatible text | same |
 
 Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.
 
@@ -115,11 +116,17 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
 | `MURMUR_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
 | `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
-| `MURMUR_CLASSIFIER_URL` | unset (off) | classify (M3) |
-| `MURMUR_CLASSIFIER_API_KEY` | unset | classify (M3), sensitive |
-| `MURMUR_CLASSIFIER_MODEL` | `deepseek/deepseek-v4.1-flash` | titles and summaries; standalone tags when Jev is unset |
+| `MURMUR_JEV_ENABLED` | `true` (requires key) | tag classification |
+| `MURMUR_SUMMARIZER_ENABLED` | `false` | generated text |
+| `MURMUR_SUMMARIZER_URL` | `https://openrouter.ai/api/v1` | generated text |
+| `MURMUR_SUMMARIZER_API_KEY` | unset | generated text, sensitive |
+| `MURMUR_SUMMARIZER_MODEL` | `deepseek/deepseek-v4.1-flash` | title and summary |
 
-Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`typesafe/jev-1.14`), and `MURMUR_JEV_THRESHOLD` (`0.5`). Both classifiers use the workspace taxonomy saved through Tags or setTaxonomy, read when classification starts (D-35). The old MURMUR_CLASSIFIER_TAGS and MURMUR_JEV_TAGS environment settings are no longer read. Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
+Jev tagging is independently optional (D-38). A `MURMUR_JEV_API_KEY` activates it when `MURMUR_JEV_ENABLED=true`; `MURMUR_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `MURMUR_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
+
+The separate Summarizer is off by default. Enabling it requires its own key and does not require tags or Jev. It produces only a title and summary. The old `MURMUR_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
+
+With summaries disabled, generated text remains absent. The browser displays Recording before transcription, then the opening transcript sentence capped at 80 characters plus an ellipsis when truncated. This presentation is computed and never written as source or generated text. Existing generated titles remain on historical notes.
 
 ## Status
 

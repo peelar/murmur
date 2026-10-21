@@ -21,6 +21,7 @@
     "@murmur/capability": "workspace:*",
     "@murmur/classify": "workspace:*",
     "@murmur/core": "workspace:*",
+    "@murmur/summarize": "workspace:*",
     "@murmur/transcribe": "workspace:*",
     "@murmur/vault": "workspace:*",
     "@murmur/web": "workspace:*",

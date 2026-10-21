@@ -8,65 +8,107 @@ const configFor = (values: Record<string, string>) =>
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values)))
   );
 
-it.effect("keeps providers disabled without their endpoints", () =>
-  Effect.gen(function* disabled() {
+it.effect("needs no providers or keys for capture-only startup", () =>
+  Effect.gen(function* defaults() {
     const config = yield* SelfHostConfig;
 
     expect(Option.isNone(config.jev)).toBe(true);
-    expect(Option.isNone(config.classifier)).toBe(true);
+    expect(Option.isNone(config.summarizer)).toBe(true);
   }).pipe(Effect.provide(configFor({})))
 );
 
-it.effect("reads separate Jev decision and DeepSeek text defaults", () =>
-  Effect.gen(function* configured() {
+it.effect("a Jev key alone enables tags without enabling LLM text", () =>
+  Effect.gen(function* keyOnly() {
     const config = yield* SelfHostConfig;
     const jev = Option.getOrThrow(config.jev);
+
     expect(jev.model).toBe("typesafe/jev-1.14");
+    expect(jev.baseUrl).toBe("https://openrouter.ai/api/v1");
     expect(jev.threshold).toBe(0.5);
-    expect(Option.getOrThrow(config.classifier).model).toBe(
-      "deepseek/deepseek-v4.1-flash"
-    );
-    expect(
-      jev.apiKey === undefined ? undefined : Redacted.value(jev.apiKey)
-    ).toBe("secret");
+    expect(Redacted.value(jev.apiKey ?? Redacted.make(""))).toBe("tag-key");
+    expect(Option.isNone(config.summarizer)).toBe(true);
+  }).pipe(Effect.provide(configFor({ MURMUR_JEV_API_KEY: "tag-key" })))
+);
+
+it.effect("disables Jev while its key remains configured", () =>
+  Effect.gen(function* tagsOff() {
+    expect(Option.isNone((yield* SelfHostConfig).jev)).toBe(true);
   }).pipe(
     Effect.provide(
-      configFor({
-        MURMUR_CLASSIFIER_URL: "https://openrouter.ai/api/v1",
-        MURMUR_JEV_API_KEY: "secret",
-        MURMUR_JEV_URL: "https://openrouter.ai/api/v1",
-      })
+      configFor({ MURMUR_JEV_API_KEY: "tag-key", MURMUR_JEV_ENABLED: "false" })
     )
   )
 );
 
-for (const threshold of ["1.1", "-0.1", "high"]) {
-  it.effect(`rejects the Jev threshold ${threshold}`, () =>
-    Effect.gen(function* invalidThreshold() {
-      const error = yield* Layer.build(
+it.effect("summary credentials alone cannot enable LLM requests", () =>
+  Effect.gen(function* textOff() {
+    expect(Option.isNone((yield* SelfHostConfig).summarizer)).toBe(true);
+  }).pipe(Effect.provide(configFor({ MURMUR_SUMMARIZER_API_KEY: "text-key" })))
+);
+
+it.effect(
+  "keeps the two enabled modules' credentials and models separate",
+  () =>
+    Effect.gen(function* separateSettings() {
+      const config = yield* SelfHostConfig;
+      const jev = Option.getOrThrow(config.jev);
+      const text = Option.getOrThrow(config.summarizer);
+
+      expect(Redacted.value(jev.apiKey ?? Redacted.make(""))).toBe("tag-key");
+      expect(Redacted.value(text.apiKey ?? Redacted.make(""))).toBe("text-key");
+      expect(text.model).toBe("deepseek/deepseek-v4.1-flash");
+      expect(text.baseUrl).toBe("https://openrouter.ai/api/v1");
+    }).pipe(
+      Effect.provide(
         configFor({
+          MURMUR_JEV_API_KEY: "tag-key",
+          MURMUR_SUMMARIZER_API_KEY: "text-key",
+          MURMUR_SUMMARIZER_ENABLED: "true",
+        })
+      )
+    )
+);
+
+it.effect("an explicitly enabled summarizer requires its own key", () =>
+  Effect.gen(function* missingKey() {
+    const failure = yield* Layer.build(
+      configFor({
+        MURMUR_JEV_API_KEY: "tag-key",
+        MURMUR_SUMMARIZER_ENABLED: "true",
+      })
+    ).pipe(Effect.flip);
+
+    expect(failure._tag).toBe("ConfigError");
+  })
+);
+
+for (const threshold of ["1.1", "-0.1", "high"]) {
+  it.effect(`rejects the enabled Jev threshold ${threshold}`, () =>
+    Effect.gen(function* invalidThreshold() {
+      const failure = yield* Layer.build(
+        configFor({
+          MURMUR_JEV_API_KEY: "tag-key",
           MURMUR_JEV_THRESHOLD: threshold,
-          MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
         })
       ).pipe(Effect.flip);
 
-      expect(error._tag).toBe("ConfigError");
+      expect(failure._tag).toBe("ConfigError");
     })
   );
 }
 
-it.effect("no longer reads tags from the environment", () =>
-  Effect.gen(function* ignoresTagSettings() {
+it.effect("old classifier settings cannot silently turn on text or tags", () =>
+  Effect.gen(function* ignoresLegacy() {
     const config = yield* SelfHostConfig;
 
-    expect(Object.keys(config)).not.toContain("classifierTags");
-    expect(Object.keys(Option.getOrThrow(config.jev))).not.toContain("tags");
+    expect(Option.isNone(config.jev)).toBe(true);
+    expect(Option.isNone(config.summarizer)).toBe(true);
   }).pipe(
     Effect.provide(
       configFor({
-        MURMUR_CLASSIFIER_TAGS: '[{"name":"Family","description":"x"}]',
-        MURMUR_JEV_TAGS: '[{"name":"Family","description":"x"}]',
-        MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
+        MURMUR_CLASSIFIER_API_KEY: "old-key",
+        MURMUR_CLASSIFIER_MODEL: "typesafe/jev-router",
+        MURMUR_CLASSIFIER_URL: "https://openrouter.ai/api/v1",
       })
     )
   )

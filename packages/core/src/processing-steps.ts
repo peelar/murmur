@@ -4,6 +4,7 @@ import { AudioArchive } from "./audio-archive.js";
 import { Classifier } from "./classifier.js";
 import type { NoteId } from "./note.js";
 import { ProcessingFailed } from "./processing-failed.js";
+import { Summarizer } from "./summarizer.js";
 import { normalizeTags } from "./tags.js";
 import { Transcriber } from "./transcriber.js";
 import { Vault } from "./vault.js";
@@ -40,6 +41,7 @@ export class ProcessingSteps extends Context.Service<
     const archive = yield* AudioArchive;
     const transcriber = yield* Transcriber;
     const classifier = yield* Classifier;
+    const summarizer = yield* Summarizer;
 
     const enter = Effect.fn("ProcessingSteps.enter")(function* enter(
       ref: NoteRef,
@@ -92,17 +94,19 @@ export class ProcessingSteps extends Context.Service<
     const classify = Effect.fn("ProcessingSteps.classify")(function* classify(
       ref: NoteRef
     ) {
-      if (!classifier.enabled) {
+      if (!classifier.enabled && !summarizer.enabled) {
         return;
       }
 
       const fail = failedAt("classifying", ref.noteId);
 
-      const tags = yield* vault
-        .getTaxonomy(ref.workspace)
-        .pipe(Effect.mapError(fail));
+      const tags = classifier.enabled
+        ? yield* vault.getTaxonomy(ref.workspace).pipe(Effect.mapError(fail))
+        : [];
 
-      if (tags.length === 0) {
+      const classifyTags = classifier.enabled && tags.length > 0;
+
+      if (!classifyTags && !summarizer.enabled) {
         return;
       }
 
@@ -123,15 +127,33 @@ export class ProcessingSteps extends Context.Service<
         return;
       }
 
-      const classification = yield* classifier
-        .classify(transcript.value, tags)
-        .pipe(Effect.mapError(fail));
+      const classification = classifyTags
+        ? yield* classifier
+            .classify(transcript.value, tags)
+            .pipe(Effect.mapError(fail))
+        : undefined;
+
+      const text = summarizer.enabled
+        ? yield* summarizer
+            .summarize(transcript.value)
+            .pipe(Effect.mapError(fail))
+        : undefined;
+
+      const models = [
+        ...(text === undefined ? [] : [`text:${text.model}`]),
+        ...(classification === undefined ? [] : [classification.model]),
+      ];
 
       yield* vault
         .saveClassification(
           ref.workspace,
           ref.noteId,
-          { ...classification, tags: normalizeTags(classification.tags) },
+          {
+            model: models.join(";"),
+            summary: text?.summary ?? "",
+            tags: normalizeTags(classification?.tags ?? []),
+            title: text?.title ?? "",
+          },
           yield* Clock.currentTimeMillis
         )
         .pipe(Effect.mapError(fail));

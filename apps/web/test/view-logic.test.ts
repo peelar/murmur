@@ -57,7 +57,7 @@ describe("note headings", () => {
   );
 
   it.effect(
-    "prefers the classifier's title, then the transcript, then says it is a recording",
+    "prefers a generated title, then the transcript, then says it is a recording",
     () =>
       Effect.sync(() => {
         expect(

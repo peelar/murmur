@@ -65,11 +65,9 @@ const classifierFor = (
       }
     >;
   },
-  status = 200,
-  text = Classifier.disabledLayer
+  status = 200
 ) =>
   jevClassifierLayer(options).pipe(
-    Layer.provide(text),
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
@@ -91,12 +89,9 @@ it.effect(
       const result = yield* classifier.classify(transcript, tags);
       expect(result.model).toBe("jev-tags-v1:jev-1.14.0");
       expect(normalizeTags(result.tags)).toEqual(["family", "travel"]);
-      expect(result.title).toBe("");
-      expect(result.summary).toBe("");
     }).pipe(
       Effect.provide(
         jevClassifierLayer(options).pipe(
-          Layer.provide(Classifier.disabledLayer),
           Layer.provide(
             Layer.succeed(
               HttpClient.HttpClient,
@@ -153,38 +148,6 @@ it.effect(
               )
             )
           )
-        )
-      )
-    )
-);
-
-it.effect(
-  "keeps generated titles and summaries while replacing open-ended tags",
-  () =>
-    Effect.gen(function* combinesProviders() {
-      const classifier = yield* Classifier;
-      const result = yield* classifier.classify("visiting dad", tags);
-      expect(result).toEqual({
-        model: "text:chat-v2;jev-tags-v1:jev-1.14.0",
-        summary: "A family visit.",
-        tags: ["family"],
-        title: "Visit dad",
-      });
-    }).pipe(
-      Effect.provide(
-        classifierFor(
-          reply({ tag_0: answer(0.9), tag_1: answer(0.5), tag_2: answer(0) }),
-          200,
-          Layer.succeed(Classifier, {
-            classify: () =>
-              Effect.succeed({
-                model: "chat-v2",
-                summary: "A family visit.",
-                tags: ["invented"],
-                title: "Visit dad",
-              }),
-            enabled: true,
-          })
         )
       )
     )
@@ -251,7 +214,6 @@ it.effect(
     }).pipe(
       Effect.provide(
         jevClassifierLayer(options).pipe(
-          Layer.provide(Classifier.disabledLayer),
           Layer.provide(
             Layer.succeed(
               HttpClient.HttpClient,

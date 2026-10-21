@@ -47,7 +47,6 @@ export const jevClassifierLayer = (options: JevClassifierOptions) =>
     Classifier,
     Effect.gen(function* makeJevClassifier() {
       const client = yield* HttpClient.HttpClient;
-      const textClassifier = yield* Classifier;
 
       const threshold = yield* Schema.decodeEffect(TagThresholdSchema)(
         options.threshold
@@ -108,18 +107,9 @@ export const jevClassifierLayer = (options: JevClassifierOptions) =>
           .slice(0, MAX_TAGS)
           .map((tag) => tag.name);
 
-        const text = textClassifier.enabled
-          ? yield* textClassifier.classify(transcript, tags)
-          : undefined;
-
         return {
-          model:
-            text === undefined
-              ? `jev-tags-v1:${response.model}`
-              : `text:${text.model};jev-tags-v1:${response.model}`,
-          summary: text?.summary ?? "",
+          model: `jev-tags-v1:${response.model}`,
           tags: selected,
-          title: text?.title ?? "",
         };
       });
 

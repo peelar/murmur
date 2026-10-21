@@ -85,7 +85,11 @@ export {
 
 export { wavDurationMs } from "./audio-duration.js";
 
-export { Classifier, type Classification } from "./classifier.js";
+export {
+  Classifier,
+  type Classification,
+  type TagClassification,
+} from "./classifier.js";
 
 export { ClassificationFailed } from "./classification-failed.js";
 
@@ -152,3 +156,7 @@ export {
   WorkspaceIdSchema,
   type WorkspaceId,
 } from "./workspace.js";
+
+export { Summarizer, type NoteSummary } from "./summarizer.js";
+
+export { SummarizationFailed } from "./summarization-failed.js";

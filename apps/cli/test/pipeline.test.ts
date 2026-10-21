@@ -15,6 +15,7 @@ import {
   NoteProcessor,
   ProcessingSteps,
   searchNotes,
+  Summarizer,
   setTaxonomy,
   Transcriber,
   TranscriptionFailed,
@@ -45,12 +46,20 @@ const workingTranscriber = Layer.succeed(Transcriber, {
 const workingClassifier = Layer.succeed(Classifier, {
   classify: () =>
     Effect.succeed({
-      model: "fake-llm",
-      summary: "Where the tomatoes go.",
+      model: "fake-tags",
       tags: ["Garden Plans", "garden plans", "  ", "Tomatoes!"],
-      title: "Tomato planting",
     }),
   enabled: true,
+});
+
+const workingSummarizer = Layer.succeed(Summarizer, {
+  enabled: true,
+  summarize: () =>
+    Effect.succeed({
+      model: "fake-text",
+      summary: "Where the tomatoes go.",
+      title: "Tomato planting",
+    }),
 });
 
 const brokenTranscriber = Layer.succeed(Transcriber, {
@@ -65,7 +74,10 @@ const brokenClassifier = Layer.succeed(Classifier, {
   enabled: true,
 });
 
-const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
+const vaultFor = (
+  providers: Layer.Layer<Transcriber | Classifier>,
+  summarizer = Summarizer.disabledLayer
+) =>
   Layer.unwrap(
     Effect.gen(function* provisionVault() {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -74,7 +86,8 @@ const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
       const foundations = Layer.mergeAll(
         localVaultLayer({ directory }),
         localAudioArchiveLayer({ directory }),
-        providers
+        providers,
+        summarizer
       );
 
       return NoteProcessor.layer.pipe(
@@ -142,7 +155,12 @@ it.live("turns a capture into a titled, tagged, searchable note", () =>
     expect(miss.notes).toEqual([]);
     expect(hostile.notes).toEqual([]);
   }).pipe(
-    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+    Effect.provide(
+      vaultFor(
+        Layer.merge(workingTranscriber, workingClassifier),
+        workingSummarizer
+      )
+    )
   )
 );
 
@@ -207,9 +225,7 @@ const echoingClassifier = Layer.succeed(Classifier, {
   classify: (_, tags) =>
     Effect.succeed({
       model: "echo",
-      summary: "",
       tags: tags.map((entry) => entry.tag),
-      title: "Echo",
     }),
   enabled: true,
 });
@@ -296,6 +312,11 @@ it.live("deletes a note and its recording after approval", () =>
     expect(recording._tag).toBe("NoteNotFound");
     expect(archived._tag).toBe("ArchiveUnavailable");
   }).pipe(
-    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+    Effect.provide(
+      vaultFor(
+        Layer.merge(workingTranscriber, workingClassifier),
+        workingSummarizer
+      )
+    )
   )
 );

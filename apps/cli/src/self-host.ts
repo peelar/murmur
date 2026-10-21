@@ -1,9 +1,5 @@
 import { localAudioArchiveLayer } from "@murmur/audio";
-import {
-  jevClassifierLayer,
-  openAiClassifierLayer,
-  TagThresholdSchema,
-} from "@murmur/classify";
+import { jevClassifierLayer, TagThresholdSchema } from "@murmur/classify";
 import type { JevClassifierOptions } from "@murmur/classify";
 import {
   Classifier,
@@ -11,10 +7,12 @@ import {
   CurrentWorkspace,
   NoteProcessor,
   ProcessingSteps,
+  Summarizer,
   Transcriber,
   WorkspaceIdSchema,
 } from "@murmur/core";
 import type { WorkspaceId } from "@murmur/core";
+import { openAiSummarizerLayer } from "@murmur/summarize";
 import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
 import type { Redacted } from "effect";
@@ -49,39 +47,64 @@ const provider = (prefix: string, defaultModel: string) =>
     )
   );
 
-const jevProvider = Config.String("MURMUR_JEV_URL").pipe(
-  Config.option,
-  Config.flatMap(
-    Option.match({
-      onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
-      onSome: (baseUrl) =>
-        Config.all({
-          apiKey: Config.Redacted("MURMUR_JEV_API_KEY").pipe(
-            Config.option,
-            Config.map(Option.getOrUndefined)
+const jevProvider = Config.Boolean("MURMUR_JEV_ENABLED").pipe(
+  Config.withDefault(true),
+  Config.flatMap((enabled) =>
+    enabled
+      ? Config.Redacted("MURMUR_JEV_API_KEY").pipe(
+          Config.option,
+          Config.flatMap(
+            Option.match({
+              onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
+              onSome: (apiKey) =>
+                Config.all({
+                  baseUrl: Config.String("MURMUR_JEV_URL").pipe(
+                    Config.withDefault("https://openrouter.ai/api/v1")
+                  ),
+                  model: Config.String("MURMUR_JEV_MODEL").pipe(
+                    Config.withDefault("typesafe/jev-1.14")
+                  ),
+                  threshold: Config.schema(
+                    TagThresholdSchema,
+                    "MURMUR_JEV_THRESHOLD"
+                  ).pipe(Config.withDefault(0.5)),
+                }).pipe(
+                  Config.map((configured) =>
+                    Option.some({ ...configured, apiKey })
+                  )
+                ),
+            })
+          )
+        )
+      : Config.succeed(Option.none<JevClassifierOptions>())
+  )
+);
+
+const summarizerProvider = Config.Boolean("MURMUR_SUMMARIZER_ENABLED").pipe(
+  Config.withDefault(false),
+  Config.flatMap((enabled) =>
+    enabled
+      ? Config.all({
+          apiKey: Config.Redacted("MURMUR_SUMMARIZER_API_KEY"),
+          baseUrl: Config.String("MURMUR_SUMMARIZER_URL").pipe(
+            Config.withDefault("https://openrouter.ai/api/v1")
           ),
-          model: Config.String("MURMUR_JEV_MODEL").pipe(
-            Config.withDefault("typesafe/jev-1.14")
+          model: Config.String("MURMUR_SUMMARIZER_MODEL").pipe(
+            Config.withDefault("deepseek/deepseek-v4.1-flash")
           ),
-          threshold: Config.schema(
-            TagThresholdSchema,
-            "MURMUR_JEV_THRESHOLD"
-          ).pipe(Config.withDefault(0.5)),
-        }).pipe(
-          Config.map((configured) => Option.some({ ...configured, baseUrl }))
-        ),
-    })
+        }).pipe(Config.map(Option.some))
+      : Config.succeed(Option.none<ProviderOptions>())
   )
 );
 
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
-    classifier: provider("MURMUR_CLASSIFIER", "deepseek/deepseek-v4.1-flash"),
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
     jev: jevProvider,
+    summarizer: summarizerProvider,
     transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
     transcriberLanguages: Config.Array(
       LanguageSchema,
@@ -94,7 +117,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
 ) {}
 
 export interface SelfHostOptions {
-  readonly classifier?: Option.Option<ProviderOptions> | undefined;
+  readonly summarizer?: Option.Option<ProviderOptions> | undefined;
   readonly directory: string;
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
@@ -114,28 +137,23 @@ const transcriberLayerFor = (
       ),
   });
 
-const classifierLayerFor = (options: Option.Option<ProviderOptions>) =>
+const summarizerLayerFor = (options: Option.Option<ProviderOptions>) =>
   Option.match(options, {
-    onNone: () => Classifier.disabledLayer,
+    onNone: () => Summarizer.disabledLayer,
     onSome: (configured) =>
-      openAiClassifierLayer(configured).pipe(
+      openAiSummarizerLayer(configured).pipe(
         Layer.provide(FetchHttpClient.layer)
       ),
   });
 
 export const selfHostLayer = (options: SelfHostOptions) => {
-  const textClassifier = classifierLayerFor(
-    options.classifier ?? Option.none()
-  );
-
   const classifier = Option.match(options.jev ?? Option.none(), {
-    onNone: () => textClassifier,
+    onNone: () => Classifier.disabledLayer,
     onSome: (configured) =>
-      jevClassifierLayer(configured).pipe(
-        Layer.provide(textClassifier),
-        Layer.provide(FetchHttpClient.layer)
-      ),
+      jevClassifierLayer(configured).pipe(Layer.provide(FetchHttpClient.layer)),
   });
+
+  const summarizer = summarizerLayerFor(options.summarizer ?? Option.none());
 
   const foundations = Layer.mergeAll(
     localVaultLayer({ directory: options.directory }),
@@ -144,7 +162,8 @@ export const selfHostLayer = (options: SelfHostOptions) => {
       options.transcriber ?? Option.none(),
       options.transcriberLanguages ?? []
     ),
-    classifier
+    classifier,
+    summarizer
   );
 
   const processing = NoteProcessor.layer.pipe(
