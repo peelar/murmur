@@ -32,7 +32,7 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `revokeDevice` | none | CLI | built | Approval-gated. |
 | `deleteNote` | `DELETE /notes/:noteId`, browser projection only | CLI, browser | built | Approval-gated. Removes the capture, its derivations, and its recording; idempotent. The browser's confirmation dialog is the approval; devices and MCP cannot call it (D-29, D-33). |
 | `listDevices` | none | CLI | built | Read-only. |
-| `reprocessNote` | `POST /notes/:noteId/reprocess` | HTTP, CLI, MCP | not built | Re-run derivations with current models. |
+| `reprocessNote` | none | CLI | built | Approval-gated. Rebuild a ready/failed note with current models and wait for completion (D-40). |
 | `noteNeighbors` | `GET /notes/:noteId/neighbors` | HTTP, CLI, MCP | not built | Stored edges only; needs link derivation (D-14). |
 | `exportVault` | none | CLI | not built | Obsidian Markdown export (D-15). |
 
@@ -140,7 +140,7 @@ With summaries disabled, generated text remains absent. The browser displays Rec
 
 ## Known gaps
 
-- No automatic retries. A failed note stays `failed`; there is no `reprocessNote` yet.
+- No automatic retries. Operators can explicitly reprocess a ready/failed note from the CLI (D-40).
 - Boot-time resume scans the configured workspace only, and capped at 100 notes.
 - The device-token hash is compared as a plain string; the secret is 256 bits so timing attacks are not practical, but a constant-time compare is a cheap hardening.
 - MCP and CLI run as the configured workspace without authentication; they are local operator surfaces.

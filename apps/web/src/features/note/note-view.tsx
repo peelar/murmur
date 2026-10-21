@@ -45,7 +45,9 @@ const Transcript = ({ note }: { readonly note: Note }) => {
   if (note.transcript === null || note.transcript.trim() === "") {
     return note.state === "failed" ? null : (
       <p className={styles.pending}>
-        The transcript appears here once it’s ready.
+        {note.state === "ready"
+          ? "No speech was recognized in this recording."
+          : "The transcript appears here once it’s ready."}
       </p>
     );
   }

@@ -141,3 +141,29 @@ for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
       })
   );
 }
+
+it.effect("preserves the provider speech filter default when unset", () =>
+  Effect.gen(function* unsetFilter() {
+    expect((yield* SelfHostConfig).transcriberVadFilter).toBeUndefined();
+  }).pipe(Effect.provide(configFor({})))
+);
+
+for (const value of ["true", "false"]) {
+  it.effect(`reads the speech filter ${value}`, () =>
+    Effect.gen(function* configuredFilter() {
+      expect((yield* SelfHostConfig).transcriberVadFilter).toBe(
+        value === "true"
+      );
+    }).pipe(Effect.provide(configFor({ MURMUR_TRANSCRIBER_VAD_FILTER: value })))
+  );
+}
+
+it.effect("rejects an invalid speech filter value", () =>
+  Effect.gen(function* invalidFilter() {
+    const error = yield* Layer.build(
+      configFor({ MURMUR_TRANSCRIBER_VAD_FILTER: "maybe" })
+    ).pipe(Effect.flip);
+
+    expect(error._tag).toBe("ConfigError");
+  })
+);

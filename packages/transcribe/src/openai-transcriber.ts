@@ -20,6 +20,7 @@ export interface OpenAiTranscriberOptions {
   readonly baseUrl: string;
   readonly languages?: readonly string[] | undefined;
   readonly model: string;
+  readonly vadFilter?: boolean | undefined;
 }
 
 const TranscriptionBody = Schema.Struct({
@@ -101,6 +102,11 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
           response_format: responseFormat,
         };
 
+        const filtered =
+          options.vadFilter === undefined
+            ? fields
+            : { ...fields, vad_filter: String(options.vadFilter) };
+
         return client
           .execute(
             HttpClientRequest.post(endpoint).pipe(
@@ -108,7 +114,7 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
                 ? (self) => self
                 : HttpClientRequest.bearerToken(options.apiKey),
               HttpClientRequest.bodyFormDataRecord(
-                language === undefined ? fields : { ...fields, language }
+                language === undefined ? filtered : { ...filtered, language }
               )
             )
           )

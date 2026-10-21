@@ -307,3 +307,65 @@ for (const invalid of [["EN"], ["english"], ["en", "en"], [""], ["e n"]]) {
     })
   );
 }
+
+for (const vadFilter of [undefined, true, false]) {
+  it.effect(
+    `uses the configured speech filter ${String(vadFilter)} without changing audio`,
+    () =>
+      Effect.gen(function* filtersSpeech() {
+        const transcriber = yield* Transcriber;
+        const result = yield* transcriber.transcribe(audio, "audio/wav");
+        expect(result.text).toBe(
+          vadFilter === false ? "recognized speech" : ""
+        );
+      }).pipe(
+        Effect.provide(
+          openAiTranscriberLayer({
+            apiKey: undefined,
+            baseUrl: "https://stt.test/v1",
+            model: "whisper-test",
+            vadFilter,
+          }).pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request) =>
+                  Effect.sync(() => {
+                    expect(Predicate.isTagged(request.body, "FormData")).toBe(
+                      true
+                    );
+
+                    if (!Predicate.isTagged(request.body, "FormData")) {
+                      return HttpClientResponse.fromWeb(
+                        request,
+                        new Response(null, { status: 400 })
+                      );
+                    }
+
+                    const fields = request.body.formData;
+                    expect(fields.get("vad_filter")).toBe(
+                      vadFilter === undefined ? null : String(vadFilter)
+                    );
+                    const file = fields.get("file");
+                    expect(
+                      file instanceof File && file.size === audio.length
+                    ).toBe(true);
+
+                    return HttpClientResponse.fromWeb(
+                      request,
+                      Response.json({
+                        text:
+                          fields.get("vad_filter") === "false"
+                            ? "recognized speech"
+                            : "",
+                      })
+                    );
+                  })
+                )
+              )
+            )
+          )
+        )
+      )
+  );
+}

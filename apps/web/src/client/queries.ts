@@ -53,12 +53,7 @@ export const useVault = () => {
     initialPageParam: firstPage(),
     queryFn: vaultPage,
     queryKey: ["notes"],
-    refetchInterval: (current) =>
-      current.state.data?.pages.some((page) =>
-        page.notes.some((note) => !isSettled(note))
-      ) === true
-        ? POLL_MS
-        : false,
+    refetchInterval: POLL_MS,
   });
 
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
