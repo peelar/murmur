@@ -1,16 +1,32 @@
 import { expect, it } from "@effect/vitest";
 import { Classifier, MAX_TAGS, normalizeTags } from "@murmur/core";
+import type { TaxonomyEntry } from "@murmur/core";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import { openAiClassifierLayer, TagDefinitionsSchema } from "../src/index.js";
+import { openAiClassifierLayer } from "../src/index.js";
 
-const tags = Schema.decodeSync(TagDefinitionsSchema)([
-  { description: "Mum, dad, grandparents", name: "Family" },
-  { description: "Time outside together", name: "Walks" },
-  { description: "The house and the garden", name: "Home Garden" },
-]);
+const tags: readonly TaxonomyEntry[] = [
+  {
+    description: "Mum, dad, grandparents",
+    name: "Family",
+    tag: "family",
+    tone: "1",
+  },
+  {
+    description: "Time outside together",
+    name: "Walks",
+    tag: "walks",
+    tone: "2",
+  },
+  {
+    description: "The house and the garden",
+    name: "Home Garden",
+    tag: "home-garden",
+    tone: "3",
+  },
+];
 
 const respondingWith = (status: number, body: string) =>
   Layer.succeed(
@@ -33,7 +49,6 @@ const classifierFor = (status: number, body: string) =>
     apiKey: undefined,
     baseUrl: "http://localhost:11434/v1",
     model: "llama-test",
-    tags,
   }).pipe(Layer.provide(respondingWith(status, body)));
 
 const completion = (content: string) =>
@@ -51,7 +66,7 @@ const verdict = (chosen: readonly string[]) =>
 it.effect("decodes the verdict inside the completion", () =>
   Effect.gen(function* classifies() {
     const classifier = yield* Classifier;
-    const result = yield* classifier.classify("we walked to grandma's");
+    const result = yield* classifier.classify("we walked to grandma's", tags);
 
     expect(result).toEqual({
       model: "llama-test",
@@ -75,43 +90,18 @@ it.effect("decodes the verdict inside the completion", () =>
   )
 );
 
-it.effect("offers the configured tags, in order, as its taxonomy", () =>
-  Effect.gen(function* listsTaxonomy() {
-    const classifier = yield* Classifier;
-
-    expect(classifier.taxonomy).toEqual([
-      {
-        description: "Mum, dad, grandparents",
-        name: "Family",
-        tag: "family",
-      },
-      {
-        description: "Time outside together",
-        name: "Walks",
-        tag: "walks",
-      },
-      {
-        description: "The house and the garden",
-        name: "Home Garden",
-        tag: "home-garden",
-      },
-    ]);
-  }).pipe(Effect.provide(classifierFor(200, verdict([]))))
-);
-
 it.effect(
   "sends every tag with its description and tells the model to stay in the list",
   () =>
     Effect.gen(function* sendsTags() {
       const classifier = yield* Classifier;
-      yield* classifier.classify("a long walk in the garden");
+      yield* classifier.classify("a long walk in the garden", tags);
     }).pipe(
       Effect.provide(
         openAiClassifierLayer({
           apiKey: undefined,
           baseUrl: "http://localhost:11434/v1",
           model: "llama-test",
-          tags,
         }).pipe(
           Layer.provide(
             Layer.succeed(
@@ -187,7 +177,7 @@ it.effect.prop(
   ({ chosen }) =>
     Effect.gen(function* constrains() {
       const classifier = yield* Classifier;
-      const result = yield* classifier.classify("anything");
+      const result = yield* classifier.classify("anything", tags);
       const allowed = new Set(["family", "walks", "home-garden"]);
 
       expect(result.tags.length).toBeLessThanOrEqual(MAX_TAGS);
@@ -206,7 +196,11 @@ it.effect.prop(
 it.effect("returns no tags when the model invents only tags of its own", () =>
   Effect.gen(function* dropsInvented() {
     const classifier = yield* Classifier;
-    const result = yield* classifier.classify("plant tomatoes by the fence");
+
+    const result = yield* classifier.classify(
+      "plant tomatoes by the fence",
+      tags
+    );
 
     expect(result.tags).toEqual([]);
     expect(result.title).toBe("A title");
@@ -220,7 +214,7 @@ it.effect(
   () =>
     Effect.gen(function* findsBuriedTag() {
       const classifier = yield* Classifier;
-      const result = yield* classifier.classify("anything");
+      const result = yield* classifier.classify("anything", tags);
 
       expect(result.tags).toEqual(["walks"]);
     }).pipe(
@@ -239,7 +233,10 @@ it.effect(
 it.effect("names the failure when the model replies with prose", () =>
   Effect.gen(function* refusesProse() {
     const classifier = yield* Classifier;
-    const failure = yield* classifier.classify("anything").pipe(Effect.flip);
+
+    const failure = yield* classifier
+      .classify("anything", tags)
+      .pipe(Effect.flip);
 
     expect(failure._tag).toBe("ClassificationFailed");
   }).pipe(Effect.provide(classifierFor(200, completion("Sure! Here you go."))))
@@ -248,26 +245,25 @@ it.effect("names the failure when the model replies with prose", () =>
 it.effect("names the failure on an error status", () =>
   Effect.gen(function* refusesStatus() {
     const classifier = yield* Classifier;
-    const failure = yield* classifier.classify("anything").pipe(Effect.flip);
+
+    const failure = yield* classifier
+      .classify("anything", tags)
+      .pipe(Effect.flip);
 
     expect(failure._tag).toBe("ClassificationFailed");
   }).pipe(Effect.provide(classifierFor(500, "{}")))
 );
 
-it.effect("refuses a tag list whose names collide once normalized", () =>
-  Effect.gen(function* refusesCollision() {
-    const error = yield* Layer.build(
-      openAiClassifierLayer({
-        apiKey: undefined,
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama-test",
-        tags: [
-          { description: "Parents", name: "Family" },
-          { description: "Relatives", name: "family!" },
-        ],
-      }).pipe(Layer.provide(respondingWith(200, "{}")))
-    ).pipe(Effect.flip);
+it.effect(
+  "uses the tags it is given on each call, not the ones it saw before",
+  () =>
+    Effect.gen(function* followsEachCall() {
+      const classifier = yield* Classifier;
 
-    expect(error._tag).toBe("SchemaError");
-  })
+      const first = yield* classifier.classify("anything", tags.slice(0, 1));
+      const second = yield* classifier.classify("anything", tags.slice(1));
+
+      expect(first.tags).toEqual(["family"]);
+      expect(second.tags).toEqual(["walks"]);
+    }).pipe(Effect.provide(classifierFor(200, verdict(["Family", "Walks"]))))
 );

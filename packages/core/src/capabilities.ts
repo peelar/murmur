@@ -6,6 +6,7 @@ import { getNote } from "./get-note.js";
 import { listNotes } from "./list-notes.js";
 import { listTaxonomy } from "./list-taxonomy.js";
 import { searchNotes } from "./search-notes.js";
+import { setTaxonomy } from "./set-taxonomy.js";
 
 export const noteCapabilities = [
   captureNote,
@@ -16,10 +17,14 @@ export const noteCapabilities = [
   searchNotes,
 ] as const;
 
-export const browserCapabilities = [...noteCapabilities, deleteNote] as const;
+export const managementCapabilities = [deleteNote, setTaxonomy] as const;
+
+export const browserCapabilities = [
+  ...noteCapabilities,
+  ...managementCapabilities,
+] as const;
 
 export const adminCapabilities = [
-  deleteNote,
   issueDeviceToken,
   listDevices,
   revokeDevice,
@@ -27,5 +32,6 @@ export const adminCapabilities = [
 
 export const capabilities = [
   ...noteCapabilities,
+  ...managementCapabilities,
   ...adminCapabilities,
 ] as const;

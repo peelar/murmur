@@ -6,6 +6,7 @@ import {
   IdempotencyKeySchema,
   listTaxonomy,
   searchNotes,
+  setTaxonomy,
 } from "@murmur/core";
 import {
   ConfigProvider,
@@ -81,8 +82,6 @@ const app = Layer.unwrap(
             MURMUR_DATA_DIR: directory,
             MURMUR_JEV_API_KEY: "local-test-key",
             MURMUR_JEV_MODEL: "jev-test",
-            MURMUR_JEV_TAGS:
-              '[{"name":"Family","description":"Notes about my mother and father"},{"name":"Work","description":"Projects and colleagues"}]',
             MURMUR_JEV_THRESHOLD: "0.8",
             MURMUR_JEV_URL: baseUrl,
             MURMUR_TRANSCRIBER_MODEL: "test-stt",
@@ -95,10 +94,19 @@ const app = Layer.unwrap(
   })
 ).pipe(Layer.provide(provider), Layer.provideMerge(NodeServices.layer));
 
+const familyAndWork = setTaxonomy.handler({
+  tags: [
+    { description: "Notes about my mother and father", name: "Family" },
+    { description: "Projects and colleagues", name: "Work" },
+  ],
+});
+
 it.live(
-  "processes a capture with configured Jev tags through self-host HTTP adapters and SQLite",
+  "processes a capture with the vault's tags through self-host HTTP adapters and SQLite",
   () =>
     Effect.gen(function* processesCapture() {
+      yield* familyAndWork;
+
       const { note } = yield* captureNote.handler({
         audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
         contentType: "audio/wav",
@@ -125,19 +133,26 @@ it.live(
     }).pipe(Effect.provide(app))
 );
 
-it.live(
-  "lists the configured taxonomy in order, keyed by the tag stored on notes",
-  () =>
-    Effect.gen(function* listsTaxonomy() {
-      expect(yield* listTaxonomy.handler({})).toEqual({
-        tags: [
-          {
-            description: "Notes about my mother and father",
-            name: "Family",
-            tag: "family",
-          },
-          { description: "Projects and colleagues", name: "Work", tag: "work" },
-        ],
-      });
-    }).pipe(Effect.provide(app))
+it.live("lists the tags set in the vault, in order, with their colours", () =>
+  Effect.gen(function* listsTaxonomy() {
+    expect((yield* listTaxonomy.handler({})).tags).toEqual([]);
+    yield* familyAndWork;
+
+    expect(yield* listTaxonomy.handler({})).toEqual({
+      tags: [
+        {
+          description: "Notes about my mother and father",
+          name: "Family",
+          tag: "family",
+          tone: "1",
+        },
+        {
+          description: "Projects and colleagues",
+          name: "Work",
+          tag: "work",
+          tone: "2",
+        },
+      ],
+    });
+  }).pipe(Effect.provide(app))
 );

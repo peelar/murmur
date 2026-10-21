@@ -1,0 +1,146 @@
+import { expect, it } from "@effect/vitest";
+import { normalizeTags } from "@murmur/core";
+import { Effect, Schema } from "effect";
+import * as Arbitrary from "effect/Arbitrary";
+
+import type { TaxonomyEntry } from "../src/client/api.js";
+import { slugOf } from "../src/features/lib/slug.js";
+import {
+  blankTag,
+  effective,
+  fromSaved,
+  hasProblems,
+  isDirty,
+  move,
+  problemsOf,
+  toDefinitions,
+} from "../src/features/tags/draft.js";
+import type { DraftTag } from "../src/features/tags/draft.js";
+
+const saved: readonly TaxonomyEntry[] = [
+  { description: "Parents", name: "Family", tag: "family", tone: "1" },
+  { description: "Time outside", name: "Walks", tag: "walks", tone: "2" },
+  { description: "The house", name: "Home", tag: "home", tone: "3" },
+];
+
+const row = (name: string, description = "About it"): DraftTag => ({
+  ...blankTag(`new-${name}`),
+  description,
+  name,
+});
+
+it.effect.prop(
+  "builds the same slug the server will, for any name",
+  { name: Schema.String.check(Schema.isMaxLength(80)) },
+  ({ name }) =>
+    Effect.sync(() => {
+      expect(slugOf(name)).toBe(normalizeTags([name]).at(0) ?? "");
+    })
+);
+
+it.effect("starts clean from the saved tags, and notices any edit", () =>
+  Effect.sync(() => {
+    const draft = fromSaved(saved);
+
+    expect(isDirty(draft, saved)).toBe(false);
+    expect(hasProblems(problemsOf(draft))).toBe(false);
+    expect(
+      isDirty(
+        draft.map((tag) =>
+          tag.name === "Walks" ? { ...tag, description: "Outdoors" } : tag
+        ),
+        saved
+      )
+    ).toBe(true);
+    expect(isDirty(draft.slice(0, 2), saved)).toBe(true);
+    expect(isDirty(move(draft, 0, 1), saved)).toBe(true);
+    expect(isDirty([...draft, row("Kids")], saved)).toBe(true);
+  })
+);
+
+it.effect("ignores a row the person added and left empty", () =>
+  Effect.sync(() => {
+    const draft = [...fromSaved(saved), blankTag("new-1")];
+
+    expect(effective(draft)).toHaveLength(3);
+    expect(toDefinitions(draft)).toHaveLength(3);
+    expect(isDirty(draft, saved)).toBe(false);
+    expect(hasProblems(problemsOf(draft))).toBe(false);
+  })
+);
+
+it.effect("says what is wrong with a row, in words a person can act on", () =>
+  Effect.sync(() => {
+    const problems = problemsOf([
+      row("Family"),
+      row("family!"),
+      row("   ", "has a description"),
+      row("!!!"),
+      row("Kids", "   "),
+      row("x".repeat(33)),
+      row("Fine", "y".repeat(281)),
+    ]);
+
+    expect(problems.map((problem) => problem.name)).toEqual([
+      null,
+      "Another tag already has this name.",
+      "Name this tag.",
+      "Use letters or numbers in the name.",
+      null,
+      "Keep names to 32 characters.",
+      null,
+    ]);
+    expect(problems.map((problem) => problem.description)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      "Say what belongs in this tag.",
+      null,
+      "Keep it to 280 characters.",
+    ]);
+  })
+);
+
+it.effect("trims what it sends and keeps the order on screen", () =>
+  Effect.sync(() => {
+    expect(
+      toDefinitions([row("  Walks "), row("Family", "  Parents  ")])
+    ).toEqual([
+      { description: "About it", name: "Walks" },
+      { description: "Parents", name: "Family" },
+    ]);
+  })
+);
+
+const Moves = Schema.Struct({
+  delta: Schema.Literals([-1, 1]),
+  from: Schema.Int.check(Schema.isBetween({ maximum: 6, minimum: -1 })),
+  size: Schema.Int.check(Schema.isBetween({ maximum: 5, minimum: 0 })),
+});
+
+it.effect.prop(
+  "moving a row never loses or duplicates one, and moving back undoes it",
+  { scenario: Arbitrary.schema(Moves) },
+  ({ scenario }) =>
+    Effect.sync(() => {
+      const items = Array.from({ length: scenario.size }, (_, index) => index);
+      const moved = move(items, scenario.from, scenario.delta);
+
+      expect(moved.toSorted((left, right) => left - right)).toEqual(items);
+
+      const inRange =
+        scenario.from >= 0 &&
+        scenario.from < items.length &&
+        scenario.from + scenario.delta >= 0 &&
+        scenario.from + scenario.delta < items.length;
+
+      if (inRange) {
+        expect(
+          move(moved, scenario.from + scenario.delta, -scenario.delta)
+        ).toEqual(items);
+      } else {
+        expect(moved).toEqual(items);
+      }
+    })
+);

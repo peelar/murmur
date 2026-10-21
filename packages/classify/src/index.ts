@@ -8,9 +8,3 @@ export {
   TagThresholdSchema,
   type JevClassifierOptions,
 } from "./jev-classifier.js";
-
-export {
-  TagDefinitionsSchema,
-  taxonomyOf,
-  type TagDefinitions,
-} from "./tag-definitions.js";

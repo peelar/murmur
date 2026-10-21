@@ -14,13 +14,12 @@ it.effect("keeps Jev disabled without its endpoint", () =>
   }).pipe(Effect.provide(configFor({})))
 );
 
-it.effect("reads the Jev taxonomy, credentials, and defaults", () =>
+it.effect("reads the Jev credentials and defaults", () =>
   Effect.gen(function* configured() {
     const config = yield* SelfHostConfig;
     const jev = Option.getOrThrow(config.jev);
     expect(jev.model).toBe("jev-latest");
     expect(jev.threshold).toBe(0.5);
-    expect(jev.tags).toEqual([{ description: "My parents", name: "Family" }]);
     expect(
       jev.apiKey === undefined ? undefined : Redacted.value(jev.apiKey)
     ).toBe("secret");
@@ -28,85 +27,43 @@ it.effect("reads the Jev taxonomy, credentials, and defaults", () =>
     Effect.provide(
       configFor({
         MURMUR_JEV_API_KEY: "secret",
-        MURMUR_JEV_TAGS: '[{"name":"Family","description":"My parents"}]',
         MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
       })
     )
   )
 );
 
-for (const invalid of [
-  {},
-  { MURMUR_JEV_TAGS: "not json" },
-  { MURMUR_JEV_TAGS: "[]" },
-  { MURMUR_JEV_TAGS: '[{"name":"!!!","description":"Parents"}]' },
-  {
-    MURMUR_JEV_TAGS:
-      '[{"name":"Family","description":"Parents"},{"name":"family!","description":"Relatives"}]',
-  },
-  { MURMUR_JEV_TAGS: '[{"name":"Family","description":"   "}]' },
-  {
-    MURMUR_JEV_TAGS: '[{"name":"Family","description":"Parents"}]',
-    MURMUR_JEV_THRESHOLD: "1.1",
-  },
-]) {
-  it.effect(
-    `rejects invalid Jev configuration ${JSON.stringify(invalid)}`,
-    () =>
-      Effect.gen(function* invalidConfig() {
-        const error = yield* Layer.build(
-          configFor({
-            ...invalid,
-            MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
-          })
-        ).pipe(Effect.flip);
-
-        expect(error._tag).toBe("ConfigError");
-      })
-  );
-}
-
-it.effect("leaves the classifier tags unset by default", () =>
-  Effect.gen(function* unset() {
-    expect(Option.isNone((yield* SelfHostConfig).classifierTags)).toBe(true);
-  }).pipe(Effect.provide(configFor({})))
-);
-
-it.effect("reads the classifier tags as name and description pairs", () =>
-  Effect.gen(function* configured() {
-    const config = yield* SelfHostConfig;
-
-    expect(Option.getOrThrow(config.classifierTags)).toEqual([
-      { description: "My parents", name: "Family" },
-      { description: "Time outside", name: "Walks" },
-    ]);
-  }).pipe(
-    Effect.provide(
-      configFor({
-        MURMUR_CLASSIFIER_TAGS:
-          '[{"name":"Family","description":"My parents"},{"name":"Walks","description":"Time outside"}]',
-      })
-    )
-  )
-);
-
-for (const invalid of [
-  "not json",
-  "[]",
-  '[{"name":"!!!","description":"Parents"}]',
-  '[{"name":"Family","description":"Parents"},{"name":"family!","description":"Relatives"}]',
-  '[{"name":"Family","description":"   "}]',
-]) {
-  it.effect(`rejects invalid classifier tags ${invalid}`, () =>
-    Effect.gen(function* invalidTags() {
+for (const threshold of ["1.1", "-0.1", "high"]) {
+  it.effect(`rejects the Jev threshold ${threshold}`, () =>
+    Effect.gen(function* invalidThreshold() {
       const error = yield* Layer.build(
-        configFor({ MURMUR_CLASSIFIER_TAGS: invalid })
+        configFor({
+          MURMUR_JEV_THRESHOLD: threshold,
+          MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
+        })
       ).pipe(Effect.flip);
 
       expect(error._tag).toBe("ConfigError");
     })
   );
 }
+
+it.effect("no longer reads tags from the environment", () =>
+  Effect.gen(function* ignoresTagSettings() {
+    const config = yield* SelfHostConfig;
+
+    expect(Object.keys(config)).not.toContain("classifierTags");
+    expect(Object.keys(Option.getOrThrow(config.jev))).not.toContain("tags");
+  }).pipe(
+    Effect.provide(
+      configFor({
+        MURMUR_CLASSIFIER_TAGS: '[{"name":"Family","description":"x"}]',
+        MURMUR_JEV_TAGS: '[{"name":"Family","description":"x"}]',
+        MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
+      })
+    )
+  )
+);
 
 it.effect(
   "leaves the transcription languages empty, so the provider detects",

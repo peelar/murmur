@@ -12,6 +12,7 @@ import type {
   NotePage,
   NoteState,
 } from "./note.js";
+import type { TagDefinition, TaxonomyEntry } from "./taxonomy.js";
 import type { Transcription } from "./transcriber.js";
 import type { VaultUnavailable } from "./vault-unavailable.js";
 import type { WorkspaceId } from "./workspace.js";
@@ -65,6 +66,13 @@ export class Vault extends Context.Service<
       workspace: WorkspaceId,
       id: NoteId
     ) => Effect.Effect<Option.Option<string>, VaultUnavailable>;
+    readonly getTaxonomy: (
+      workspace: WorkspaceId
+    ) => Effect.Effect<readonly TaxonomyEntry[], VaultUnavailable>;
+    readonly setTaxonomy: (
+      workspace: WorkspaceId,
+      tags: readonly TagDefinition[]
+    ) => Effect.Effect<readonly TaxonomyEntry[], VaultUnavailable>;
     readonly findAudioKey: (
       workspace: WorkspaceId,
       id: NoteId

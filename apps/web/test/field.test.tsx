@@ -46,9 +46,9 @@ const notes = [
 
 const taxonomy = {
   tags: [
-    { description: "Our people", name: "Family", tag: "family" },
-    { description: "The little ones", name: "Kids", tag: "kids" },
-    { description: "Time outside", name: "Walks", tag: "walks" },
+    { description: "Our people", name: "Family", tag: "family", tone: "1" },
+    { description: "The little ones", name: "Kids", tag: "kids", tone: "2" },
+    { description: "Time outside", name: "Walks", tag: "walks", tone: "3" },
   ],
 };
 

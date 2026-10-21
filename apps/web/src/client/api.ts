@@ -20,6 +20,11 @@ export type Taxonomy = typeof listTaxonomyContract.output.Type;
 
 export type TaxonomyEntry = Taxonomy["tags"][number];
 
+export interface TagDefinition {
+  readonly description: string;
+  readonly name: string;
+}
+
 export type Capture = typeof captureNoteContract.output.Type;
 
 export type Removal = typeof deleteNoteContract.output.Type;
@@ -70,6 +75,10 @@ const failureTag = async (response: Response) => {
 };
 
 const failureMessage = (status: number) => {
+  if (status === 400) {
+    return "Murmur couldn't accept that. Check the tag names and descriptions.";
+  }
+
   if (status === 401) {
     return "Murmur could not confirm it's you. Open it through its Tailscale address.";
   }
@@ -222,4 +231,13 @@ export const captureNote = async (draft: Draft) =>
 export const deleteNote = async (id: string) =>
   await json<Removal>(
     await request(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" })
+  );
+
+// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
+export const saveTaxonomy = async (tags: readonly TagDefinition[]) =>
+  await json<Taxonomy>(
+    await request("/taxonomy", {
+      body: JSON.stringify({ tags }),
+      method: "PUT",
+    })
   );

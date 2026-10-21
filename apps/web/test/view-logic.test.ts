@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
+import type { TaxonomyEntry } from "../src/client/api.js";
 import { computePeaks, resamplePeaks } from "../src/client/peaks.js";
 import {
   applyFilters,
@@ -145,13 +146,13 @@ describe("days and durations", () => {
 });
 
 describe("tags", () => {
-  const taxonomy = [
-    { description: "Our people", name: "Family", tag: "family" },
-    { description: "The little ones", name: "Kids", tag: "kids" },
+  const taxonomy: readonly TaxonomyEntry[] = [
+    { description: "Our people", name: "Family", tag: "family", tone: "3" },
+    { description: "The little ones", name: "Kids", tag: "kids", tone: "6" },
   ];
 
   it.effect.prop(
-    "configured tags come first in configured order with stable tones and true counts",
+    "configured tags come first, in order, with the colour the server gave them and true counts",
     { moments: Arbitrary.schema(Moments) },
     ({ moments }) =>
       Effect.sync(() => {
@@ -159,8 +160,8 @@ describe("tags", () => {
         const tags = buildTags(notes, taxonomy);
 
         expect(tags.slice(0, 2).map((tag) => [tag.tag, tag.tone])).toEqual([
-          ["family", "1"],
-          ["kids", "2"],
+          ["family", "3"],
+          ["kids", "6"],
         ]);
 
         for (const tag of tags) {

@@ -100,31 +100,29 @@ To delete a saved note and its recording, open it and choose the trash icon. Mur
 
 ## Add titles, summaries, and tags
 
-Classification is optional. Configure an OpenAI-compatible chat endpoint and the tags you want it to choose from:
+Classification is optional. Configure an OpenAI-compatible chat endpoint:
 
 ```sh
 export MURMUR_CLASSIFIER_URL=https://api.openai.com/v1
 export MURMUR_CLASSIFIER_API_KEY=your-api-key
 export MURMUR_CLASSIFIER_MODEL=gpt-4o-mini
-export MURMUR_CLASSIFIER_TAGS='[{"name":"Family","description":"Stories about relatives"},{"name":"Ideas","description":"Things I want to try"}]'
 ```
 
-Restart the server with these settings. Without a tag list, classification is off: notes keep their transcripts but have no generated title, summary, or tags.
+Restart the server with these settings, then open **Tags** in the browser. Add a name and description for each tag and choose **Save**. Changes apply without restarting. Without tags, classification is off: notes keep their transcripts but have no generated title, summary, or tags.
 
 ## Classify notes with Jev
 
-Jev uses TypeSafe's System One API. Configure tags with descriptions in the server environment:
+Jev uses TypeSafe's System One API. Configure the endpoint, then choose tags in the browser:
 
 ```sh
 export MURMUR_JEV_URL=https://api.typesafe.ai/v1
 export MURMUR_JEV_API_KEY=your-typesafe-key
-export MURMUR_JEV_TAGS='[{"name":"Family","description":"Notes about my mother, father and other relatives"},{"name":"Work","description":"Projects, colleagues and work tasks"}]'
 node murmur/dist/cli.js serve
 ```
 
 Murmur sends the transcript and one independent yes/no question per tag. A note can match several tags or none. Names become lowercase slugs (`Family` → `family`); names that normalize to the same slug are rejected. At most eight matches are stored, ranked by probability.
 
-`MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Tag definitions are loaded at startup and apply to newly processed notes; existing notes are unchanged.
+`MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Saved tags apply to newly processed notes; existing notes are unchanged.
 
 With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy, and that model is shown the Jev tag list. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
 
@@ -146,7 +144,17 @@ Restart the server after changing the list. A malformed list prevents startup.
 
 The text classifier chooses only from your configured list. Tags outside that list are discarded. Names become lowercase slugs (`Family` → `family`), and each name must produce a distinct, nonempty slug.
 
-Tag definitions load at startup and apply to newly processed notes. Changing the list does not update existing notes. If a classifier URL is configured without tags, Murmur logs a startup warning and skips classification. A malformed list prevents startup.
+Open **Tags** to add tags, edit descriptions, reorder them, or remove them. Each tag needs a distinct name (up to 32 characters) and a description (up to 280 characters); a workspace can have up to 24 tags. These are product limits, not measured provider limits. Saved tags keep their colours when reordered. To change a name, remove the tag and add a new one. Removing a tag leaves existing notes and their tags intact. Removing every tag turns classification off.
+
+Tags live in the workspace vault and apply when classification starts. Saving does not reprocess existing notes. A classifier endpoint must still be configured for classification to run. The old `MURMUR_CLASSIFIER_TAGS` and `MURMUR_JEV_TAGS` settings are no longer read; recreate those lists in the browser after upgrading.
+
+You can also replace the list from the operator CLI:
+
+```sh
+node murmur/dist/cli.js setTaxonomy --tags '[{"name":"Family","description":"Stories about relatives"}]'
+```
+
+The tag editor is available to the authenticated owner through the browser and operator CLI. Devices and MCP can read the list but cannot change it.
 
 ## Send audio from a device
 

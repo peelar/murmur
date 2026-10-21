@@ -98,6 +98,14 @@ export class ProcessingSteps extends Context.Service<
 
       const fail = failedAt("classifying", ref.noteId);
 
+      const tags = yield* vault
+        .getTaxonomy(ref.workspace)
+        .pipe(Effect.mapError(fail));
+
+      if (tags.length === 0) {
+        return;
+      }
+
       yield* enter(ref, { failure: null, state: "classifying" }).pipe(
         Effect.mapError(fail)
       );
@@ -116,7 +124,7 @@ export class ProcessingSteps extends Context.Service<
       }
 
       const classification = yield* classifier
-        .classify(transcript.value)
+        .classify(transcript.value, tags)
         .pipe(Effect.mapError(fail));
 
       yield* vault

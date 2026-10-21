@@ -288,3 +288,108 @@ it.effect("never offers deletion to devices", () =>
     }).pipe(Effect.provide(browserServer(token)));
   }).pipe(Effect.provide(foundations))
 );
+
+const save = (
+  headers: Readonly<Record<string, string>>,
+  tags: readonly { readonly description: string; readonly name: string }[]
+) =>
+  HttpClient.execute(
+    HttpClientRequest.make("PUT")("/browser/taxonomy").pipe(
+      HttpClientRequest.setHeaders(headers),
+      HttpClientRequest.bodyJsonUnsafe({ tags })
+    )
+  );
+
+const TagsResult = Schema.Struct({
+  tags: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      tag: Schema.String,
+      tone: Schema.String,
+    })
+  ),
+});
+
+it.effect(
+  "saves tags over the browser projection only for an identified, same-origin request",
+  () =>
+    Effect.gen(function* browserTags() {
+      const { token } = yield* issueDeviceToken
+        .handler({ name: "browser" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      yield* Effect.gen(function* savesOverHttp() {
+        const server = yield* HttpServer.HttpServer;
+        const origin = originFor(server);
+        const identity = { "tailscale-user-login": "operator@example.com" };
+
+        const family = [{ description: "Parents", name: "Family" }];
+
+        expect((yield* save(identity, family)).status).toBe(401);
+        expect(
+          (yield* save(
+            { ...identity, origin: "https://untrusted.example" },
+            family
+          )).status
+        ).toBe(401);
+
+        const saved = yield* save({ ...identity, origin }, [
+          ...family,
+          { description: "Time outside", name: "Walks" },
+        ]);
+
+        expect(saved.status).toBe(200);
+        expect(
+          (yield* Schema.decodeUnknownEffect(TagsResult)(
+            yield* saved.json
+          )).tags.map((entry) => `${entry.tag}:${entry.tone}`)
+        ).toEqual(["family:1", "walks:2"]);
+
+        const listed = yield* HttpClient.execute(
+          HttpClientRequest.get("/browser/taxonomy").pipe(
+            HttpClientRequest.setHeaders(identity)
+          )
+        );
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(TagsResult)(yield* listed.json))
+            .tags
+        ).toHaveLength(2);
+
+        const duplicate = yield* save({ ...identity, origin }, [
+          { description: "a", name: "Family" },
+          { description: "b", name: "family!" },
+        ]);
+
+        expect(duplicate.status).toBe(400);
+
+        const cleared = yield* save({ ...identity, origin }, []);
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(TagsResult)(yield* cleared.json))
+            .tags
+        ).toEqual([]);
+      }).pipe(Effect.provide(browserServer(token)));
+    }).pipe(Effect.provide(foundations))
+);
+
+it.effect("never lets a device change the tags", () =>
+  Effect.gen(function* devicesCannotSetTags() {
+    const { token } = yield* issueDeviceToken
+      .handler({ name: "dictaphone" })
+      .pipe(Effect.provide(Approval.allowAll));
+
+    yield* Effect.gen(function* deviceAttempt() {
+      const attempt = yield* HttpClient.execute(
+        HttpClientRequest.make("PUT")("/taxonomy").pipe(
+          HttpClientRequest.bearerToken(token),
+          HttpClientRequest.bodyJsonUnsafe({
+            tags: [{ description: "x", name: "Family" }],
+          })
+        )
+      );
+
+      expect(attempt.status).toBe(404);
+    }).pipe(Effect.provide(browserServer(token)));
+  }).pipe(Effect.provide(foundations))
+);

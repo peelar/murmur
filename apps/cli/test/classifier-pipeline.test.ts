@@ -5,6 +5,7 @@ import {
   getNote,
   IdempotencyKeySchema,
   listTaxonomy,
+  setTaxonomy,
 } from "@murmur/core";
 import {
   ConfigProvider,
@@ -23,8 +24,12 @@ import {
 
 import { selfHostFromConfig } from "../src/self-host.js";
 
-const FAMILY_TAGS =
-  '[{"name":"Family","description":"Notes about my mother and father"},{"name":"Work","description":"Projects and colleagues"}]';
+const familyAndWork = setTaxonomy.handler({
+  tags: [
+    { description: "Notes about my mother and father", name: "Family" },
+    { description: "Projects and colleagues", name: "Work" },
+  ],
+});
 
 const chatReply = HttpServerResponse.jsonUnsafe({
   choices: [
@@ -149,8 +154,9 @@ const capture = Effect.gen(function* captureAndSettle() {
   );
 });
 
-it.live("titles a note and files it only under its configured tags", () =>
+it.live("titles a note and files it only under the tags in the vault", () =>
   Effect.gen(function* withTags() {
+    yield* familyAndWork;
     const settled = yield* capture;
 
     expect(settled.state).toBe("ready");
@@ -165,7 +171,6 @@ it.live("titles a note and files it only under its configured tags", () =>
       appFor(
         (baseUrl) => ({
           MURMUR_CLASSIFIER_MODEL: "chat-test",
-          MURMUR_CLASSIFIER_TAGS: FAMILY_TAGS,
           MURMUR_CLASSIFIER_URL: baseUrl,
         }),
         expectingFamilyPrompt
@@ -174,31 +179,34 @@ it.live("titles a note and files it only under its configured tags", () =>
   )
 );
 
-it.live("does not classify, and still finishes the note, without tags", () =>
-  Effect.gen(function* withoutTags() {
-    const settled = yield* capture;
+it.live(
+  "does not classify, and still finishes the note, while there are no tags",
+  () =>
+    Effect.gen(function* withoutTags() {
+      const settled = yield* capture;
 
-    expect(settled.state).toBe("ready");
-    expect(settled.transcript).toBe("Visit my mother and father on Sunday");
-    expect(settled.title).toBeNull();
-    expect(settled.summary).toBeNull();
-    expect(settled.tags).toEqual([]);
-    expect((yield* listTaxonomy.handler({})).tags).toEqual([]);
-  }).pipe(
-    Effect.provide(
-      appFor(
-        (baseUrl) => ({
-          MURMUR_CLASSIFIER_MODEL: "chat-test",
-          MURMUR_CLASSIFIER_URL: baseUrl,
-        }),
-        mustNotBeCalled
+      expect(settled.state).toBe("ready");
+      expect(settled.transcript).toBe("Visit my mother and father on Sunday");
+      expect(settled.title).toBeNull();
+      expect(settled.summary).toBeNull();
+      expect(settled.tags).toEqual([]);
+      expect((yield* listTaxonomy.handler({})).tags).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        appFor(
+          (baseUrl) => ({
+            MURMUR_CLASSIFIER_MODEL: "chat-test",
+            MURMUR_CLASSIFIER_URL: baseUrl,
+          }),
+          mustNotBeCalled
+        )
       )
     )
-  )
 );
 
-it.live("keeps titling Jev notes from the Jev tag list", () =>
+it.live("titles Jev notes, with tags from the vault", () =>
   Effect.gen(function* jevTitles() {
+    yield* familyAndWork;
     const settled = yield* capture;
 
     expect(settled.state).toBe("ready");
@@ -211,7 +219,6 @@ it.live("keeps titling Jev notes from the Jev tag list", () =>
           MURMUR_CLASSIFIER_MODEL: "chat-test",
           MURMUR_CLASSIFIER_URL: baseUrl,
           MURMUR_JEV_MODEL: "jev-test",
-          MURMUR_JEV_TAGS: FAMILY_TAGS,
           MURMUR_JEV_THRESHOLD: "0.8",
           MURMUR_JEV_URL: baseUrl,
         }),

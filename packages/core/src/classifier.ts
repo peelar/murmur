@@ -14,10 +14,10 @@ export class Classifier extends Context.Service<
   Classifier,
   {
     readonly classify: (
-      transcript: string
+      transcript: string,
+      tags: readonly TaxonomyEntry[]
     ) => Effect.Effect<Classification, ClassificationFailed>;
     readonly enabled: boolean;
-    readonly taxonomy: readonly TaxonomyEntry[];
   }
 >()("@murmur/core/Classifier") {
   static readonly disabledLayer = Layer.succeed(this, {
@@ -29,6 +29,5 @@ export class Classifier extends Context.Service<
         })
       ),
     enabled: false,
-    taxonomy: [],
   });
 }
