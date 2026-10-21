@@ -322,3 +322,11 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Why: key presence already expresses whether a module should run. A second switch duplicates that choice.
 - Verification: config tests cover missing, empty, whitespace-only, and independent keys. HTTP-backed pipeline tests supply or clear keys across all combinations and assert provider call counts. The title fallback remains Recording followed by the truncated transcript.
 - Reverse when: an owner explicitly needs to retain a configured key while disabling its module.
+
+## D-40 Share the list and detail page layout
+
+- Status: accepted, requested by owner (2026-10-21).
+- Decision: the Field and Detail views compose one CSS Module for page width, left alignment, and desktop content/sidebar columns. The list moves left to match the detail view; desktop tag filters occupy the right sidebar. On mobile, filters remain above the list.
+- Why: opening a note should keep its content aligned with the list instead of shifting across the page. A shared layout keeps future spacing changes consistent.
+- Data: this is a presentation change; the existing bounded vault query remains the source for notes and derived tag filters, with no new store or writer.
+- Reverse when: browsing and reading need different page structures to support a concrete user task.

@@ -1,15 +1,11 @@
 .field {
-  display: grid;
+  composes: page from "../app/page.module.css";
   grid-template-areas:
     "tags"
     "content";
-  grid-template-columns: minmax(0, 1fr);
 
   @media (min-width: 960px) {
-    grid-template-areas: "tags content";
-    grid-template-columns: 13rem minmax(0, 1fr);
-    column-gap: var(--space-6);
-    padding-top: var(--space-4);
+    grid-template-areas: "content tags";
   }
 }
 
