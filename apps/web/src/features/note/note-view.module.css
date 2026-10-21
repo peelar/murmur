@@ -1,24 +1,17 @@
 .page {
-  display: grid;
+  composes: page from "../app/page.module.css";
   grid-template-areas:
     "nav"
     "head"
     "body"
     "aside";
-  grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-5);
-  max-width: 64rem;
-  margin: 0 auto;
-  padding-top: var(--space-2);
 
   @media (min-width: 960px) {
     grid-template-areas:
       "nav nav"
       "head head"
       "body aside";
-    grid-template-columns: minmax(0, var(--measure)) minmax(14rem, 18rem);
-    column-gap: var(--space-8);
-    justify-content: space-between;
     row-gap: var(--space-6);
   }
 }
