@@ -1,27 +1,9 @@
-import {
-  Classifier,
-  ClassificationFailed,
-  normalizeTags,
-  MAX_TAGS,
-} from "@murmur/core";
+import { Classifier, ClassificationFailed, MAX_TAGS } from "@murmur/core";
 import type { Redacted } from "effect";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-export const TagDefinitionsSchema = Schema.NonEmptyArray(
-  Schema.Struct({
-    description: Schema.Trim.check(Schema.isNonEmpty()),
-    name: Schema.Trim.check(Schema.isNonEmpty()),
-  })
-).check(
-  Schema.makeFilter((tags) => {
-    const names = tags.flatMap((tag) => normalizeTags([tag.name]));
-
-    return names.length === tags.length && new Set(names).size === tags.length
-      ? undefined
-      : "Tag names must produce distinct, nonempty normalized tags";
-  })
-);
+import { TagDefinitionsSchema, taxonomyOf } from "./tag-definitions.js";
 
 export const TagThresholdSchema = Schema.Finite.check(
   Schema.isBetween({ maximum: 1, minimum: 0 })
@@ -145,6 +127,10 @@ export const jevClassifierLayer = (options: JevClassifierOptions) =>
         };
       });
 
-      return Classifier.of({ classify, enabled: true });
+      return Classifier.of({
+        classify,
+        enabled: true,
+        taxonomy: taxonomyOf(tags),
+      });
     })
   );

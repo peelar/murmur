@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  DeviceIdSchema,
   IdempotencyKeySchema,
   NoteIdSchema,
   recordedCapture,
@@ -35,6 +36,7 @@ const makeCapture = Effect.fn("makeCapture")(function* makeCapture(
     byteLength: 4,
     contentType: "audio/wav",
     deviceId: null,
+    durationMs: null,
     id,
     idempotencyKey,
     receivedAt,
@@ -158,6 +160,105 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
           expect(Option.getOrUndefined(found)?.sha256).toBe(capture.sha256);
         })
       )
+    );
+
+    test.effect(
+      "reads back the capture's duration and its recording device's name",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* deviceAndDuration() {
+            const vault = yield* Vault;
+            const crypto = yield* Crypto.Crypto;
+
+            const deviceId = yield* crypto.randomUUIDv7.pipe(
+              Effect.flatMap(Schema.decodeEffect(DeviceIdSchema))
+            );
+
+            yield* vault.registerDevice(primary, {
+              createdAt: 500,
+              id: deviceId,
+              name: "Kitchen",
+              tokenSha256: "unused",
+            });
+
+            const fromDevice = {
+              ...(yield* makeCapture(1000)),
+              deviceId,
+              durationMs: 48_250,
+            };
+
+            const anonymous = yield* makeCapture(2000);
+            yield* vault.recordCapture(primary, fromDevice);
+            yield* vault.recordCapture(primary, anonymous);
+
+            const recorded = Option.getOrUndefined(
+              yield* vault.getNote(primary, fromDevice.id)
+            );
+
+            const unattributed = Option.getOrUndefined(
+              yield* vault.getNote(primary, anonymous.id)
+            );
+
+            expect(recorded?.deviceName).toBe("Kitchen");
+            expect(recorded?.durationMs).toBe(48_250);
+            expect(unattributed?.deviceName).toBeNull();
+            expect(unattributed?.durationMs).toBeNull();
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
+    );
+  });
+
+  describe("deleting", () => {
+    test.effect(
+      "removes a note with its derivations, keeps its neighbours, and is idempotent",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* deletion() {
+            const vault = yield* Vault;
+            const doomed = yield* makeCapture(1000);
+            const kept = yield* makeCapture(2000);
+            yield* vault.recordCapture(primary, doomed);
+            yield* vault.recordCapture(primary, kept);
+
+            for (const capture of [doomed, kept]) {
+              yield* vault.saveTranscript(
+                primary,
+                capture.id,
+                {
+                  language: "en",
+                  model: "test",
+                  text: "tomatoes by the fence",
+                },
+                3000
+              );
+              yield* vault.saveClassification(
+                primary,
+                capture.id,
+                {
+                  model: "test",
+                  summary: "",
+                  tags: ["garden"],
+                  title: "Tomatoes",
+                },
+                3000
+              );
+            }
+
+            const removed = yield* vault.deleteNote(primary, doomed.id);
+            const again = yield* vault.deleteNote(primary, doomed.id);
+            const page = yield* vault.listNotes(primary, 100, Option.none());
+            const found = yield* vault.search(primary, "tomatoes", 10);
+
+            expect(Option.getOrUndefined(removed)).toBe(doomed.audioKey);
+            expect(Option.isNone(again)).toBe(true);
+            expect(
+              Option.isNone(yield* vault.getNote(primary, doomed.id))
+            ).toBe(true);
+            expect(page.notes.map((note) => note.id)).toEqual([kept.id]);
+            expect(found.map((note) => note.id)).toEqual([kept.id]);
+            expect(page.notes[0]?.tags).toEqual(["garden"]);
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
     );
   });
 

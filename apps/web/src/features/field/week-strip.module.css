@@ -1,0 +1,35 @@
+.strip {
+  margin-bottom: var(--space-5);
+}
+
+.plot {
+  position: relative;
+  height: 48px;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.svg {
+  display: block;
+}
+
+.bar {
+  fill: var(--line-strong);
+  transition: fill var(--duration-state) var(--ease-calm);
+}
+
+.active {
+  fill: var(--accent);
+}
+
+.range {
+  fill: var(--accent-wash);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}

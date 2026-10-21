@@ -1,0 +1,118 @@
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(oklch(96.6% 0.012 80), oklch(20.5% 0.009 60));
+  --paper-raised: light-dark(oklch(98.4% 0.008 80), oklch(24.5% 0.01 60));
+  --paper-sunk: light-dark(oklch(93.4% 0.015 78), oklch(17.5% 0.008 60));
+  --paper-hover: light-dark(oklch(94.2% 0.014 78), oklch(23.5% 0.01 60));
+  --ink: light-dark(oklch(27% 0.018 55), oklch(91% 0.014 80));
+  --ink-soft: light-dark(oklch(45% 0.018 55), oklch(74% 0.014 75));
+  --ink-faint: light-dark(oklch(62% 0.016 60), oklch(56% 0.012 70));
+  --line: light-dark(oklch(88% 0.014 75), oklch(30% 0.01 60));
+  --line-strong: light-dark(oklch(80% 0.016 72), oklch(38% 0.012 60));
+  --accent: light-dark(oklch(57% 0.115 42), oklch(72% 0.1 45));
+  --accent-ink: light-dark(oklch(98% 0.01 80), oklch(20% 0.02 45));
+  --accent-wash: light-dark(oklch(91% 0.035 45), oklch(30% 0.04 45));
+  --danger: light-dark(oklch(52% 0.13 28), oklch(72% 0.11 28));
+  --backdrop: light-dark(oklch(30% 0.02 60 / 0.22), oklch(8% 0.01 60 / 0.6));
+  --shadow-float:
+    0 1px 2px light-dark(oklch(40% 0.03 60 / 0.08), oklch(0% 0 0 / 0.3)),
+    0 12px 32px light-dark(oklch(40% 0.03 60 / 0.12), oklch(0% 0 0 / 0.4));
+
+  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --font-sans:
+    "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: clamp(1.875rem, 1.4rem + 1.8vw, 2.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --ease-calm: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-state: 200ms;
+  --duration-move: 320ms;
+
+  --tap: 44px;
+  --measure: 38rem;
+  --page: 72rem;
+}
+
+[data-tone] {
+  --tone-l: 62%;
+  --tone-c: 0.07;
+  --tone-solid: light-dark(
+    oklch(var(--tone-l) var(--tone-c) var(--tone-h)),
+    oklch(calc(var(--tone-l) + 10%) calc(var(--tone-c) * 0.9) var(--tone-h))
+  );
+  --tone-wash: light-dark(
+    oklch(92% calc(var(--tone-c) * 0.45) var(--tone-h)),
+    oklch(30% calc(var(--tone-c) * 0.5) var(--tone-h))
+  );
+  --tone-ink: light-dark(
+    oklch(36% calc(var(--tone-c) * 0.85) var(--tone-h)),
+    oklch(88% calc(var(--tone-c) * 0.6) var(--tone-h))
+  );
+}
+
+[data-tone="1"] {
+  --tone-h: 150;
+  --tone-c: 0.06;
+}
+
+[data-tone="2"] {
+  --tone-h: 40;
+  --tone-c: 0.09;
+}
+
+[data-tone="3"] {
+  --tone-h: 82;
+  --tone-c: 0.1;
+  --tone-l: 66%;
+}
+
+[data-tone="4"] {
+  --tone-h: 245;
+  --tone-c: 0.07;
+}
+
+[data-tone="5"] {
+  --tone-h: 8;
+  --tone-c: 0.08;
+}
+
+[data-tone="6"] {
+  --tone-h: 118;
+  --tone-c: 0.07;
+}
+
+[data-tone="7"] {
+  --tone-h: 320;
+  --tone-c: 0.06;
+}
+
+[data-tone="8"] {
+  --tone-h: 62;
+  --tone-c: 0.05;
+}
+
+[data-tone="none"] {
+  --tone-h: 70;
+  --tone-c: 0.008;
+}

@@ -1,11 +1,15 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { localAudioArchiveLayer } from "@murmur/audio";
+import { Approval } from "@murmur/capability";
 import {
+  AudioArchive,
   Classifier,
   ClassificationFailed,
   CurrentWorkspace,
+  deleteNote,
   getNote,
+  getNoteAudio,
   IdempotencyKeySchema,
   captureNote,
   NoteProcessor,
@@ -46,6 +50,7 @@ const workingClassifier = Layer.succeed(Classifier, {
       title: "Tomato planting",
     }),
   enabled: true,
+  taxonomy: [],
 });
 
 const brokenTranscriber = Layer.succeed(Transcriber, {
@@ -58,6 +63,7 @@ const brokenClassifier = Layer.succeed(Classifier, {
   classify: () =>
     Effect.fail(new ClassificationFailed({ reason: "model overloaded" })),
   enabled: true,
+  taxonomy: [],
 });
 
 const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
@@ -185,4 +191,44 @@ it.live(
         )
       )
     )
+);
+
+it.live("deletes a note and its recording after approval", () =>
+  Effect.gen(function* deletion() {
+    const { note } = yield* capture;
+    yield* untilSettled(note.id);
+
+    const denied = yield* deleteNote
+      .handler({ noteId: note.id })
+      .pipe(Effect.provide(Approval.denyAll), Effect.flip);
+
+    const deleted = yield* deleteNote
+      .handler({ noteId: note.id })
+      .pipe(Effect.provide(Approval.allowAll));
+
+    const repeated = yield* deleteNote
+      .handler({ noteId: note.id })
+      .pipe(Effect.provide(Approval.allowAll));
+
+    const missing = yield* getNote
+      .handler({ noteId: note.id })
+      .pipe(Effect.flip);
+
+    const recording = yield* getNoteAudio
+      .handler({ noteId: note.id })
+      .pipe(Effect.flip);
+
+    const archived = yield* AudioArchive.use((archive) =>
+      archive.get(workspace, `audio/${note.id}.wav`)
+    ).pipe(Effect.flip);
+
+    expect(denied._tag).toBe("ApprovalDenied");
+    expect(deleted).toEqual({ deleted: true });
+    expect(repeated).toEqual({ deleted: false });
+    expect(missing._tag).toBe("NoteNotFound");
+    expect(recording._tag).toBe("NoteNotFound");
+    expect(archived._tag).toBe("ArchiveUnavailable");
+  }).pipe(
+    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+  )
 );

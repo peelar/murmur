@@ -80,4 +80,9 @@ export const migrations = Migrator.fromRecord({
       )
     `;
   }),
+  "0004_add_note_duration": Effect.gen(function* addNoteDuration() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`ALTER TABLE notes ADD COLUMN duration_ms INTEGER`;
+  }),
 });

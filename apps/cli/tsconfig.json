@@ -24,6 +24,5 @@
       }
     ]
   },
-  "exclude": ["src/client"],
   "include": ["src/**/*.ts", "test/**/*.ts", "*.config.ts"]
 }

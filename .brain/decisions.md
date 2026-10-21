@@ -210,3 +210,36 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - SQLite and the audio archive become authoritative when captureNote acknowledges the upload. The existing server processing machine derives transcripts afterwards. The native recorder clock stops near the duration implied by the existing 32 MiB WAV limit; conversion also checks actual output size.
 - Why: the website must be a recording client as well as a reader. Reusing captureNote preserves capture-first behavior, device attribution, and idempotency.
 - Reverse when: offline drafts, background recording, or a separate client require durable browser storage or a larger application. Keep the same capture contract.
+
+## D-27 Rebuild the notes browser on React, Vite, and Base UI
+
+- Status: accepted, requested by owner (2026-10-21); supersedes D-23's "no framework, dependency, or build service".
+- Decision: the browser client moves to its own package, `apps/web`, built by Vite 8.3.0 with React 19.3.1, React Router 8.5.0 (hash routes, so the server serves one page), TanStack Query 5.104.5, and our own components on `@base-ui/react` 1.9.0 styled with CSS Modules and tokens. Phosphor icons, `d3-scale`/`d3-time` for the timeline axis, and self-hosted Newsreader and Atkinson Hyperlegible Next fonts. All are devDependencies: Vite bundles them, so the CLI's production install carries only `apps/web/dist`.
+- Look: calm and warm for families keeping moments, not a dashboard. Warm paper and dusk tokens with `light-dark()`, one clay accent, serif for words people spoke, no decorative copy. Plan: `.brain/web-ui-plan.md`.
+- The CLI serves `dist/index.html` with `no-store` and hashed `/assets/*` as immutable. CSP adds `font-src 'self'` only; Base UI's inline style elements are disabled through `CSPProvider`.
+- The page loads the whole vault in at most ten bounded 100-note pages and derives tag counts and related notes from it. The owner expects hundreds of notes a year. Reverse when a vault passes the cap: add server-side tag/date filters to `listNotes` and build `noteNeighbors` (D-14).
+- Reverse when: the client shrinks back to read-only viewing, or a native app replaces it.
+
+## D-28 Expose the configured taxonomy and store note duration
+
+- Status: accepted (2026-10-21).
+- `Classifier` gains `taxonomy`, the configured tags in order (name, description, normalized slug). Jev reports its `MURMUR_JEV_TAGS`; generated-tag classifiers report none. `listTaxonomy` projects it to every surface. The browser colours tags by configured position, so colours do not move as counts change; tags outside the taxonomy are neutral.
+- `notes.duration_ms` is measured from the WAV header at capture (`wavDurationMs`), a property of the source audio written once with the capture. Unmeasurable audio stores null. Notes captured before migration `0004` keep null; the browser measures them when played. Reads also return the recording device's name.
+- Reverse when: taxonomy editing becomes workspace data with its own colours, or captures accept formats without a readable header.
+
+## D-29 Delete notes through an approval-gated admin capability
+
+- Status: accepted, requested by owner (2026-10-21) to clear test recordings from the deployed vault.
+- Decision: `deleteNote` is an admin capability, mounted only on the CLI and approval-gated like device management. `Vault.deleteNote` removes the capture row, its state receipts, transcript, classification, tags, and search entry in one transaction and returns the audio key; `AudioArchive.remove` then deletes the recording. Both are idempotent; a second call reports `deleted: false`.
+- Order: rows first, then audio. If audio removal fails, the recording is an unreachable orphan rather than a note whose audio is missing. Devices and their tokens are untouched.
+- A note deleted mid-processing makes the in-flight processor's next write fail; that note is gone either way.
+- Reverse when: deletion must be recoverable (soft delete with a retention window) or exposed to devices.
+
+## D-30 The text classifier files notes only under configured tags, and is off without them
+
+- Status: accepted, requested by owner (2026-10-21); changes D-13 and extends D-25.
+- Decision: the OpenAI-compatible classifier takes a tag list, `MURMUR_CLASSIFIER_TAGS` (name and description, the same schema as `MURMUR_JEV_TAGS`). Its prompt lists the tags and tells the model to choose only from them, none when none fit. The adapter then discards any returned tag that is not in the list, so the constraint holds regardless of the model. Each tag is normalized before matching, and the cap is applied after filtering so a valid tag is not lost behind invented ones. The configured list is also the classifier's `taxonomy`.
+- Without tags the classifier is the disabled layer: new notes finish `ready` with their transcript and no title, summary, or tags. If `MURMUR_CLASSIFIER_URL` is set without tags, startup logs one warning that says how to fix it. A malformed tag list is a startup configuration error, never a silent off switch.
+- Jev: when Jev is configured and `MURMUR_CLASSIFIER_TAGS` is unset, the text classifier uses the Jev tags, so existing Jev deployments keep their generated titles and summaries.
+- Why: free-form tags drift (the first OpenRouter run produced `s32`, `serwer`, `projekt`), and a vault of families and moments needs a small tag set the owner chose. Without a list there is nothing to constrain the model to, so running it would only produce the tags the owner did not want.
+- Reverse when: tags should be learned or suggested, in which case add a separate, labelled suggestion path rather than writing them as note tags.

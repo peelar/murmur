@@ -39,6 +39,7 @@ export MURMUR_TRANSCRIBER_URL=https://api.openai.com/v1   # any OpenAI-compatibl
 export MURMUR_TRANSCRIBER_API_KEY=sk-...
 export MURMUR_CLASSIFIER_URL=https://api.openai.com/v1    # or http://localhost:11434/v1 for Ollama
 export MURMUR_CLASSIFIER_API_KEY=sk-...
+export MURMUR_CLASSIFIER_TAGS='[{"name":"Family","description":"My parents and grandparents"}]'
 pnpm cli issueDeviceToken --name "kitchen dictaphone"      # prints the token once
 pnpm cli serve --host 0.0.0.0 --port 3000                  # REST, /openapi.json, /docs
 ```
@@ -79,7 +80,13 @@ Murmur sends the transcript and one independent yes/no question per tag. A note 
 
 `MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Tag definitions are loaded at startup and apply to newly processed notes; existing notes are unchanged.
 
-With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy. Without `MURMUR_JEV_URL`, the existing classifier behaves as before. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
+With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy, and that model is shown the Jev tag list. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
+
+## Choose tags from a fixed list
+
+The OpenAI-compatible classifier writes a title and a summary, and files each note only under tags you define. Set `MURMUR_CLASSIFIER_TAGS` to a JSON array of `{"name", "description"}` objects, the same shape as `MURMUR_JEV_TAGS`. The model is shown the list and told to choose none when nothing fits. Anything it returns that is not on the list is discarded, so a note never carries a tag you did not define. Tag names must normalize to distinct nonempty slugs.
+
+**Without tags, classification does not run.** If `MURMUR_CLASSIFIER_URL` is set and no tags are configured, Murmur logs one warning at startup and leaves new notes with their transcripts only. A malformed tag list stops startup with a configuration error instead. Tag definitions are loaded at startup and apply to newly processed notes; existing notes are unchanged. The transcript and tag descriptions are sent to the configured provider. Any OpenAI-compatible endpoint works, including OpenRouter (`https://openrouter.ai/api/v1`, model `typesafe/jev-router`).
 
 ## Layout
 
@@ -90,7 +97,7 @@ With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL
 | `packages/vault` | `@murmur/vault` | Workspace SQLite storage |
 | `packages/audio` | `@murmur/audio` | Local audio archive |
 | `packages/transcribe` | `@murmur/transcribe` | OpenAI-compatible transcription |
-| `packages/classify` | `@murmur/classify` | OpenAI-compatible titles and summaries; Jev tag classification |
+| `packages/classify` | `@murmur/classify` | OpenAI-compatible titles, summaries, and fixed-list tags; Jev tag classification |
 | `apps/cli` | `@murmur/cli` | Self-host composition root |
 | `apps/infra` | `@murmur/infra` | Alchemy Stack for the cloud offering |
 

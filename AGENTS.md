@@ -31,6 +31,7 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | `@murmur/vault` | `packages/vault` | `Vault` adapter on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
 | `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
+| `@murmur/web` | `apps/web` | Notes browser served at `/`: React, Vite, our components on Base UI (D-27). `src/client/` talks to `/browser`; `src/features/` holds views and pure view logic |
 | `@murmur/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |
 
 Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`, and a Workers AI adapter. Each must pass the cartridge test in rat-stack's VISION: labeled, one line to push in, one line to pull out, owns its resources.
@@ -59,6 +60,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | `pnpm cli -- <args>` | Build and run the CLI |
 | `pnpm cli -- serve --port 3000` | Serve REST, `/openapi.json`, and `/docs` |
 | `pnpm cli -- mcp` | Serve MCP over stdio |
+| `pnpm --filter @murmur/web dev` | Vite dev server for the browser; proxies `/browser` to a local `serve` on port 3000 with a dev identity header, or to the deployed server through Tailscale Serve when `MURMUR_WEB_URL` is set |
 | `pnpm infra:plan` | Preview the Alchemy Stack diff |
 | `pnpm turbo run check test build` | Required gate before claiming a change is ready |
 

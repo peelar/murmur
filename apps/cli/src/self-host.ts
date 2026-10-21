@@ -5,7 +5,7 @@ import {
   TagDefinitionsSchema,
   TagThresholdSchema,
 } from "@murmur/classify";
-import type { JevClassifierOptions } from "@murmur/classify";
+import type { JevClassifierOptions, TagDefinitions } from "@murmur/classify";
 import {
   Classifier,
   ConfigService,
@@ -83,6 +83,10 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
     classifier: provider("MURMUR_CLASSIFIER", "gpt-4o-mini"),
+    classifierTags: Config.schema(
+      Schema.fromJsonString(TagDefinitionsSchema),
+      "MURMUR_CLASSIFIER_TAGS"
+    ).pipe(Config.option),
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
@@ -96,6 +100,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
 
 export interface SelfHostOptions {
   readonly classifier?: Option.Option<ProviderOptions> | undefined;
+  readonly classifierTags?: Option.Option<TagDefinitions> | undefined;
   readonly directory: string;
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
@@ -111,21 +116,44 @@ const transcriberLayerFor = (options: Option.Option<ProviderOptions>) =>
       ),
   });
 
-const classifierLayerFor = (options: Option.Option<ProviderOptions>) =>
+const MISSING_TAGS =
+  "MURMUR_CLASSIFIER_URL is set but no tags are configured, so classification is off. Set MURMUR_CLASSIFIER_TAGS to a JSON array of {name, description} tags to turn it on.";
+
+const classifierLayerFor = (
+  options: Option.Option<ProviderOptions>,
+  tags: Option.Option<TagDefinitions>
+) =>
   Option.match(options, {
     onNone: () => Classifier.disabledLayer,
     onSome: (configured) =>
-      openAiClassifierLayer(configured).pipe(
-        Layer.provide(FetchHttpClient.layer)
-      ),
+      Option.match(tags, {
+        onNone: () =>
+          Layer.unwrap(
+            Effect.logWarning(MISSING_TAGS).pipe(
+              Effect.as(Classifier.disabledLayer)
+            )
+          ),
+        onSome: (taxonomy) =>
+          openAiClassifierLayer({ ...configured, tags: taxonomy }).pipe(
+            Layer.provide(FetchHttpClient.layer)
+          ),
+      }),
   });
 
 export const selfHostLayer = (options: SelfHostOptions) => {
+  const jev = options.jev ?? Option.none();
+
+  const textTags = Option.match(options.classifierTags ?? Option.none(), {
+    onNone: () => jev.pipe(Option.map((configured) => configured.tags)),
+    onSome: Option.some,
+  });
+
   const textClassifier = classifierLayerFor(
-    options.classifier ?? Option.none()
+    options.classifier ?? Option.none(),
+    textTags
   );
 
-  const classifier = Option.match(options.jev ?? Option.none(), {
+  const classifier = Option.match(jev, {
     onNone: () => textClassifier,
     onSome: (configured) =>
       jevClassifierLayer(configured).pipe(
