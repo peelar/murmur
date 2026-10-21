@@ -26,6 +26,7 @@ jobs:
         run: |
           pnpm --filter @murmur/cli --prod deploy --legacy "$RUNNER_TEMP/murmur"
           cp LICENSE "$RUNNER_TEMP/murmur/"
+          node scripts/prepare-release.ts "$RUNNER_TEMP/murmur"
           node "$RUNNER_TEMP/murmur/dist/cli.js" --help
           mkdir -p dist
           tar -C "$RUNNER_TEMP" -czf dist/murmur-linux-x64.tar.gz murmur
