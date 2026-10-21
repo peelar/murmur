@@ -16,7 +16,7 @@ import {
   WorkspaceIdSchema,
 } from "@murmur/core";
 import type { WorkspaceId } from "@murmur/core";
-import { openAiTranscriberLayer } from "@murmur/transcribe";
+import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
 import type { Redacted } from "effect";
 import { Config, Effect, Layer, Option, Schema } from "effect";
@@ -92,6 +92,10 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
     ),
     jev: jevProvider,
     transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
+    transcriberLanguages: Config.Array(
+      LanguageSchema,
+      "MURMUR_TRANSCRIBER_LANGUAGES"
+    ).pipe(Config.withDefault([])),
     workspace: Config.schema(WorkspaceIdSchema, "MURMUR_WORKSPACE").pipe(
       Config.withDefault(DEFAULT_WORKSPACE)
     ),
@@ -104,14 +108,18 @@ export interface SelfHostOptions {
   readonly directory: string;
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
+  readonly transcriberLanguages?: readonly string[] | undefined;
   readonly workspace: WorkspaceId;
 }
 
-const transcriberLayerFor = (options: Option.Option<ProviderOptions>) =>
+const transcriberLayerFor = (
+  options: Option.Option<ProviderOptions>,
+  languages: readonly string[]
+) =>
   Option.match(options, {
     onNone: () => Transcriber.disabledLayer,
     onSome: (configured) =>
-      openAiTranscriberLayer(configured).pipe(
+      openAiTranscriberLayer({ ...configured, languages }).pipe(
         Layer.provide(FetchHttpClient.layer)
       ),
   });
@@ -165,7 +173,10 @@ export const selfHostLayer = (options: SelfHostOptions) => {
   const foundations = Layer.mergeAll(
     localVaultLayer({ directory: options.directory }),
     localAudioArchiveLayer({ directory: options.directory }),
-    transcriberLayerFor(options.transcriber ?? Option.none()),
+    transcriberLayerFor(
+      options.transcriber ?? Option.none(),
+      options.transcriberLanguages ?? []
+    ),
     classifier
   );
 

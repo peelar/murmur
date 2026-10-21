@@ -9,6 +9,7 @@ import { useEffect, useMemo } from "react";
 
 import {
   captureNote,
+  deleteNote,
   getNote,
   getNoteAudio,
   listNotes,
@@ -143,6 +144,21 @@ export const useCapture = () => {
     onSuccess: async ({ note }) => {
       client.setQueryData(["note", note.id], note);
       await client.invalidateQueries({ queryKey: ["notes"] });
+    },
+  });
+};
+
+export const useDeleteNote = () => {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteNote,
+    // @effect-diagnostics-next-line asyncFunction:off -- TanStack Query awaits cache invalidation as a native promise.
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["notes"] }),
+        client.invalidateQueries({ queryKey: ["search"] }),
+      ]);
     },
   });
 };

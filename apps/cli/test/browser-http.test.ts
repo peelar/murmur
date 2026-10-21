@@ -177,3 +177,114 @@ it.effect(
       }).pipe(Effect.provide(browserServer(token)));
     }).pipe(Effect.provide(foundations))
 );
+
+const RemovalResult = Schema.Struct({ deleted: Schema.Boolean });
+
+it.effect(
+  "deletes a note over the browser projection only for an identified, same-origin request",
+  () =>
+    Effect.gen(function* browserDelete() {
+      const { token } = yield* issueDeviceToken
+        .handler({ name: "browser" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      const { note } = yield* captureNote.handler({
+        audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
+        contentType: "audio/wav",
+        idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
+          "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
+        ),
+        recordedAt: 1_760_000_000_000,
+      });
+
+      yield* Effect.gen(function* deletesOverHttp() {
+        const server = yield* HttpServer.HttpServer;
+        const identity = { "tailscale-user-login": "operator@example.com" };
+
+        const remove = (headers: Readonly<Record<string, string>>) =>
+          HttpClient.execute(
+            HttpClientRequest.make("DELETE")(`/browser/notes/${note.id}`).pipe(
+              HttpClientRequest.setHeaders(headers)
+            )
+          );
+
+        const read = HttpClient.execute(
+          HttpClientRequest.get(`/browser/notes/${note.id}`).pipe(
+            HttpClientRequest.setHeaders(identity)
+          )
+        );
+
+        const origin = originFor(server);
+
+        expect((yield* remove(identity)).status).toBe(401);
+        expect(
+          (yield* remove({ ...identity, origin: "https://untrusted.example" }))
+            .status
+        ).toBe(401);
+        expect(
+          (yield* HttpClient.execute(
+            HttpClientRequest.make("DELETE")(`/browser/notes/${note.id}`)
+          )).status
+        ).toBe(401);
+        expect((yield* read).status).toBe(200);
+
+        const removed = yield* remove({ ...identity, origin });
+
+        expect(removed.status).toBe(200);
+        expect(
+          (yield* Schema.decodeUnknownEffect(RemovalResult)(
+            yield* removed.json
+          )).deleted
+        ).toBe(true);
+        const missing = yield* read;
+
+        expect(missing.status).toBe(422);
+        expect(
+          (yield* Schema.decodeUnknownEffect(
+            Schema.Struct({ _tag: Schema.String })
+          )(yield* missing.json))._tag
+        ).toBe("NoteNotFound");
+
+        const again = yield* remove({ ...identity, origin });
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(RemovalResult)(yield* again.json))
+            .deleted
+        ).toBe(false);
+      }).pipe(Effect.provide(browserServer(token)));
+    }).pipe(Effect.provide(foundations))
+);
+
+it.effect("never offers deletion to devices", () =>
+  Effect.gen(function* devicesCannotDelete() {
+    const { token } = yield* issueDeviceToken
+      .handler({ name: "dictaphone" })
+      .pipe(Effect.provide(Approval.allowAll));
+
+    const { note } = yield* captureNote.handler({
+      audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
+      contentType: "audio/wav",
+      idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
+        "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
+      ),
+      recordedAt: 1_760_000_000_000,
+    });
+
+    yield* Effect.gen(function* deviceAttempt() {
+      const attempt = yield* HttpClient.execute(
+        HttpClientRequest.make("DELETE")(`/notes/${note.id}`).pipe(
+          HttpClientRequest.bearerToken(token)
+        )
+      );
+
+      const still = yield* HttpClient.execute(
+        HttpClientRequest.get(`/notes/${note.id}`).pipe(
+          HttpClientRequest.bearerToken(token)
+        )
+      );
+
+      expect(attempt.status).toBe(404);
+      expect(still.status).toBe(200);
+    }).pipe(Effect.provide(browserServer(token)));
+  }).pipe(Effect.provide(foundations))
+);

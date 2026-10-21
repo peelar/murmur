@@ -107,3 +107,31 @@ for (const invalid of [
     })
   );
 }
+
+it.effect(
+  "leaves the transcription languages empty, so the provider detects",
+  () =>
+    Effect.gen(function* unset() {
+      expect((yield* SelfHostConfig).transcriberLanguages).toEqual([]);
+    }).pipe(Effect.provide(configFor({})))
+);
+
+it.effect("reads the languages you speak, in order", () =>
+  Effect.gen(function* configured() {
+    expect((yield* SelfHostConfig).transcriberLanguages).toEqual(["en", "pl"]);
+  }).pipe(Effect.provide(configFor({ MURMUR_TRANSCRIBER_LANGUAGES: "en, pl" })))
+);
+
+for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
+  it.effect(
+    `rejects the transcription languages ${JSON.stringify(invalid)}`,
+    () =>
+      Effect.gen(function* invalidLanguages() {
+        const error = yield* Layer.build(
+          configFor({ MURMUR_TRANSCRIBER_LANGUAGES: invalid })
+        ).pipe(Effect.flip);
+
+        expect(error._tag).toBe("ConfigError");
+      })
+  );
+}

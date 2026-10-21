@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { createHashRouter, RouterProvider } from "react-router";
 
+import { Broken, NotFound } from "../features/app/lost.js";
 import { Shell } from "../features/app/shell.js";
 import { FieldView } from "../features/field/field-view.js";
 import { NoteView } from "../features/note/note-view.js";
+import { ApiError } from "./api.js";
 
 const makeRouter = () =>
   createHashRouter([
@@ -14,8 +16,10 @@ const makeRouter = () =>
       children: [
         { element: <FieldView />, index: true },
         { element: <NoteView />, path: "n/:id" },
+        { element: <NotFound />, path: "*" },
       ],
       element: <Shell />,
+      errorElement: <Broken />,
       path: "/",
     },
   ]);
@@ -23,7 +27,12 @@ const makeRouter = () =>
 const makeQueries = () =>
   new QueryClient({
     defaultOptions: {
-      queries: { refetchOnWindowFocus: true, retry: 1, staleTime: 15_000 },
+      queries: {
+        refetchOnWindowFocus: true,
+        retry: (failures, error) =>
+          failures < 1 && !(error instanceof ApiError && error.status < 500),
+        staleTime: 15_000,
+      },
     },
   });
 

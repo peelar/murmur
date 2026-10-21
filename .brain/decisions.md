@@ -243,3 +243,28 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Jev: when Jev is configured and `MURMUR_CLASSIFIER_TAGS` is unset, the text classifier uses the Jev tags, so existing Jev deployments keep their generated titles and summaries.
 - Why: free-form tags drift (the first OpenRouter run produced `s32`, `serwer`, `projekt`), and a vault of families and moments needs a small tag set the owner chose. Without a list there is nothing to constrain the model to, so running it would only produce the tags the owner did not want.
 - Reverse when: tags should be learned or suggested, in which case add a separate, labelled suggestion path rather than writing them as note tags.
+
+## D-31 Choose the transcription language among the ones the owner speaks
+
+- Status: accepted, requested by owner (2026-10-21) after a short English recording was saved as Polish text.
+- Cause: Whisper detects the language before decoding. On a short clip it picked Polish for English speech (the clip said "Hello, hello. This is Adriano. I'm speaking from the office."), then wrote Polish text for it. The adapter sent no language, so nothing could correct the guess.
+- Decision: `MURMUR_TRANSCRIBER_LANGUAGES` lists two-letter codes. None keeps provider detection. One is sent as the `language` hint. Several are each transcribed in turn with `verbose_json`, scored by the segment `avg_logprob` weighted by segment duration, and the highest score wins; ties go to the language listed first. The saved language is the chosen one. Requests are sequential, since the transcriber runs on a small CPU. Any failed request fails the transcription, and a provider that returns no confidence fails with a message that says to use one language or none.
+- Evidence (measured on the homelab's Speaches, `faster-whisper-small`): the right language scored higher on all three clips, by 0.26 (the clip detection got wrong), 0.49, and 0.30 on a mean `avg_logprob` scale. Three clips is a small sample and the margin is a hypothesis to recheck on real notes, not a measured accuracy.
+- Cost: processing time grows with the number of languages listed. Measured with two languages on 9 to 12 second clips: 12 to 14 seconds instead of 10 to 12. Expect closer to 2x on long notes.
+- Checked end to end with the built adapter against the homelab Whisper: the 8.6 second English clip that detection called Polish is now transcribed in English, the English clip stays English, and the Polish clip stays Polish.
+- Reverse when: a provider offers language detection restricted to a set of languages, or captures carry an explicit language chosen by the person recording, in which case use that and drop the comparison.
+
+## D-32 Logs go to stderr for every command
+
+- Status: accepted (2026-10-21), found while verifying D-30.
+- Decision: `cli.ts` provides `Logger.LogToStderr` for the whole program, so a startup warning cannot break the JSON a command prints on stdout. `mcp` already did this for its protocol channel. A black-box test runs the built binary with a classifier URL and no tags and checks that stdout is valid JSON and stderr has the warning.
+- Reverse when: a command's logs become part of its output contract.
+
+## D-33 Delete notes from the browser
+
+- Status: accepted, requested by owner (2026-10-21); makes one exception to the rule that admin capabilities are mounted only on the CLI.
+- Decision: `deleteNote` has an HTTP route (`DELETE /notes/:noteId`) and is mounted on the browser projection only (`browserCapabilities`). The device API and MCP do not get it, and the CLI keeps it. The browser projection satisfies the capability's approval requirement itself, because the person's click through the confirmation dialog in the note page is the approval. The server still requires the same conditions as every browser write (D-24, D-26): the trusted proxy peer, a Tailscale identity, the server-held token, and a matching Origin.
+- Tests: a browser request without an identity or from a foreign origin is refused; the same request from the app's origin deletes once and reports `deleted: false` on repeat; a device bearer token gets 404 for the same route; the device OpenAPI document has no delete path.
+- Errors: declared failures reach the browser as HTTP 422 with the failure's `_tag`. The client turns known tags into plain messages (for example a note that is already gone) and does not retry any 4xx answer.
+- Why: deleting test recordings needed SSH to the server. The owner wants to manage notes where they read them.
+- Reverse when: the browser is shared with other people (add per-user authorization), or deletion must be undoable (soft delete with a retention window).

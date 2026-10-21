@@ -1,10 +1,12 @@
 import type {
   captureNoteContract,
+  deleteNoteContract,
   getNoteContract,
   listNotesContract,
   listTaxonomyContract,
   searchNotesContract,
 } from "@murmur/core/contracts";
+import { Predicate } from "effect";
 
 export type Note = typeof getNoteContract.output.Type;
 
@@ -20,6 +22,8 @@ export type TaxonomyEntry = Taxonomy["tags"][number];
 
 export type Capture = typeof captureNoteContract.output.Type;
 
+export type Removal = typeof deleteNoteContract.output.Type;
+
 export interface Draft {
   readonly audio: Blob;
   readonly key: string;
@@ -27,6 +31,43 @@ export interface Draft {
 }
 
 export const PAGE_SIZE = 100;
+
+const NAMED_FAILURES = new Map([
+  [
+    "ArchiveUnavailable",
+    "Murmur's recordings aren't answering. Try again in a moment.",
+  ],
+  ["AudioTooLarge", "This recording is larger than Murmur accepts (32 MiB)."],
+  ["EmptyAudio", "No sound was recorded. Try again."],
+  ["NoteNotFound", "This note is no longer in the vault."],
+  [
+    "VaultUnavailable",
+    "Murmur's notes aren't answering. Try again in a moment.",
+  ],
+]);
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+// @effect-diagnostics-next-line asyncFunction:off -- Reading a native response body is a browser promise.
+const failureTag = async (response: Response) => {
+  try {
+    const body: unknown = await response.json();
+
+    return Predicate.hasProperty(body, "_tag") && Predicate.isString(body._tag)
+      ? body._tag
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 const failureMessage = (status: number) => {
   if (status === 401) {
@@ -80,7 +121,13 @@ const request = async (
   const response = await send(path, init, signal);
 
   if (!response.ok) {
-    throw new Error(failureMessage(response.status));
+    const tag = response.status === 401 ? null : await failureTag(response);
+
+    throw new ApiError(
+      (tag === null ? undefined : NAMED_FAILURES.get(tag)) ??
+        failureMessage(response.status),
+      response.status
+    );
   }
 
   return response;
@@ -169,4 +216,10 @@ export const captureNote = async (draft: Draft) =>
       })}`,
       { body: draft.audio, method: "POST" }
     )
+  );
+
+// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
+export const deleteNote = async (id: string) =>
+  await json<Removal>(
+    await request(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" })
   );
