@@ -23,7 +23,7 @@ export class Summarizer extends Context.Service<
       Effect.fail(
         new SummarizationFailed({
           reason:
-            "Enable MURMUR_SUMMARIZER_ENABLED and set MURMUR_SUMMARIZER_API_KEY.",
+            "Set MURMUR_SUMMARIZER_API_KEY to enable titles and summaries.",
         })
       ),
   });

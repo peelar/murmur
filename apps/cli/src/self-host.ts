@@ -15,8 +15,7 @@ import type { WorkspaceId } from "@murmur/core";
 import { openAiSummarizerLayer } from "@murmur/summarize";
 import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
-import type { Redacted } from "effect";
-import { Config, Effect, Layer, Option, Schema } from "effect";
+import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 export const DEFAULT_WORKSPACE =
@@ -47,53 +46,51 @@ const provider = (prefix: string, defaultModel: string) =>
     )
   );
 
-const jevProvider = Config.Boolean("MURMUR_JEV_ENABLED").pipe(
-  Config.withDefault(true),
-  Config.flatMap((enabled) =>
-    enabled
-      ? Config.Redacted("MURMUR_JEV_API_KEY").pipe(
-          Config.option,
-          Config.flatMap(
-            Option.match({
-              onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
-              onSome: (apiKey) =>
-                Config.all({
-                  baseUrl: Config.String("MURMUR_JEV_URL").pipe(
-                    Config.withDefault("https://openrouter.ai/api/v1")
-                  ),
-                  model: Config.String("MURMUR_JEV_MODEL").pipe(
-                    Config.withDefault("typesafe/jev-1.14")
-                  ),
-                  threshold: Config.schema(
-                    TagThresholdSchema,
-                    "MURMUR_JEV_THRESHOLD"
-                  ).pipe(Config.withDefault(0.5)),
-                }).pipe(
-                  Config.map((configured) =>
-                    Option.some({ ...configured, apiKey })
-                  )
-                ),
-            })
-          )
-        )
-      : Config.succeed(Option.none<JevClassifierOptions>())
+const optionalKey = (name: string) =>
+  Config.Redacted(name).pipe(
+    Config.option,
+    Config.map(Option.filter((key) => Redacted.value(key).trim() !== ""))
+  );
+
+const jevProvider = optionalKey("MURMUR_JEV_API_KEY").pipe(
+  Config.flatMap(
+    Option.match({
+      onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
+      onSome: (apiKey) =>
+        Config.all({
+          baseUrl: Config.String("MURMUR_JEV_URL").pipe(
+            Config.withDefault("https://openrouter.ai/api/v1")
+          ),
+          model: Config.String("MURMUR_JEV_MODEL").pipe(
+            Config.withDefault("typesafe/jev-1.14")
+          ),
+          threshold: Config.schema(
+            TagThresholdSchema,
+            "MURMUR_JEV_THRESHOLD"
+          ).pipe(Config.withDefault(0.5)),
+        }).pipe(
+          Config.map((configured) => Option.some({ ...configured, apiKey }))
+        ),
+    })
   )
 );
 
-const summarizerProvider = Config.Boolean("MURMUR_SUMMARIZER_ENABLED").pipe(
-  Config.withDefault(false),
-  Config.flatMap((enabled) =>
-    enabled
-      ? Config.all({
-          apiKey: Config.Redacted("MURMUR_SUMMARIZER_API_KEY"),
+const summarizerProvider = optionalKey("MURMUR_SUMMARIZER_API_KEY").pipe(
+  Config.flatMap(
+    Option.match({
+      onNone: () => Config.succeed(Option.none<ProviderOptions>()),
+      onSome: (apiKey) =>
+        Config.all({
           baseUrl: Config.String("MURMUR_SUMMARIZER_URL").pipe(
             Config.withDefault("https://openrouter.ai/api/v1")
           ),
           model: Config.String("MURMUR_SUMMARIZER_MODEL").pipe(
             Config.withDefault("deepseek/deepseek-v4.1-flash")
           ),
-        }).pipe(Config.map(Option.some))
-      : Config.succeed(Option.none<ProviderOptions>())
+        }).pipe(
+          Config.map((configured) => Option.some({ ...configured, apiKey }))
+        ),
+    })
   )
 );
 

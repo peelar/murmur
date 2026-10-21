@@ -27,8 +27,7 @@ export class Classifier extends Context.Service<
     classify: () =>
       Effect.fail(
         new ClassificationFailed({
-          reason:
-            "Tag classification is disabled. Set MURMUR_JEV_API_KEY and enable MURMUR_JEV_ENABLED.",
+          reason: "Tag classification is disabled. Set MURMUR_JEV_API_KEY.",
         })
       ),
     enabled: false,
