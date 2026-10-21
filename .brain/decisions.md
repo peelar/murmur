@@ -355,3 +355,11 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Ownership: the server vault is authoritative; the browser query cache is a refetched copy, and captureNote remains the sole capture writer. A capture can appear while transcription is still running.
 - Cost: a visible idle notes page now performs bounded read requests every three seconds, including its loaded pages. This repairs discovery without waiting for speech processing or relying on a local browser upload mutation.
 - Reverse when: a measured need for server-pushed change notifications justifies replacing polling, preserving bounded catch-up reads.
+
+## D-44 Keep deployed release links inside the package
+
+- Status: accepted (2026-10-21), correcting a draft archive before publication.
+- Evidence: pnpm 11.3.0 legacy deploy left node_modules/.pnpm/node_modules/@murmur/cli pointing outside the archive at the build runner checkout. The other workspace package links resolved within the package. Archive inspection found this before publishing v0.3.0.
+- Decision: normalize the CLI's hoisted self-reference to the deployed package root and reject every remaining escaping or dangling symlink before CLI startup and archive creation. A packaging script owns this check; application code, dependencies, configuration, source captures and version numbers are unchanged.
+- The already-built draft candidate can be repacked with this same script while preserving every application file byte. Its archive and checksum are replaced while the release remains a draft; the published tag is not rewritten.
+- Reverse when: the pinned deployment tool no longer emits a checkout-relative self-link. Keep the containment check when removing the normalization.
