@@ -268,3 +268,10 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Errors: declared failures reach the browser as HTTP 422 with the failure's `_tag`. The client turns known tags into plain messages (for example a note that is already gone) and does not retry any 4xx answer.
 - Why: deleting test recordings needed SSH to the server. The owner wants to manage notes where they read them.
 - Reverse when: the browser is shared with other people (add per-user authorization), or deletion must be undoable (soft delete with a retention window).
+
+## D-34 Separate the product README from setup and contributor documentation
+
+- Status: accepted, requested by owner (2026-10-21).
+- Decision: follow Pinch's short product README format: purpose, practical benefits, a way to get started, and links. Keep installation, provider configuration, and operator instructions in `docs/self-hosting.md`. Keep builds, tests, repository layout, and upstream maintenance in `DEVELOPMENT.md`.
+- Why: someone deciding whether to use Murmur should not need to read the development stack or repository rules first.
+- Reverse when: installation becomes simple enough to fit directly in the README without burying the product introduction.
