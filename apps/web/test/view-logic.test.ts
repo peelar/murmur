@@ -15,9 +15,9 @@ import {
   paragraphsOf,
   previewOf,
 } from "../src/features/lib/notes.js";
-import { layoutRiver, UNTAGGED, weekBins } from "../src/features/lib/river.js";
 import { buildTags, relatedNotes } from "../src/features/lib/tags.js";
 import { dayKey, durationLabel, groupByDay } from "../src/features/lib/time.js";
+import { weekBins } from "../src/features/lib/week-bins.js";
 import { makeNote } from "./fixtures.js";
 
 const Tag = Schema.Literals(["family", "kids", "walks", "garden", "work"]);
@@ -213,64 +213,7 @@ describe("tags", () => {
   );
 });
 
-describe("timeline", () => {
-  const lanes = ["family", "kids", "walks", UNTAGGED];
-
-  it.effect.prop(
-    "draws one dot per note and lane, joined by a stem only across a note's own lanes",
-    { moments: Arbitrary.schema(Moments) },
-    ({ moments }) =>
-      Effect.sync(() => {
-        const notes = toNotes(moments);
-        const from = 1_700_000_000_000;
-        const to = 1_800_000_000_000;
-
-        const layout = layoutRiver({
-          from,
-          laneHeight: 20,
-          lanes,
-          notes,
-          to,
-          width: 600,
-        });
-
-        for (const note of notes) {
-          const own = layout.dots.filter((dot) => dot.id === note.id);
-
-          const expected =
-            note.tags.length === 0
-              ? [UNTAGGED]
-              : note.tags.filter((tag) => lanes.includes(tag));
-
-          expect(own.map((dot) => dot.lane).toSorted()).toEqual(
-            expected.toSorted()
-          );
-          expect(new Set(own.map((dot) => dot.x)).size).toBeLessThanOrEqual(1);
-
-          const stem = layout.stems.find(
-            (candidate) => candidate.id === note.id
-          );
-
-          if (own.length > 1) {
-            expect(stem?.top).toBe(Math.min(...own.map((dot) => dot.y)));
-            expect(stem?.bottom).toBe(Math.max(...own.map((dot) => dot.y)));
-          } else {
-            expect(stem).toBeUndefined();
-          }
-        }
-
-        const byTime = notes.toSorted(
-          (left, right) => left.recordedAt - right.recordedAt
-        );
-
-        const xs = byTime.flatMap(
-          (note) => layout.dots.find((dot) => dot.id === note.id)?.x ?? []
-        );
-
-        expect(xs).toEqual(xs.toSorted((left, right) => left - right));
-      })
-  );
-
+describe("weekly counts", () => {
   it.effect.prop(
     "week bins count every moment inside the range exactly once",
     { moments: Arbitrary.schema(Moments) },

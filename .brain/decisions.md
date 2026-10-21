@@ -287,3 +287,10 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - MURMUR_CLASSIFIER_TAGS and MURMUR_JEV_TAGS are no longer read. Upgrades start with an empty taxonomy; operators must recreate their list through Tags or setTaxonomy. There is no silent second authority or environment import.
 - Verification: generated planning and save-history tests cover order and colour stability; SQLite tests cover reopen, workspace isolation, invalid replacements, and atomic replacement. Browser HTTP tests check write authentication and surface restrictions. Local Chrome exercised add, duplicate validation, reorder, save, and reload against the real SQLite vault. Deployed infrastructure is not changed by this decision.
 - Reverse when: a taxonomy needs more than a small curated list, or shared ownership needs revision checks and per-user permissions. Add those to the same capability and vault authority.
+
+## D-36 Remove the desktop tag timeline
+
+- Status: accepted, requested by owner (2026-10-21) from a screenshot of the tag-lane chart.
+- Decision: remove the desktop River chart, its layout helper, styles, and dedicated property test. Keep the notes list, tag filters, URL filters, and the existing phone weekly strip. Move the shared weekly counting helper into week-bins.ts so it no longer belongs to a deleted chart. No facts, stores, API contracts, or dependencies change.
+- Why: the owner wants the notes list without the tag-lane overview above it. This supersedes the desktop timeline in D-27 and the original web UI plan.
+- Reverse when: the owner asks for a time overview again; introduce one around a concrete navigation task.

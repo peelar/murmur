@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import { weekBins } from "../lib/river.js";
 import { monthLabel } from "../lib/time.js";
+import { weekBins } from "../lib/week-bins.js";
 import { useBrush } from "./use-brush.js";
 import type { Brush } from "./use-brush.js";
 import { useWidth } from "./use-width.js";

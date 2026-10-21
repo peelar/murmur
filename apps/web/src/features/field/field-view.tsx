@@ -1,6 +1,5 @@
 import { XIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
-import { useNavigate } from "react-router";
 
 import type { Note } from "../../client/api.js";
 import { PAGE_SIZE } from "../../client/api.js";
@@ -11,13 +10,11 @@ import {
   useVault,
 } from "../../client/queries.js";
 import { buildTags } from "../lib/tags.js";
-import type { TagInfo } from "../lib/tags.js";
 import { currentTime, LOCALE } from "../lib/time.js";
 import { Button } from "../ui/button.js";
 import { applyFilters, isFiltering, useFilters } from "./filters.js";
 import type { Filters } from "./filters.js";
 import { NoteList, NoteListSkeleton } from "./note-list.js";
-import { River } from "./river.js";
 import { TagFilter } from "./tag-filter.js";
 import type { Brush } from "./use-brush.js";
 import { WeekStrip } from "./week-strip.js";
@@ -90,23 +87,13 @@ const Summary = ({
 };
 
 interface OverviewProps {
-  readonly matches: ReadonlySet<string>;
   readonly notes: readonly Note[];
   readonly now: number;
   readonly onRange: (range: Brush | null) => void;
   readonly range: Brush | null;
-  readonly used: readonly TagInfo[];
 }
 
-const Overview = ({
-  matches,
-  notes,
-  now,
-  onRange,
-  range,
-  used,
-}: OverviewProps) => {
-  const navigate = useNavigate();
+const Overview = ({ notes, now, onRange, range }: OverviewProps) => {
   const times = useMemo(() => notes.map((note) => note.recordedAt), [notes]);
 
   const domain = useMemo((): Brush => {
@@ -119,32 +106,15 @@ const Overview = ({
   }, [now, notes]);
 
   return (
-    <>
-      <div className={styles.wide}>
-        <River
-          domain={domain}
-          lanes={used}
-          matches={matches}
-          notes={notes}
-          now={now}
-          onOpen={(id) => {
-            void navigate(`/n/${id}`);
-          }}
-          onRange={onRange}
-          range={range}
-          untagged={notes.some((note) => note.tags.length === 0)}
-        />
-      </div>
-      <div className={styles.narrow}>
-        <WeekStrip
-          domain={domain}
-          now={now}
-          onRange={onRange}
-          range={range}
-          times={times}
-        />
-      </div>
-    </>
+    <div className={styles.narrow}>
+      <WeekStrip
+        domain={domain}
+        now={now}
+        onRange={onRange}
+        range={range}
+        times={times}
+      />
+    </div>
   );
 };
 
@@ -165,8 +135,6 @@ export const FieldView = () => {
     [tags]
   );
 
-  const used = useMemo(() => tags.filter((tag) => tag.count > 0), [tags]);
-
   const listed = useMemo(
     () =>
       tags.filter(
@@ -183,7 +151,6 @@ export const FieldView = () => {
     [filters, search.data, vault.notes]
   );
 
-  const matches = useMemo(() => new Set(shown.map((note) => note.id)), [shown]);
   const busy = vault.loading || (filters.query !== "" && search.isPending);
 
   const setRange = (next: Brush | null) => {
@@ -234,12 +201,10 @@ export const FieldView = () => {
       <div className={styles.content}>
         {vault.notes.length > 0 ? (
           <Overview
-            matches={matches}
             notes={vault.notes}
             now={now}
             onRange={setRange}
             range={rangeOf(filters)}
-            used={used}
           />
         ) : null}
         <Summary
