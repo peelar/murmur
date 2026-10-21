@@ -76,16 +76,31 @@ describe("serve", () => {
         expect(page.headers["content-security-policy"]).toContain(
           "connect-src 'self'"
         );
+        expect(page.headers["content-security-policy"]).toContain(
+          "font-src 'self'"
+        );
         expect(page.headers["cache-control"]).toBe("no-store");
         const html = yield* page.text;
-        expect(html).toContain("/assets/notes.js");
         expect(html).not.toContain('type="password"');
-        const script = yield* HttpClient.get("/assets/notes.js");
-        expect(script.status).toBe(200);
-        expect(script.headers["content-type"]).toContain("text/javascript");
-        const style = yield* HttpClient.get("/assets/notes.css");
-        expect(style.status).toBe(200);
-        expect(style.headers["content-type"]).toContain("text/css");
+
+        const linked = [
+          ...html.matchAll(/(?:src|href)="(?<asset>\/assets\/[^"]+)"/gu),
+        ].flatMap((match) => match.groups?.asset ?? []);
+
+        expect(linked.some((asset) => asset.endsWith(".js"))).toBe(true);
+        expect(linked.some((asset) => asset.endsWith(".css"))).toBe(true);
+
+        for (const asset of linked) {
+          const response = yield* HttpClient.get(asset);
+          expect(response.status).toBe(200);
+          expect(response.headers["cache-control"]).toContain("immutable");
+          expect(response.headers["content-type"]).toMatch(
+            asset.endsWith(".css") ? /^text\/css/u : /^text\/javascript/u
+          );
+        }
+
+        const missing = yield* HttpClient.get("/assets/missing.js");
+        expect(missing.status).toBe(404);
 
         const notes = yield* HttpClient.execute(
           HttpClientRequest.post("/listNotes").pipe(

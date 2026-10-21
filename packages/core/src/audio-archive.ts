@@ -24,5 +24,9 @@ export class AudioArchive extends Context.Service<
       workspace: WorkspaceId,
       audioKey: string
     ) => Effect.Effect<Uint8Array, ArchiveUnavailable>;
+    readonly remove: (
+      workspace: WorkspaceId,
+      audioKey: string
+    ) => Effect.Effect<void, ArchiveUnavailable>;
   }
 >()("@murmur/core/AudioArchive") {}

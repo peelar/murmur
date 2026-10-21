@@ -1,5 +1,6 @@
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
+import react from "ultracite/oxlint/react";
 
 export default defineConfig({
   extends: [core],
@@ -37,6 +38,11 @@ export default defineConfig({
     typeAware: true,
   },
   overrides: [
+    {
+      files: ["apps/web/**"],
+      plugins: react.plugins ?? [],
+      rules: react.rules ?? {},
+    },
     {
       files: [
         "apps/*/src/features/**",

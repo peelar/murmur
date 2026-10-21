@@ -2,6 +2,7 @@ import { implement } from "@murmur/capability/implement";
 import { Clock, Crypto, Effect, Option, Schema } from "effect";
 
 import { AudioArchive } from "./audio-archive.js";
+import { wavDurationMs } from "./audio-duration.js";
 import { AudioTooLarge } from "./audio-too-large.js";
 import { captureNoteContract } from "./contracts.js";
 import { EmptyAudio } from "./empty-audio.js";
@@ -61,6 +62,7 @@ const runCaptureNote = Effect.fn("captureNote")(function* captureNote(
     byteLength: stored.byteLength,
     contentType: input.contentType,
     deviceId,
+    durationMs: wavDurationMs(input.audio),
     id,
     idempotencyKey: input.idempotencyKey,
     receivedAt,

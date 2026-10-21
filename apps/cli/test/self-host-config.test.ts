@@ -65,3 +65,45 @@ for (const invalid of [
       })
   );
 }
+
+it.effect("leaves the classifier tags unset by default", () =>
+  Effect.gen(function* unset() {
+    expect(Option.isNone((yield* SelfHostConfig).classifierTags)).toBe(true);
+  }).pipe(Effect.provide(configFor({})))
+);
+
+it.effect("reads the classifier tags as name and description pairs", () =>
+  Effect.gen(function* configured() {
+    const config = yield* SelfHostConfig;
+
+    expect(Option.getOrThrow(config.classifierTags)).toEqual([
+      { description: "My parents", name: "Family" },
+      { description: "Time outside", name: "Walks" },
+    ]);
+  }).pipe(
+    Effect.provide(
+      configFor({
+        MURMUR_CLASSIFIER_TAGS:
+          '[{"name":"Family","description":"My parents"},{"name":"Walks","description":"Time outside"}]',
+      })
+    )
+  )
+);
+
+for (const invalid of [
+  "not json",
+  "[]",
+  '[{"name":"!!!","description":"Parents"}]',
+  '[{"name":"Family","description":"Parents"},{"name":"family!","description":"Relatives"}]',
+  '[{"name":"Family","description":"   "}]',
+]) {
+  it.effect(`rejects invalid classifier tags ${invalid}`, () =>
+    Effect.gen(function* invalidTags() {
+      const error = yield* Layer.build(
+        configFor({ MURMUR_CLASSIFIER_TAGS: invalid })
+      ).pipe(Effect.flip);
+
+      expect(error._tag).toBe("ConfigError");
+    })
+  );
+}

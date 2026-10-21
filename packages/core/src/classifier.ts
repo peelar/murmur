@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 
 import { ClassificationFailed } from "./classification-failed.js";
+import type { TaxonomyEntry } from "./taxonomy.js";
 
 export interface Classification {
   readonly model: string;
@@ -16,6 +17,7 @@ export class Classifier extends Context.Service<
       transcript: string
     ) => Effect.Effect<Classification, ClassificationFailed>;
     readonly enabled: boolean;
+    readonly taxonomy: readonly TaxonomyEntry[];
   }
 >()("@murmur/core/Classifier") {
   static readonly disabledLayer = Layer.succeed(this, {
@@ -27,5 +29,6 @@ export class Classifier extends Context.Service<
         })
       ),
     enabled: false,
+    taxonomy: [],
   });
 }

@@ -1,0 +1,103 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tone-solid);
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--tone-wash);
+  color: var(--tone-ink);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  text-transform: lowercase;
+
+  &:is(a) {
+    transition: background-color var(--duration-state) var(--ease-calm);
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(
+          in oklch,
+          var(--tone-wash),
+          var(--tone-solid) 18%
+        );
+      }
+    }
+  }
+
+  & .dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: nowrap;
+  text-transform: lowercase;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-state) var(--ease-calm),
+    color var(--duration-state) var(--ease-calm),
+    border-color var(--duration-state) var(--ease-calm);
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--paper-hover);
+      color: var(--ink);
+    }
+  }
+
+  &[data-pressed] {
+    border-color: color-mix(in oklch, var(--tone-solid), transparent 55%);
+    background: var(--tone-wash);
+    color: var(--tone-ink);
+  }
+
+  &[data-empty]:not([data-pressed]) {
+    color: var(--ink-faint);
+
+    & .dot {
+      opacity: 0.45;
+    }
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  color: inherit;
+  font-size: var(--text-xs);
+  opacity: 0.75;
+}

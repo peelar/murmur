@@ -68,12 +68,12 @@ const browserRoutes = Layer.unwrap(
               });
             }
 
-            return HttpServerResponse.text(asset.body, {
+            return HttpServerResponse.uint8Array(asset.body, {
               contentType: asset.contentType,
               headers: {
-                "cache-control": "no-store",
+                "cache-control": asset.cacheControl,
                 "content-security-policy":
-                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+                  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
                 "permissions-policy": "microphone=(self), camera=()",
                 "referrer-policy": "no-referrer",
                 "x-content-type-options": "nosniff",

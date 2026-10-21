@@ -26,6 +26,8 @@ const noteColumns = (sql: SqlClient.SqlClient) => sql`
   n.id AS "id",
   n.idempotency_key AS "idempotencyKey",
   n.device_id AS "deviceId",
+  (SELECT d.name FROM devices d WHERE d.id = n.device_id) AS "deviceName",
+  n.duration_ms AS "durationMs",
   n.recorded_at AS "recordedAt",
   n.received_at AS "receivedAt",
   n.content_type AS "contentType",
@@ -235,6 +237,24 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* reindex(id);
     }).pipe(sql.withTransaction);
 
+  const deleteNote = (id: NoteId) =>
+    Effect.gen(function* deleteNoteRows() {
+      const audioKey = yield* audioKeyOf(id);
+
+      if (Option.isNone(audioKey)) {
+        return Option.none<string>();
+      }
+
+      yield* sql`DELETE FROM notes_fts WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM note_tags WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM classifications WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM transcripts WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM note_states WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM notes WHERE id = ${id}`;
+
+      return Option.some(audioKey.value.audioKey);
+    }).pipe(sql.withTransaction);
+
   const search = (query: string, limit: number) => {
     const match = searchPattern(query);
 
@@ -247,11 +267,12 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     sql<{ readonly id: string }>`
       INSERT INTO notes (
         id, idempotency_key, device_id, recorded_at, received_at,
-        audio_key, content_type, byte_length, sha256
+        audio_key, content_type, byte_length, sha256, duration_ms
       ) VALUES (
         ${capture.id}, ${capture.idempotencyKey}, ${capture.deviceId},
         ${capture.recordedAt}, ${capture.receivedAt}, ${capture.audioKey},
-        ${capture.contentType}, ${capture.byteLength}, ${capture.sha256}
+        ${capture.contentType}, ${capture.byteLength}, ${capture.sha256},
+        ${capture.durationMs}
       )
       ON CONFLICT (idempotency_key) DO NOTHING
       RETURNING id
@@ -313,6 +334,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
 
   return {
     allDevices: () => allDevices(),
+    deleteNote,
     findAudioKey: (id: NoteId) =>
       audioKeyOf(id).pipe(Effect.map(Option.map(({ audioKey }) => audioKey))),
     findById,

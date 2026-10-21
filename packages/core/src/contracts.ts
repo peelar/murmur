@@ -15,6 +15,7 @@ import {
   NoteSchema,
   PageLimit,
 } from "./note.js";
+import { TaxonomyEntrySchema } from "./taxonomy.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
 
 export const CaptureResult = Schema.Struct({
@@ -114,6 +115,26 @@ export const listDevicesContract = defineContract("listDevices", {
   failure: VaultUnavailable,
   input: Schema.Struct({}),
   output: Schema.Struct({ devices: Schema.Array(DeviceSchema) }),
+});
+
+export const deleteNoteContract = defineContract("deleteNote", {
+  annotations: { destructive: true, idempotent: true },
+  description:
+    "Delete a note: its capture record, every derivation, and its recording. Deleting a note that is already gone changes nothing.",
+  failure: Schema.Union([ArchiveUnavailable, VaultUnavailable]),
+  input: Schema.Struct({ noteId: NoteIdSchema }),
+  needsApproval: true,
+  output: Schema.Struct({ deleted: Schema.Boolean }),
+});
+
+export const listTaxonomyContract = defineContract("listTaxonomy", {
+  annotations: { idempotent: true, readOnly: true },
+  description:
+    "List the configured tag taxonomy in its configured order. Empty when tags are generated rather than configured.",
+  failure: Schema.Never,
+  http: { method: "GET", path: "/taxonomy" },
+  input: Schema.Struct({}),
+  output: Schema.Struct({ tags: Schema.Array(TaxonomyEntrySchema) }),
 });
 
 export const searchNotesContract = defineContract("searchNotes", {

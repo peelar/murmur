@@ -7,9 +7,9 @@
   },
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/client/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "build": "tsc -p tsconfig.build.json && tsc -p src/client/tsconfig.json && cp src/client/*.html src/client/*.css dist/client/",
+    "build": "tsc -p tsconfig.build.json",
     "cli": "pnpm run --silent build && node dist/cli.js",
     "check": "pnpm run typecheck",
     "pretest": "pnpm run --silent build",
@@ -23,6 +23,7 @@
     "@murmur/core": "workspace:*",
     "@murmur/transcribe": "workspace:*",
     "@murmur/vault": "workspace:*",
+    "@murmur/web": "workspace:*",
     "effect": "4.0.0"
   },
   "devDependencies": {

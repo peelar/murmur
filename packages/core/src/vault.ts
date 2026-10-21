@@ -61,6 +61,10 @@ export class Vault extends Context.Service<
     readonly listDevices: (
       workspace: WorkspaceId
     ) => Effect.Effect<readonly Device[], VaultUnavailable>;
+    readonly deleteNote: (
+      workspace: WorkspaceId,
+      id: NoteId
+    ) => Effect.Effect<Option.Option<string>, VaultUnavailable>;
     readonly findAudioKey: (
       workspace: WorkspaceId,
       id: NoteId

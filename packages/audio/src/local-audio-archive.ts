@@ -75,6 +75,21 @@ export const localAudioArchiveLayer = (options: LocalAudioArchiveOptions) =>
           .pipe(Effect.mapError(unavailable(workspace, "read audio")));
       });
 
-      return AudioArchive.of({ get, put });
+      const remove = Effect.fn("AudioArchive.remove")(function* remove(
+        workspace: WorkspaceId,
+        audioKey: string
+      ) {
+        const key = yield* Schema.decodeEffect(AudioKey)(audioKey).pipe(
+          Effect.mapError(unavailable(workspace, "resolve an audio key"))
+        );
+
+        yield* fileSystem
+          .remove(path.join(workspaceDirectory(workspace), key), {
+            force: true,
+          })
+          .pipe(Effect.mapError(unavailable(workspace, "delete audio")));
+      });
+
+      return AudioArchive.of({ get, put, remove });
     })
   );

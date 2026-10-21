@@ -4,6 +4,7 @@ import {
   captureNote,
   getNote,
   IdempotencyKeySchema,
+  listTaxonomy,
   searchNotes,
 } from "@murmur/core";
 import {
@@ -121,5 +122,22 @@ it.live(
       expect(settled.title).toBe("");
       const found = yield* searchNotes.handler({ limit: 5, query: "family" });
       expect(found.notes.map((value) => value.id)).toEqual([note.id]);
+    }).pipe(Effect.provide(app))
+);
+
+it.live(
+  "lists the configured taxonomy in order, keyed by the tag stored on notes",
+  () =>
+    Effect.gen(function* listsTaxonomy() {
+      expect(yield* listTaxonomy.handler({})).toEqual({
+        tags: [
+          {
+            description: "Notes about my mother and father",
+            name: "Family",
+            tag: "family",
+          },
+          { description: "Projects and colleagues", name: "Work", tag: "work" },
+        ],
+      });
     }).pipe(Effect.provide(app))
 );

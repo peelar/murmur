@@ -1,0 +1,121 @@
+.river {
+  --lane: 28px;
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) 1fr;
+  column-gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--lane);
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: lowercase;
+}
+
+.plot {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.lane {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+
+.stem {
+  stroke: var(--ink-faint);
+  stroke-width: 1.25;
+  opacity: 0.45;
+  transition: opacity var(--duration-state) var(--ease-calm);
+}
+
+.dot {
+  fill: var(--tone-solid);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition:
+    opacity var(--duration-state) var(--ease-calm),
+    r var(--duration-state) var(--ease-calm);
+}
+
+.dim {
+  opacity: 0.16;
+}
+
+.hot {
+  opacity: 1;
+  stroke: var(--ink);
+}
+
+.hotStem {
+  stroke: var(--ink);
+  opacity: 0.9;
+}
+
+.range {
+  fill: var(--accent-wash);
+  opacity: 0.6;
+}
+
+.tick {
+  fill: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+.tickLine {
+  stroke: var(--line);
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.tipTitle {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tipMeta {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}

@@ -78,4 +78,38 @@ it.layer(NodeServices.layer)("local audio archive", (test) => {
       expect(refusal._tag).toBe("ArchiveUnavailable");
     })
   );
+
+  test.effect(
+    "forgets a removed recording, and removing it again is harmless",
+    () =>
+      Effect.gen(function* removal() {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const directory = yield* fileSystem.makeTempDirectoryScoped();
+
+        yield* Effect.gen(function* storeThenRemove() {
+          const archive = yield* AudioArchive;
+
+          const stored = yield* archive.put(
+            workspace,
+            noteId,
+            "audio/wav",
+            Uint8Array.from([1, 2, 3])
+          );
+
+          yield* archive.remove(workspace, stored.audioKey);
+          yield* archive.remove(workspace, stored.audioKey);
+
+          const gone = yield* archive
+            .get(workspace, stored.audioKey)
+            .pipe(Effect.flip);
+
+          const refusal = yield* archive
+            .remove(workspace, "audio/../vault.sqlite")
+            .pipe(Effect.flip);
+
+          expect(gone._tag).toBe("ArchiveUnavailable");
+          expect(refusal._tag).toBe("ArchiveUnavailable");
+        }).pipe(Effect.provide(localAudioArchiveLayer({ directory })));
+      })
+  );
 });

@@ -38,10 +38,12 @@ export { ConfigService } from "./config-service.js";
 export {
   CaptureResult,
   captureNoteContract,
+  deleteNoteContract,
   getNoteAudioContract,
   getNoteContract,
   issueDeviceTokenContract,
   listDevicesContract,
+  listTaxonomyContract,
   revokeDeviceContract,
   searchNotesContract,
   listNotesContract,
@@ -49,13 +51,21 @@ export {
 
 export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 
+export { deleteNote } from "./delete-note.js";
+
 export { getNote } from "./get-note.js";
 
 export { getNoteAudio } from "./get-note-audio.js";
 
 export { listNotes } from "./list-notes.js";
 
+export { listTaxonomy } from "./list-taxonomy.js";
+
 export { searchNotes } from "./search-notes.js";
+
+export { TaxonomyEntrySchema, type TaxonomyEntry } from "./taxonomy.js";
+
+export { wavDurationMs } from "./audio-duration.js";
 
 export { Classifier, type Classification } from "./classifier.js";
 

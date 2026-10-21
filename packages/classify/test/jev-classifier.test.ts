@@ -159,6 +159,7 @@ it.effect(
                 title: "Visit dad",
               }),
             enabled: true,
+            taxonomy: [],
           })
         )
       )
