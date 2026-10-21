@@ -294,3 +294,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Decision: remove the desktop River chart, its layout helper, styles, and dedicated property test. Keep the notes list, tag filters, URL filters, and the existing phone weekly strip. Move the shared weekly counting helper into week-bins.ts so it no longer belongs to a deleted chart. No facts, stores, API contracts, or dependencies change.
 - Why: the owner wants the notes list without the tag-lane overview above it. This supersedes the desktop timeline in D-27 and the original web UI plan.
 - Reverse when: the owner asks for a time overview again; introduce one around a concrete navigation task.
+
+## D-37 Declare recommended model defaults through Varlock
+
+- Status: accepted, requested by owner (2026-10-21).
+- Decision: keep configuration declarations, validation, and recommended model defaults in .env.schema; do not add a duplicate .env.example. Credentials and provider URLs belong in gitignored .env.local and reach the source CLI through varlock run. Provider URLs remain unset by default, preserving optional-provider startup. The existing direct-environment Config fallbacks use the same model defaults for deployments that supply exported variables.
+- Defaults: typesafe/jev-1.14 for System One tag decisions, deepseek/deepseek-v4.1-flash for titles and summaries. The recommended endpoint for both is https://openrouter.ai/api/v1, configured locally. Direct TypeSafe accounts must override the Jev model to jev-latest. No router model is a default.
+- Ownership: when Jev is enabled, its typed decisions determine final tags. The text adapter still returns tag candidates for standalone deployments, but the Jev adapter discards those candidates. The text model supplies title and summary only to the combined result. An unset Jev URL retains the existing standalone text-tag fallback.
+- Why: setup instructions previously showed a generic text model without making the Jev/text split clear. One Varlock schema and an explicit two-provider setup prevent the temporary homelab routing configuration from becoming a recommended default.
+- Verification: validate with pnpm env:check; exercise varlock run with temporary local settings and the actual SelfHostConfig; run the full repository gate. The homelab already uses these exact model IDs; no new deployment is required for its explicit settings.
+- Reverse when: an owner-selected model or provider requires a different identifier; change the schema defaults, matching direct-environment fallbacks, and setup guide together.

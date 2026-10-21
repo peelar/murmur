@@ -98,33 +98,44 @@ Choose **Record**, allow microphone access, then stop and preview. **Keep** save
 
 To delete a saved note and its recording, open it and choose the trash icon. Murmur asks for confirmation. Deletion is permanent.
 
-## Add titles, summaries, and tags
+## Set up Jev tags and DeepSeek summaries
 
-Classification is optional. Configure an OpenAI-compatible chat endpoint:
+[`.env.schema`](../.env.schema) declares the environment, validation, and model defaults. Keep credentials and endpoint choices in `.env.local` (gitignored). The recommended models are:
 
-```sh
-export MURMUR_CLASSIFIER_URL=https://api.openai.com/v1
-export MURMUR_CLASSIFIER_API_KEY=your-api-key
-export MURMUR_CLASSIFIER_MODEL=gpt-4o-mini
+| Job | Model | Settings |
+| --- | --- | --- |
+| Select the saved tags | Jev 1.14 (`typesafe/jev-1.14`) | `MURMUR_JEV_*` |
+| Generate titles and summaries | DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`) | `MURMUR_CLASSIFIER_*` |
+
+From a source checkout, add these values to `.env.local`. Replace both placeholders with your OpenRouter key; both APIs use the same account.
+
+```dotenv
+MURMUR_JEV_URL=https://openrouter.ai/api/v1
+MURMUR_JEV_API_KEY=your-openrouter-key
+MURMUR_CLASSIFIER_URL=https://openrouter.ai/api/v1
+MURMUR_CLASSIFIER_API_KEY=your-openrouter-key
 ```
 
-Restart the server with these settings, then open **Tags** in the browser. Add a name and description for each tag and choose **Save**. Changes apply without restarting. Without tags, classification is off: notes keep their transcripts but have no generated title, summary, or tags.
+Varlock supplies the model defaults from `.env.schema`. Provider URLs remain unset by default, so each provider is enabled only when configured. Keep your speech and browser settings in the same local file.
 
-## Classify notes with Jev
-
-Jev uses TypeSafe's System One API. Configure the endpoint, then choose tags in the browser:
+Validate and start with Varlock after building:
 
 ```sh
-export MURMUR_JEV_URL=https://api.typesafe.ai/v1
-export MURMUR_JEV_API_KEY=your-typesafe-key
-node murmur/dist/cli.js serve
+mise x pnpm@11.3.0 -- pnpm env:check
+mise x pnpm@11.3.0 -- pnpm exec varlock run -- node apps/cli/dist/cli.js serve
 ```
 
-Murmur sends the transcript and one independent yes/no question per tag. A note can match several tags or none. Names become lowercase slugs (`Family` → `family`); names that normalize to the same slug are rejected. At most eight matches are stored, ranked by probability.
+A `.env.local` file alone does not configure the CLI; `varlock run` injects its values and the schema defaults. Release archives can use exported variables or Docker `--env-file`; include the model IDs from the table when configuring them. Restart or recreate the server after changing provider settings.
 
-`MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Saved tags apply to newly processed notes; existing notes are unchanged.
+Open **Tags** in the browser, add a name and description for each tag, and choose **Save**. Saved tags apply without restarting. With no tags, notes keep their transcripts but have no generated title, summary, or tags.
 
-With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy, and that model is shown the Jev tag list. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
+Jev receives the transcript and one independent yes/no question per tag through OpenRouter's [System One endpoint](https://openrouter.ai/docs/guides/community/jev). A note can match several tags or none. Tags with probabilities strictly above `MURMUR_JEV_THRESHOLD` (default `0.5`) are saved, ranked by probability, up to eight. Adjust the threshold against your own notes.
+
+Jev owns the final tags whenever it is enabled. The text model supplies the title and summary; its tag choices are discarded. With only Jev enabled, titles and summaries are empty. With only the text model enabled, that model also chooses tags from the saved list. This standalone text fallback is separate from the recommended two-provider setup.
+
+For a direct TypeSafe account, override `MURMUR_JEV_URL=https://api.typesafe.ai/v1`, `MURMUR_JEV_MODEL=jev-latest`, and `MURMUR_JEV_API_KEY` with your TypeSafe key. Jev Router is not used by either setup.
+
+The transcript and tag descriptions are sent to the configured providers. Their model identifiers are saved with each classification. Provider failures preserve the recording and transcript. Changing providers does not reprocess existing notes.
 
 ## Transcribe in the languages you speak
 

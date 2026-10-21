@@ -8,26 +8,33 @@ const configFor = (values: Record<string, string>) =>
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values)))
   );
 
-it.effect("keeps Jev disabled without its endpoint", () =>
+it.effect("keeps providers disabled without their endpoints", () =>
   Effect.gen(function* disabled() {
-    expect(Option.isNone((yield* SelfHostConfig).jev)).toBe(true);
+    const config = yield* SelfHostConfig;
+
+    expect(Option.isNone(config.jev)).toBe(true);
+    expect(Option.isNone(config.classifier)).toBe(true);
   }).pipe(Effect.provide(configFor({})))
 );
 
-it.effect("reads the Jev credentials and defaults", () =>
+it.effect("reads separate Jev decision and DeepSeek text defaults", () =>
   Effect.gen(function* configured() {
     const config = yield* SelfHostConfig;
     const jev = Option.getOrThrow(config.jev);
-    expect(jev.model).toBe("jev-latest");
+    expect(jev.model).toBe("typesafe/jev-1.14");
     expect(jev.threshold).toBe(0.5);
+    expect(Option.getOrThrow(config.classifier).model).toBe(
+      "deepseek/deepseek-v4.1-flash"
+    );
     expect(
       jev.apiKey === undefined ? undefined : Redacted.value(jev.apiKey)
     ).toBe("secret");
   }).pipe(
     Effect.provide(
       configFor({
+        MURMUR_CLASSIFIER_URL: "https://openrouter.ai/api/v1",
         MURMUR_JEV_API_KEY: "secret",
-        MURMUR_JEV_URL: "https://api.typesafe.ai/v1",
+        MURMUR_JEV_URL: "https://openrouter.ai/api/v1",
       })
     )
   )

@@ -61,7 +61,7 @@ const jevProvider = Config.String("MURMUR_JEV_URL").pipe(
             Config.map(Option.getOrUndefined)
           ),
           model: Config.String("MURMUR_JEV_MODEL").pipe(
-            Config.withDefault("jev-latest")
+            Config.withDefault("typesafe/jev-1.14")
           ),
           threshold: Config.schema(
             TagThresholdSchema,
@@ -77,7 +77,7 @@ const jevProvider = Config.String("MURMUR_JEV_URL").pipe(
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
-    classifier: provider("MURMUR_CLASSIFIER", "gpt-4o-mini"),
+    classifier: provider("MURMUR_CLASSIFIER", "deepseek/deepseek-v4.1-flash"),
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),

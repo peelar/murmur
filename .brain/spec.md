@@ -117,9 +117,9 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
 | `MURMUR_CLASSIFIER_URL` | unset (off) | classify (M3) |
 | `MURMUR_CLASSIFIER_API_KEY` | unset | classify (M3), sensitive |
-| `MURMUR_CLASSIFIER_MODEL` | unset | classify (M3) |
+| `MURMUR_CLASSIFIER_MODEL` | `deepseek/deepseek-v4.1-flash` | titles and summaries; standalone tags when Jev is unset |
 
-Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`jev-latest`), and `MURMUR_JEV_THRESHOLD` (`0.5`). Both classifiers use the workspace taxonomy saved through Tags or setTaxonomy, read when classification starts (D-35). The old MURMUR_CLASSIFIER_TAGS and MURMUR_JEV_TAGS environment settings are no longer read. Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
+Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`typesafe/jev-1.14`), and `MURMUR_JEV_THRESHOLD` (`0.5`). Both classifiers use the workspace taxonomy saved through Tags or setTaxonomy, read when classification starts (D-35). The old MURMUR_CLASSIFIER_TAGS and MURMUR_JEV_TAGS environment settings are no longer read. Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
 
 ## Status
 
