@@ -102,10 +102,10 @@ To delete a saved note and its recording, open it and choose the trash icon. Mur
 
 [`.env.schema`](../.env.schema) declares the Varlock settings and defaults. Tag classification and title/summary generation are separate modules. Keep credentials in gitignored `.env.local`.
 
-| Module | Switch | Default | Provider |
-| --- | --- | --- | --- |
-| Tag classification | `MURMUR_JEV_ENABLED` | `true`, active only with a Jev key | Jev 1.14 through the System One API |
-| Titles and summaries | `MURMUR_SUMMARIZER_ENABLED` | `false`, requires its own key when enabled | DeepSeek V4.1 Flash through the chat API |
+| Module | Enabled by | Provider |
+| --- | --- | --- |
+| Tag classification | `MURMUR_JEV_API_KEY` | Jev 1.14 through the System One API |
+| Titles and summaries | `MURMUR_SUMMARIZER_API_KEY` | DeepSeek V4.1 Flash through the chat API |
 
 ### Jev tags without LLM summaries
 
@@ -115,22 +115,21 @@ Add only your OpenRouter key to `.env.local`:
 MURMUR_JEV_API_KEY=your-openrouter-key
 ```
 
-Varlock supplies `MURMUR_JEV_ENABLED=true`, `MURMUR_JEV_URL=https://openrouter.ai/api/v1`, and `MURMUR_JEV_MODEL=typesafe/jev-1.14`. Leave `MURMUR_SUMMARIZER_ENABLED=false`. This setup makes no LLM requests.
+Varlock supplies `MURMUR_JEV_URL=https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL=typesafe/jev-1.14`. Leave `MURMUR_SUMMARIZER_API_KEY` unset. This setup makes no LLM requests.
 
 Open **Tags**, add names and descriptions, and choose **Save**. Jev selects from this list. Empty lists skip tagging. Before transcription, a note's title is **Recording**. Once the transcript arrives, the client uses its opening sentence, truncated to 80 characters at a word boundary, as the title. It does not store a generated title or summary.
 
 ### Add generated titles and summaries
 
-Enable the second module explicitly and supply its key:
+Supply the second module's key to enable generated text:
 
 ```dotenv
-MURMUR_SUMMARIZER_ENABLED=true
 MURMUR_SUMMARIZER_API_KEY=your-openrouter-key
 ```
 
 Its defaults are `MURMUR_SUMMARIZER_URL=https://openrouter.ai/api/v1` and `MURMUR_SUMMARIZER_MODEL=deepseek/deepseek-v4.1-flash`. It receives the transcript and returns only a title and summary. It never generates or changes tags. A tag list is not required for this module.
 
-You can use either module alone, both, or neither. Set `MURMUR_JEV_ENABLED=false` to stop tag requests while keeping its key configured. Set `MURMUR_SUMMARIZER_ENABLED=false` to stop LLM requests while keeping its key configured. With both disabled, notes retain transcripts and use the client title fallback.
+You can use either module alone, both, or neither. A nonblank key turns its module on; removing or clearing the key turns it off. There are no separate enable switches. With both keys absent, notes retain transcripts and use the client title fallback.
 
 ### Load settings with Varlock
 
@@ -145,7 +144,7 @@ A `.env.local` file alone does not configure the CLI; `varlock run` injects loca
 
 ### Existing installations
 
-`MURMUR_CLASSIFIER_*` is no longer read. To keep generated text, rename its URL, key, and model variables to `MURMUR_SUMMARIZER_*` and add `MURMUR_SUMMARIZER_ENABLED=true`. There is no text-model tag fallback: classification belongs exclusively to Jev. To stop generating text, leave the summarizer disabled and retain only the Jev key.
+`MURMUR_CLASSIFIER_*` is no longer read. To keep generated text, rename its URL, key, and model variables to `MURMUR_SUMMARIZER_*`. There is no text-model tag fallback: classification belongs exclusively to Jev. To stop generating text, leave the summarizer disabled and retain only the Jev key.
 
 For a direct TypeSafe account, override `MURMUR_JEV_URL=https://api.typesafe.ai/v1`, `MURMUR_JEV_MODEL=jev-latest`, and the Jev key. Both supported Jev endpoints use typed [System One decisions](https://openrouter.ai/docs/guides/community/jev). Neither uses Jev Router.
 
@@ -171,7 +170,7 @@ Jev classifies against your configured tag list. Tags outside that list are disc
 
 Open **Tags** to add tags, edit descriptions, reorder them, or remove them. Each tag needs a distinct name (up to 32 characters) and a description (up to 280 characters); a workspace can have up to 24 tags. These are product limits, not measured provider limits. Saved tags keep their colours when reordered. To change a name, remove the tag and add a new one. Removing a tag leaves existing notes and their tags intact. Removing every tag turns classification off.
 
-Tags live in the workspace vault and apply when classification starts. Saving does not reprocess existing notes. A Jev key and enabled classification module are required for tags. The old `MURMUR_CLASSIFIER_TAGS` and `MURMUR_JEV_TAGS` settings are no longer read; recreate those lists in the browser after upgrading.
+Tags live in the workspace vault and apply when classification starts. Saving does not reprocess existing notes. A Jev key is required for tags. The old `MURMUR_CLASSIFIER_TAGS` and `MURMUR_JEV_TAGS` settings are no longer read; recreate those lists in the browser after upgrading.
 
 You can also replace the list from the operator CLI:
 

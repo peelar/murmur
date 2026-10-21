@@ -30,21 +30,30 @@ it.effect("a Jev key alone enables tags without enabling LLM text", () =>
   }).pipe(Effect.provide(configFor({ MURMUR_JEV_API_KEY: "tag-key" })))
 );
 
-it.effect("disables Jev while its key remains configured", () =>
-  Effect.gen(function* tagsOff() {
-    expect(Option.isNone((yield* SelfHostConfig).jev)).toBe(true);
-  }).pipe(
-    Effect.provide(
-      configFor({ MURMUR_JEV_API_KEY: "tag-key", MURMUR_JEV_ENABLED: "false" })
-    )
-  )
-);
-
-it.effect("summary credentials alone cannot enable LLM requests", () =>
-  Effect.gen(function* textOff() {
-    expect(Option.isNone((yield* SelfHostConfig).summarizer)).toBe(true);
+it.effect("a summarizer key alone enables text without enabling Jev", () =>
+  Effect.gen(function* textOnly() {
+    const config = yield* SelfHostConfig;
+    expect(Option.isSome(config.summarizer)).toBe(true);
+    expect(Option.isNone(config.jev)).toBe(true);
   }).pipe(Effect.provide(configFor({ MURMUR_SUMMARIZER_API_KEY: "text-key" })))
 );
+
+for (const key of ["", "   "]) {
+  it.effect(`blank keys leave both modules off: ${JSON.stringify(key)}`, () =>
+    Effect.gen(function* blankKeys() {
+      const config = yield* SelfHostConfig;
+      expect(Option.isNone(config.jev)).toBe(true);
+      expect(Option.isNone(config.summarizer)).toBe(true);
+    }).pipe(
+      Effect.provide(
+        configFor({
+          MURMUR_JEV_API_KEY: key,
+          MURMUR_SUMMARIZER_API_KEY: key,
+        })
+      )
+    )
+  );
+}
 
 it.effect(
   "keeps the two enabled modules' credentials and models separate",
@@ -63,23 +72,9 @@ it.effect(
         configFor({
           MURMUR_JEV_API_KEY: "tag-key",
           MURMUR_SUMMARIZER_API_KEY: "text-key",
-          MURMUR_SUMMARIZER_ENABLED: "true",
         })
       )
     )
-);
-
-it.effect("an explicitly enabled summarizer requires its own key", () =>
-  Effect.gen(function* missingKey() {
-    const failure = yield* Layer.build(
-      configFor({
-        MURMUR_JEV_API_KEY: "tag-key",
-        MURMUR_SUMMARIZER_ENABLED: "true",
-      })
-    ).pipe(Effect.flip);
-
-    expect(failure._tag).toBe("ConfigError");
-  })
 );
 
 for (const threshold of ["1.1", "-0.1", "high"]) {

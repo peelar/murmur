@@ -314,3 +314,11 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Truth: the vault remains authoritative for captures, transcripts, taxonomy, and derivations. No new table, source copy, or read is added. The browser's Recording placeholder and truncated transcript title are computed views; they are never stored as generated text. Existing generated titles are retained.
 - Verification: HTTP-backed pipeline tests exercise neither, Jev-only, summarizer-only, both, and empty-taxonomy cases, count each provider's calls, and reject text-model tag influence. Config tests cover key-only startup, independent toggles and keys, and legacy-setting rejection. Browser polling checks Recording becoming a word-truncated transcript title without LLM text. Deliberately bypassing the summarizer switch fails three combination tests; making the taxonomy gate suppress summaries fails two. After restoring both mutations, all 41 tasks in pnpm turbo run check test build passed. Varlock run with only a fake Jev key passed both default assertions and the real listTaxonomy CLI command.
 - Reversibility: replace either adapter through its port, or disable its module with one Varlock setting. Revisit if title and summary generation need their own separate lifecycles or failures must persist partial derivations.
+
+## D-39 Enable optional processing modules by key presence
+
+- Status: accepted, requested by owner (2026-10-21); supersedes the explicit ENABLED settings in D-38.
+- Decision: a nonblank MURMUR_JEV_API_KEY enables tag classification; a nonblank MURMUR_SUMMARIZER_API_KEY enables generated titles and summaries. Missing, empty, or whitespace-only keys disable their respective module. Remove both ENABLED variables from configuration and Varlock. Provider defaults and independent cartridges stay unchanged.
+- Why: key presence already expresses whether a module should run. A second switch duplicates that choice.
+- Verification: config tests cover missing, empty, whitespace-only, and independent keys. HTTP-backed pipeline tests supply or clear keys across all combinations and assert provider call counts. The title fallback remains Recording followed by the truncated transcript.
+- Reverse when: an owner explicitly needs to retain a configured key while disabling its module.

@@ -108,12 +108,10 @@ const appFor = (modules: Modules, calls: Calls) =>
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
               MURMUR_DATA_DIR: directory,
-              MURMUR_JEV_API_KEY: "tag-key",
-              MURMUR_JEV_ENABLED: String(modules.tags),
+              MURMUR_JEV_API_KEY: modules.tags ? "tag-key" : "",
               MURMUR_JEV_MODEL: "jev-test",
               MURMUR_JEV_URL: baseUrl,
-              MURMUR_SUMMARIZER_API_KEY: "text-key",
-              MURMUR_SUMMARIZER_ENABLED: String(modules.text),
+              MURMUR_SUMMARIZER_API_KEY: modules.text ? "text-key" : "",
               MURMUR_SUMMARIZER_MODEL: "text-test",
               MURMUR_SUMMARIZER_URL: baseUrl,
               MURMUR_TRANSCRIBER_MODEL: "test-stt",

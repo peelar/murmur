@@ -116,15 +116,14 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
 | `MURMUR_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
 | `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
-| `MURMUR_JEV_ENABLED` | `true` (requires key) | tag classification |
-| `MURMUR_SUMMARIZER_ENABLED` | `false` | generated text |
+| `MURMUR_JEV_API_KEY` | unset (off) | tag classification, sensitive |
 | `MURMUR_SUMMARIZER_URL` | `https://openrouter.ai/api/v1` | generated text |
 | `MURMUR_SUMMARIZER_API_KEY` | unset | generated text, sensitive |
 | `MURMUR_SUMMARIZER_MODEL` | `deepseek/deepseek-v4.1-flash` | title and summary |
 
-Jev tagging is independently optional (D-38). A `MURMUR_JEV_API_KEY` activates it when `MURMUR_JEV_ENABLED=true`; `MURMUR_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `MURMUR_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
+Jev tagging is independently optional (D-38). A nonblank `MURMUR_JEV_API_KEY` activates it; `MURMUR_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `MURMUR_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
 
-The separate Summarizer is off by default. Enabling it requires its own key and does not require tags or Jev. It produces only a title and summary. The old `MURMUR_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
+The separate Summarizer is enabled by a nonblank MURMUR_SUMMARIZER_API_KEY and disabled when that key is absent or blank (D-39). It does not require tags or Jev. Neither module has a separate enable switch. It produces only a title and summary. The old `MURMUR_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
 
 With summaries disabled, generated text remains absent. The browser displays Recording before transcription, then the opening transcript sentence capped at 80 characters plus an ellipsis when truncated. This presentation is computed and never written as source or generated text. Existing generated titles remain on historical notes.
 
