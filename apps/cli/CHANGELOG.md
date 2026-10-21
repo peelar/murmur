@@ -8,7 +8,7 @@
 - 34ed1e6: Delete a note from the browser: the note page has a Delete action that asks first, then removes the note and its recording. Devices and MCP clients still cannot delete. A note that no longer exists now says so instead of a generic error.
 - 4838cd6: Separate Jev tag classification from optional LLM title and summary generation. A Jev key can enable tags without any LLM credentials or requests. Each module is enabled by its own nonblank API key and disabled when that key is absent or blank. Summaries work without a taxonomy. Notes without generated titles display Recording until transcription arrives, then a truncated transcript title.
 
-  Rename MURMUR*CLASSIFIER*_ settings to MURMUR*SUMMARIZER*_ to retain generated titles and summaries. The text-model tag fallback is removed; only Jev selects tags. Existing notes and generated text are preserved.
+  Rename `MURMUR_CLASSIFIER_*` settings to `MURMUR_SUMMARIZER_*` to retain generated titles and summaries. The text-model tag fallback is removed; only Jev selects tags. Existing notes and generated text are preserved.
 
 - a9918a3: Allow speech filtering to be configured for compatible transcription providers. Add an approved operator command to reprocess finished notes from their original audio. Show a completed empty transcript as unrecognized speech rather than waiting indefinitely.
 - 34ed1e6: Add `MURMUR_TRANSCRIBER_LANGUAGES` so Whisper cannot save a short English note as Polish text: list the languages you speak and Murmur keeps the transcript that fits best. Send every log line to stderr so command output on stdout stays valid JSON.
