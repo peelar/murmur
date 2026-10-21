@@ -27,8 +27,8 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | Package | Path | Role |
 | --- | --- | --- |
 | `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream) |
-| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
-| `@murmur/vault` | `packages/vault` | `Vault` adapter on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, shared behaviour suite |
+| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
+| `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
 | `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
 | `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
@@ -44,7 +44,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | --- | --- | --- |
 | Contract | `packages/core/src/contracts.ts` | Name, schemas, failure, annotations, approval, HTTP route. |
 | Capability | `packages/core/src/<name>.ts` | Binds one contract to its handler with `implement`. |
-| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. |
+| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`) |
 | Cartridge | `packages/<name>/src/` | Adapters for one port, with schema, migrations, and resources. |
 | Machine | `packages/core/src/<name>-machine.ts` | One finite lifecycle. |
 | Projection | `packages/capability/src/to-<surface>.ts` | Exposes capabilities on one surface. |
@@ -62,7 +62,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | `pnpm cli -- <args>` | Build and run the CLI |
 | `pnpm cli -- serve --port 3000` | Serve REST, `/openapi.json`, and `/docs` |
 | `pnpm cli -- mcp` | Serve MCP over stdio |
-| `pnpm --filter @murmur/web dev` | Vite dev server for the browser; proxies `/browser` to a local `serve` on port 3000 with a dev identity header, or to the deployed server through Tailscale Serve when `MURMUR_WEB_URL` is set |
+| `pnpm --filter @murmur/web dev` | Vite dev server for the browser; proxies `/browser` and `/api/auth` to a local `serve` on port 3000, or to the deployed server through Tailscale Serve when `MURMUR_WEB_URL` is set |
 | `pnpm infra:plan` | Preview the Alchemy Stack diff |
 | `pnpm turbo run check test build` | Required gate before claiming a change is ready |
 
@@ -82,7 +82,8 @@ Inspect status before editing. Stage only files changed for the task. Do not com
 
 ## Project law
 
-- One contract, every surface. No route, tool, or command bypasses a capability. Admin capabilities are approval-gated and mounted only on the CLI, with one exception: `deleteNote` is also mounted on the browser projection, where the owner's confirmation dialog is the approval (D-33). Devices and MCP never get it.
+- One contract, every surface. No route, tool, or command bypasses a capability; the exception is Better Auth's own `/api/auth/*` protocol (sign-in, sign-out, session), mounted by `surfaces.ts` (D-45). Admin capabilities are approval-gated. They run on the CLI and on the browser projections, where the signed-in person's click is the approval: note and device management for everyone on `/browser`, people and tags for admins on `/browser/admin` (D-33, D-47). Devices and MCP never get them.
+- People and roles: every account belongs to one workspace and lives in its database. Notes are shared with everyone by default; a private note is readable only by its author, admins included (D-49). Admins manage people, tags, and every device; members manage their own devices (D-46). Visibility and ownership are checked in core, never only in the client.
 - Schemas are the contract. Input, output, and failure are Effect `Schema`; OpenAPI and MCP schemas are derived.
 - Capture first. Persist audio and device metadata before any processing. Never reject a capture because a derivation failed.
 - Source facts and derived data stay apart. Derived rows carry their model and version. Write each fact once (`no-dual-writes`).

@@ -2,18 +2,17 @@ import { NodeHttpServer, NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Approval } from "@murmur/capability";
 import { DeviceIdSchema, issueDeviceToken, revokeDevice } from "@murmur/core";
-import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
+import { Effect, FileSystem, Layer, Schema } from "effect";
 import {
   HttpClient,
   HttpClientRequest,
   HttpRouter,
   HttpServer,
-  HttpServerRequest,
 } from "effect/http";
 
-import { authenticateBrowser, BrowserConfig } from "../src/browser-auth.js";
 import { DEFAULT_WORKSPACE, selfHostLayer } from "../src/self-host.js";
 import { LOOPBACK_HOST, routes, serverLayer } from "../src/surfaces.js";
+import { testAuth } from "./fixtures.js";
 
 const decodeOpenApi = Schema.decodeUnknownSync(
   Schema.Struct({ paths: Schema.Record(Schema.String, Schema.Unknown) })
@@ -48,7 +47,11 @@ const tempSelfHost = Layer.unwrap(
     const fileSystem = yield* FileSystem.FileSystem;
     const directory = yield* fileSystem.makeTempDirectoryScoped();
 
-    return selfHostLayer({ directory, workspace: DEFAULT_WORKSPACE });
+    return selfHostLayer({
+      authSecret: testAuth.secret,
+      directory,
+      workspace: DEFAULT_WORKSPACE,
+    });
   })
 );
 
@@ -112,131 +115,6 @@ describe("serve", () => {
       }).pipe(Effect.provide(AppLayer))
   );
 
-  it.effect(
-    "uses the server token only for requests from the trusted identity proxy",
-    () =>
-      Effect.gen(function* proxyAuthentication() {
-        const { token, deviceId } = yield* mintToken;
-
-        const config = BrowserConfig.configLayer({
-          proxyAddress: "127.0.0.1",
-          publicUrl: Option.none(),
-          token: Option.some(Redacted.make(token)),
-        });
-
-        const proxied = HttpServerRequest.fromWeb(
-          new Request("http://murmur/browser/listNotes", {
-            headers: { "Tailscale-User-Login": "operator@example.com" },
-          })
-        ).modify({ remoteAddress: Option.some("::ffff:127.0.0.1") });
-
-        const identity = yield* authenticateBrowser(proxied).pipe(
-          Effect.provide(config)
-        );
-
-        expect(identity.id).toBe(DEFAULT_WORKSPACE);
-        expect(identity.deviceId).toBe(deviceId);
-
-        const lan = proxied.modify({
-          remoteAddress: Option.some("192.168.0.5"),
-        });
-
-        const refused = yield* authenticateBrowser(lan).pipe(
-          Effect.provide(config),
-          Effect.flip
-        );
-
-        expect(refused._tag).toBe("Unauthenticated");
-
-        const direct = HttpServerRequest.fromWeb(
-          new Request("http://murmur/browser/listNotes")
-        ).modify({ remoteAddress: Option.some("127.0.0.1") });
-
-        expect(
-          (yield* authenticateBrowser(direct).pipe(
-            Effect.provide(config),
-            Effect.flip
-          ))._tag
-        ).toBe("Unauthenticated");
-
-        const browserWrite = HttpServerRequest.fromWeb(
-          new Request("http://murmur/browser/notes", {
-            headers: {
-              host: "murmur",
-              origin: "http://murmur",
-              "tailscale-user-login": "operator@example.com",
-            },
-            method: "POST",
-          })
-        ).modify({ remoteAddress: Option.some("127.0.0.1") });
-
-        const authorized = yield* authenticateBrowser(browserWrite).pipe(
-          Effect.provide(config)
-        );
-
-        expect(authorized.deviceId).toBe(deviceId);
-
-        const crossOrigin = browserWrite.modify({
-          headers: {
-            ...browserWrite.headers,
-            origin: "https://untrusted.example",
-          },
-        });
-
-        expect(
-          (yield* authenticateBrowser(crossOrigin).pipe(
-            Effect.provide(config),
-            Effect.flip
-          ))._tag
-        ).toBe("Unauthenticated");
-
-        yield* revokeDevice
-          .handler({ deviceId })
-          .pipe(Effect.provide(Approval.allowAll));
-        expect(
-          (yield* authenticateBrowser(proxied).pipe(
-            Effect.provide(config),
-            Effect.flip
-          ))._tag
-        ).toBe("Unauthenticated");
-      }).pipe(Effect.provide(AppLayer))
-  );
-
-  it.effect(
-    "keeps the browser projection disabled when no server token is configured",
-    () =>
-      Effect.gen(function* missingBrowserToken() {
-        const proxied = HttpServerRequest.fromWeb(
-          new Request("http://murmur/browser/listNotes", {
-            headers: { "Tailscale-User-Login": "operator@example.com" },
-          })
-        ).modify({ remoteAddress: Option.some("127.0.0.1") });
-
-        const failure = yield* authenticateBrowser(proxied).pipe(
-          Effect.provide(
-            BrowserConfig.configLayer({
-              proxyAddress: "127.0.0.1",
-              publicUrl: Option.none(),
-              token: Option.none(),
-            })
-          ),
-          Effect.flip
-        );
-
-        expect(failure._tag).toBe("Unauthenticated");
-        const capture = yield* HttpClient.post("/browser/notes");
-        expect(capture.status).toBe(401);
-
-        const listing = yield* HttpClient.execute(
-          HttpClientRequest.post("/browser/listNotes").pipe(
-            HttpClientRequest.bodyJsonUnsafe({ limit: 30 })
-          )
-        );
-
-        expect(listing.status).toBe(401);
-      }).pipe(Effect.provide(AppLayer))
-  );
-
   it.effect("binds to the loopback interface by default", () =>
     Effect.gen(function* bindsLoopback() {
       const server = yield* HttpServer.HttpServer;
@@ -256,6 +134,8 @@ describe("serve", () => {
         expect.arrayContaining(["/notes", "/notes/{noteId}", "/listNotes"])
       );
       expect(Object.keys(document.paths)).not.toContain("/issueDeviceToken");
+      expect(Object.keys(document.paths)).not.toContain("/devices");
+      expect(Object.keys(document.paths)).not.toContain("/people");
 
       const docs = yield* HttpClient.get("/docs");
       expect(docs.status).toBe(200);

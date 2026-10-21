@@ -5,8 +5,17 @@ import { getNoteAudio } from "./get-note-audio.js";
 import { getNote } from "./get-note.js";
 import { listNotes } from "./list-notes.js";
 import { listTaxonomy } from "./list-taxonomy.js";
+import {
+  acceptInvitation,
+  invitePerson,
+  issuePasswordReset,
+  listPeople,
+  removePerson,
+  resetPassword,
+} from "./people-capabilities.js";
 import { reprocessNote } from "./reprocess-note.js";
 import { searchNotes } from "./search-notes.js";
+import { setNoteVisibility } from "./set-note-visibility.js";
 import { setTaxonomy } from "./set-taxonomy.js";
 
 export const noteCapabilities = [
@@ -18,22 +27,37 @@ export const noteCapabilities = [
   searchNotes,
 ] as const;
 
-export const managementCapabilities = [deleteNote, setTaxonomy] as const;
-
-export const browserCapabilities = [
-  ...noteCapabilities,
-  ...managementCapabilities,
-] as const;
-
-export const adminCapabilities = [
+export const deviceCapabilities = [
   issueDeviceToken,
   listDevices,
   revokeDevice,
-  reprocessNote,
 ] as const;
 
-export const capabilities = [
+export const browserCapabilities = [
   ...noteCapabilities,
-  ...managementCapabilities,
-  ...adminCapabilities,
+  deleteNote,
+  setNoteVisibility,
+  ...deviceCapabilities,
+] as const;
+
+export const workspaceAdminCapabilities = [
+  invitePerson,
+  issuePasswordReset,
+  listPeople,
+  removePerson,
+  setTaxonomy,
+] as const;
+
+export const invitationCapabilities = [
+  acceptInvitation,
+  resetPassword,
+] as const;
+
+export const operatorCapabilities = [reprocessNote] as const;
+
+export const capabilities = [
+  ...browserCapabilities,
+  ...workspaceAdminCapabilities,
+  ...invitationCapabilities,
+  ...operatorCapabilities,
 ] as const;

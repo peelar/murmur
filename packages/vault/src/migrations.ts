@@ -99,4 +99,95 @@ export const migrations = Migrator.fromRecord({
     `;
     yield* sql`CREATE INDEX taxonomy_by_position ON taxonomy (position)`;
   }),
+  "0006_create_people": Effect.gen(function* createPeople() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE TABLE people (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        email_verified INTEGER NOT NULL DEFAULT 0,
+        image TEXT,
+        role TEXT NOT NULL DEFAULT 'member',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX people_by_created ON people (created_at, id)`;
+    yield* sql`
+      CREATE TABLE sessions (
+        id TEXT PRIMARY KEY,
+        token TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL REFERENCES people (id),
+        expires_at INTEGER NOT NULL,
+        ip_address TEXT,
+        user_agent TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX sessions_by_user ON sessions (user_id)`;
+    yield* sql`
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        provider_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES people (id),
+        access_token TEXT,
+        refresh_token TEXT,
+        id_token TEXT,
+        access_token_expires_at INTEGER,
+        refresh_token_expires_at INTEGER,
+        scope TEXT,
+        password TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX accounts_by_user ON accounts (user_id)`;
+    yield* sql`
+      CREATE TABLE verifications (
+        id TEXT PRIMARY KEY,
+        identifier TEXT NOT NULL,
+        value TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX verifications_by_identifier ON verifications (identifier)`;
+    yield* sql`
+      CREATE TABLE invitations (
+        id TEXT PRIMARY KEY,
+        token_sha256 TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL,
+        email TEXT,
+        invited_by TEXT,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        accepted_at INTEGER,
+        person_id TEXT
+      )
+    `;
+    yield* sql`ALTER TABLE notes ADD COLUMN owner_id TEXT`;
+    yield* sql`CREATE INDEX notes_by_owner ON notes (owner_id, received_at DESC, id DESC)`;
+    yield* sql`ALTER TABLE devices ADD COLUMN owner_id TEXT`;
+    yield* sql`CREATE INDEX devices_by_owner ON devices (owner_id, created_at DESC, id DESC)`;
+  }),
+  "0007_add_visibility_and_resets": Effect.gen(function* addVisibility() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`ALTER TABLE notes ADD COLUMN visibility TEXT NOT NULL DEFAULT 'workspace'`;
+    yield* sql`
+      CREATE TABLE password_resets (
+        id TEXT PRIMARY KEY,
+        token_sha256 TEXT NOT NULL UNIQUE,
+        person_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used_at INTEGER
+      )
+    `;
+  }),
 });

@@ -31,6 +31,8 @@ const notes = [
     transcript: "Ola said more blueberries please. Then she laughed.",
   }),
   makeNote(2, {
+    ownerId: "ada",
+    ownerName: "Ada",
     recordedAt: now - 3 * DAY,
     summary: "A slow walk by the river.",
     tags: ["walks"],
@@ -77,12 +79,39 @@ const missing = (id: string) =>
     { status: 422 }
   );
 
+const visibilityRequests: unknown[] = [];
+
+const ada = {
+  email: "ada@example.com",
+  id: "ada",
+  name: "Ada",
+  role: "admin",
+};
+
+const VisibilityChange = Schema.fromJsonString(
+  Schema.Struct({ visibility: Schema.String })
+);
+
+const answerVisibility = (url: URL, init: RequestInit) => {
+  const target = notes.find((candidate) => url.pathname.includes(candidate.id));
+
+  visibilityRequests.push(
+    Schema.decodeUnknownSync(VisibilityChange)(init.body)
+  );
+
+  return Response.json({ ...target, visibility: "private" });
+};
+
 const makeServer =
-  (removed: Set<string>, refusing = false) =>
+  (removed: Set<string>, refusing = false, signedIn = true) =>
   // @effect-diagnostics-next-line asyncFunction:off -- Stands in for the browser's native fetch to the capability projections.
   async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://murmur.test");
     const match = NOTE_PATH.exec(url.pathname)?.groups;
+
+    if (init?.method === "PUT") {
+      return answerVisibility(url, init);
+    }
 
     if (init?.method === "DELETE") {
       if (refusing) {
@@ -92,6 +121,10 @@ const makeServer =
       removed.add(match?.id ?? "");
 
       return Response.json({ deleted: true });
+    }
+
+    if (url.pathname === "/api/auth/get-session") {
+      return Response.json(signedIn ? { user: ada } : null);
     }
 
     if (url.pathname === "/browser/listNotes") {
@@ -160,6 +193,11 @@ describe("notes browser", () => {
       Effect.gen(function* transcriptTitle() {
         let current = makeNote(40, { recordedAt: now, state: "captured" });
 
+        const answers = new Map<string, object>([
+          ["/api/auth/get-session", { user: ada }],
+          ["/browser/taxonomy", { tags: [] }],
+        ]);
+
         vi.stubGlobal(
           "fetch",
           // @effect-diagnostics-next-line asyncFunction:off -- The browser fetch mock returns native responses to TanStack Query.
@@ -168,9 +206,7 @@ describe("notes browser", () => {
 
             return await Promise.resolve(
               Response.json(
-                path === "/browser/taxonomy"
-                  ? { tags: [] }
-                  : { next: null, notes: [current] }
+                answers.get(path) ?? { next: null, notes: [current] }
               )
             );
           }
@@ -360,6 +396,52 @@ describe("notes browser", () => {
       yield* findText("This page doesn't exist.");
       expect(screen.getByRole("link", { name: "Back to notes" })).toBeTruthy();
       expect(screen.queryByText(/Hey developer/u)).toBeNull();
+    }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live(
+    "asks a visitor without a session to sign in instead of showing notes",
+    () =>
+      Effect.gen(function* signedOut() {
+        vi.stubGlobal("fetch", makeServer(new Set(), false, false));
+        window.location.hash = "#/";
+        render(<App />);
+
+        yield* findText("Sign in to your notes.");
+        expect(screen.getByLabelText("Password")).toBeTruthy();
+        expect(screen.queryByText(/blueberries/u)).toBeNull();
+      }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live(
+    "lets the author make their note private with one quiet control",
+    () =>
+      Effect.gen(function* privacy() {
+        vi.stubGlobal("fetch", makeServer(new Set()));
+        window.location.hash = `#/n/${notes[1]?.id}`;
+        render(<App />);
+
+        yield* findTitle();
+        fireEvent.click(screen.getByRole("button", { name: "Make private" }));
+
+        yield* findText("Only you");
+        expect(visibilityRequests).toEqual([{ visibility: "private" }]);
+        expect(
+          screen.getByRole("button", {
+            name: "Only you can see this. Share it",
+          })
+        ).toBeTruthy();
+      }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live("offers no privacy control on someone else's note", () =>
+    Effect.gen(function* othersNote() {
+      vi.stubGlobal("fetch", makeServer(new Set()));
+      window.location.hash = `#/n/${notes[0]?.id}`;
+      render(<App />);
+
+      yield* findTitle();
+      expect(screen.queryByRole("button", { name: "Make private" })).toBeNull();
     }).pipe(Effect.ensuring(cleanUp))
   );
 });

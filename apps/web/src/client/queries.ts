@@ -16,8 +16,9 @@ import {
   listTaxonomy,
   saveTaxonomy,
   searchNotes,
+  setNoteVisibility,
 } from "./api.js";
-import type { Note, NoteCursor, NotePage } from "./api.js";
+import type { Draft, Note, NoteCursor, NotePage, Visibility } from "./api.js";
 
 export const MAX_VAULT_PAGES = 10;
 
@@ -135,7 +136,15 @@ export const useCapture = () => {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: captureNote,
+    mutationFn:
+      // @effect-diagnostics-next-line asyncFunction:off -- TanStack Query calls the browser client with native promises.
+      async ({
+        draft,
+        visibility,
+      }: {
+        readonly draft: Draft;
+        readonly visibility: Visibility;
+      }) => await captureNote(draft, visibility),
     // @effect-diagnostics-next-line asyncFunction:off -- TanStack Query awaits cache invalidation as a native promise.
     onSuccess: async ({ note }) => {
       client.setQueryData(["note", note.id], note);
@@ -166,6 +175,19 @@ export const useSaveTaxonomy = () => {
     mutationFn: saveTaxonomy,
     onSuccess: (result) => {
       client.setQueryData(["taxonomy"], result);
+    },
+  });
+};
+
+export const useNoteVisibility = () => {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: setNoteVisibility,
+    // @effect-diagnostics-next-line asyncFunction:off -- TanStack Query awaits cache invalidation as a native promise.
+    onSuccess: async (note) => {
+      client.setQueryData(["note", note.id], note);
+      await client.invalidateQueries({ queryKey: ["notes"] });
     },
   });
 };

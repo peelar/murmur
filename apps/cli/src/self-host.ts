@@ -6,6 +6,7 @@ import {
   ConfigService,
   CurrentWorkspace,
   NoteProcessor,
+  operator,
   ProcessingSteps,
   Summarizer,
   Transcriber,
@@ -15,8 +16,21 @@ import type { WorkspaceId } from "@murmur/core";
 import { openAiSummarizerLayer } from "@murmur/summarize";
 import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
-import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
+import {
+  Config,
+  Crypto,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Redacted,
+  Schema,
+} from "effect";
 import { FetchHttpClient } from "effect/http";
+
+import { BrowserConfig } from "./browser-auth.js";
+import { ServedWorkspace } from "./served-workspace.js";
 
 export const DEFAULT_WORKSPACE =
   Schema.decodeSync(WorkspaceIdSchema)("default");
@@ -94,9 +108,12 @@ const summarizerProvider = optionalKey("MURMUR_SUMMARIZER_API_KEY").pipe(
   )
 );
 
+const MIN_SECRET_LENGTH = 32;
+
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
+    authSecret: Config.Redacted("MURMUR_AUTH_SECRET").pipe(Config.option),
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
@@ -118,9 +135,11 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
 ) {}
 
 export interface SelfHostOptions {
+  readonly authSecret: Redacted.Redacted;
   readonly summarizer?: Option.Option<ProviderOptions> | undefined;
   readonly directory: string;
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
+  readonly publicUrl?: Option.Option<URL> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
   readonly transcriberLanguages?: readonly string[] | undefined;
   readonly transcriberVadFilter?: boolean | undefined;
@@ -159,7 +178,15 @@ export const selfHostLayer = (options: SelfHostOptions) => {
   const summarizer = summarizerLayerFor(options.summarizer ?? Option.none());
 
   const foundations = Layer.mergeAll(
-    localVaultLayer({ directory: options.directory }),
+    localVaultLayer({
+      auth: {
+        baseUrl: (options.publicUrl ?? Option.none()).pipe(
+          Option.map((url) => url.origin)
+        ),
+        secret: options.authSecret,
+      },
+      directory: options.directory,
+    }),
     localAudioArchiveLayer({ directory: options.directory }),
     transcriberLayerFor(
       options.transcriber ?? Option.none(),
@@ -175,14 +202,61 @@ export const selfHostLayer = (options: SelfHostOptions) => {
     Layer.provideMerge(foundations)
   );
 
-  return Layer.merge(
+  return Layer.mergeAll(
     processing,
-    Layer.succeed(CurrentWorkspace, { deviceId: null, id: options.workspace })
+    Layer.succeed(CurrentWorkspace, operator(options.workspace)),
+    Layer.succeed(ServedWorkspace, options.workspace)
   );
 };
 
+export const storedAuthSecret = Effect.fn("storedAuthSecret")(
+  function* storedAuthSecret(directory: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.join(directory, "auth-secret");
+
+    if (yield* fs.exists(file)) {
+      return Redacted.make((yield* fs.readFileString(file)).trim());
+    }
+
+    const crypto = yield* Crypto.Crypto;
+
+    const parts = yield* Effect.all([
+      crypto.randomUUIDv4,
+      crypto.randomUUIDv4,
+    ]).pipe(Effect.orDie);
+
+    const secret = parts.join("").replaceAll("-", "");
+
+    yield* fs.makeDirectory(directory, { recursive: true });
+    yield* fs.writeFileString(file, `${secret}\n`, { mode: 0o600 });
+
+    return Redacted.make(secret);
+  }
+);
+
 export const selfHostFromConfig = Layer.unwrap(
   Effect.gen(function* readSelfHostConfig() {
-    return selfHostLayer(yield* SelfHostConfig);
+    const config = yield* SelfHostConfig;
+    const browser = yield* BrowserConfig;
+
+    const authSecret = yield* Option.match(config.authSecret, {
+      onNone: () => storedAuthSecret(config.directory),
+      onSome: Effect.succeed,
+    });
+
+    if (Redacted.value(authSecret).length < MIN_SECRET_LENGTH) {
+      return yield* Effect.die(
+        new Error(
+          `MURMUR_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters. Generate one with \`openssl rand -hex 32\`, or unset it to let Murmur keep one in the data directory.`
+        )
+      );
+    }
+
+    return selfHostLayer({
+      ...config,
+      authSecret,
+      publicUrl: browser.publicUrl,
+    });
   })
-).pipe(Layer.provide(SelfHostConfig.layer));
+).pipe(Layer.provide(Layer.merge(SelfHostConfig.layer, BrowserConfig.layer)));

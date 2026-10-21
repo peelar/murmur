@@ -1,4 +1,6 @@
 import { Drawer } from "@base-ui/react/drawer";
+import { LockSimpleIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useCapture } from "../../client/queries.js";
@@ -60,6 +62,7 @@ export const RecordSheet = ({
 }: RecordSheetProps) => {
   const capture = useCapture();
   const navigate = useNavigate();
+  const [privately, setPrivately] = useState(false);
   const { state } = recorder;
 
   const holding =
@@ -69,6 +72,7 @@ export const RecordSheet = ({
     capture.isPending;
 
   const close = () => {
+    setPrivately(false);
     capture.reset();
     recorder.reset();
     onOpenChange(false);
@@ -79,12 +83,18 @@ export const RecordSheet = ({
       return;
     }
 
-    capture.mutate(state.draft, {
-      onSuccess: ({ note }) => {
-        close();
-        void navigate(`/n/${note.id}`);
+    capture.mutate(
+      {
+        draft: state.draft,
+        visibility: privately ? "private" : "workspace",
       },
-    });
+      {
+        onSuccess: ({ note }) => {
+          close();
+          void navigate(`/n/${note.id}`);
+        },
+      }
+    );
   };
 
   return (
@@ -141,6 +151,18 @@ export const RecordSheet = ({
                     preload="metadata"
                     src={state.url}
                   />
+                  <label className={styles.privacy}>
+                    <input
+                      checked={privately}
+                      disabled={capture.isPending}
+                      onChange={(event) => {
+                        setPrivately(event.target.checked);
+                      }}
+                      type="checkbox"
+                    />
+                    <LockSimpleIcon size={14} />
+                    Only me
+                  </label>
                   {capture.error === null ? null : (
                     <p className={styles.error} role="alert">
                       {capture.error.message} Your recording is still here; keep

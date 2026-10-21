@@ -61,38 +61,28 @@ Without a transcriber, recordings remain saved in the `captured` state. They can
 
 ## Open the browser
 
-The browser uses your Tailscale identity. It needs Tailscale Serve with HTTPS and a device token held by the server. It does not store that token in your browser.
+Murmur has accounts. Nobody can sign up on their own: the first account is created from a setup link, and everyone else joins from an invitation link.
 
-1. Issue a token using the same data directory and workspace as the server:
-
-   ```sh
-   node murmur/dist/cli.js issueDeviceToken --name "Murmur browser"
-   ```
-
-   Confirm the prompt and save the token; it is shown only once.
-
-2. Set the browser configuration in the server environment:
-
-   ```sh
-   export MURMUR_WEB_TOKEN=your-browser-device-token
-   export MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
-   export MURMUR_WEB_PROXY_ADDRESS=127.0.0.1
-   ```
-
-   Use your server's actual Tailscale HTTPS address. The proxy address must match the socket peer seen by Murmur. With Docker, use the container network's bridge gateway address, which you can inspect with:
-
-   ```sh
-   docker inspect murmur --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
-   ```
-
-3. Restart Murmur with those settings. For Docker, pass them with `-e` when recreating the container.
-4. Configure Tailscale Serve on the host to proxy to the local server:
+1. Put Murmur behind HTTPS. Microphone recording needs it. With Tailscale Serve on the host:
 
    ```sh
    tailscale serve --bg http://127.0.0.1:3000
    ```
 
-5. Open your Tailscale HTTPS address. Microphone recording requires HTTPS.
+2. Tell Murmur its address, so sign-in cookies, origin checks, and links use it:
+
+   ```sh
+   export MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
+   ```
+
+   Session cookies are signed with `MURMUR_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`). Leave it unset and Murmur generates one into `<MURMUR_DATA_DIR>/auth-secret` on first start. Changing it signs everyone out.
+
+3. Start the server. While the workspace has no accounts, it prints a one-time link to the server log (valid for 24 hours, replaced on restart). Open it and choose your name, email, and password; that account is the admin. On a headless machine, `node murmur/dist/cli.js invitePerson --role admin` prints a link too.
+4. Invite others from **Settings → People**. Each invitation is a link that works once for seven days, optionally only for one email address. Send it yourself; Murmur sends no email.
+
+Notes are shared with everyone who has an account. Tick **Only me** before keeping a recording, or use the lock on a note's page, to make it private: only you can read it then, admins included. Everyone registers their own recorders under **Settings → Devices**; a device uploads as the person who registered it. Admins edit the workspace tags.
+
+When someone forgets their password, an admin chooses **Reset password** next to them in **Settings → People** and sends them the one-time link (valid for 24 hours; it signs them out everywhere). If you are the only admin and locked out, run `node murmur/dist/cli.js listPeople` and `node murmur/dist/cli.js issuePasswordReset --personId <id>` on the server.
 
 Choose **Record**, allow microphone access, then stop and preview. **Keep** saves the recording and opens its note while processing continues. **Discard** removes the unsent recording. A failed upload keeps the recording available for retry. Unsent recordings live only in the open page; download one before leaving if you want to keep it without uploading.
 

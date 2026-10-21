@@ -1,3 +1,4 @@
+import { LockSimpleIcon } from "@phosphor-icons/react";
 import { Link } from "react-router";
 
 import type { Note } from "../../client/api.js";
@@ -48,6 +49,9 @@ const NoteRow = ({
             <span>{durationLabel(note.durationMs)}</span>
           )}
           {note.deviceName === null ? null : <span>{note.deviceName}</span>}
+          {note.visibility === "private" ? (
+            <LockSimpleIcon aria-label="Private" size={12} weight="fill" />
+          ) : null}
           {progress === null ? null : (
             <span
               className={

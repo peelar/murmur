@@ -4,22 +4,44 @@ import {
   DeviceIdSchema,
   IdempotencyKeySchema,
   NoteIdSchema,
+  PersonIdSchema,
   recordedCapture,
   Vault,
   WorkspaceIdSchema,
 } from "@murmur/core";
-import type { NewCapture, Note, NoteCursor } from "@murmur/core";
-import { Crypto, Effect, FileSystem, Option, Schema } from "effect";
+import type {
+  NewCapture,
+  Note,
+  NoteCursor,
+  PersonId,
+  Visibility,
+} from "@murmur/core";
+import { Crypto, Effect, FileSystem, Option, Redacted, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
 import { localVaultLayer } from "../src/index.js";
 
 const primary = Schema.decodeSync(WorkspaceIdSchema)("primary");
 
+const vaultAt = (directory: string) =>
+  localVaultLayer({
+    auth: {
+      baseUrl: Option.some("http://murmur.test"),
+      secret: Redacted.make("test-secret-that-is-long-enough-for-better-auth"),
+    },
+    directory,
+  });
+
+const owners = ["ada", "grace"].map((name) =>
+  Schema.decodeSync(PersonIdSchema)(name)
+);
+
 const neighbour = Schema.decodeSync(WorkspaceIdSchema)("neighbour");
 
 const makeCapture = Effect.fn("makeCapture")(function* makeCapture(
-  receivedAt: number
+  receivedAt: number,
+  ownerId: PersonId | null = null,
+  visibility: Visibility = "workspace"
 ) {
   const crypto = yield* Crypto.Crypto;
 
@@ -39,9 +61,11 @@ const makeCapture = Effect.fn("makeCapture")(function* makeCapture(
     durationMs: null,
     id,
     idempotencyKey,
+    ownerId,
     receivedAt,
     recordedAt: receivedAt,
     sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    visibility,
   } satisfies NewCapture;
 });
 
@@ -57,14 +81,15 @@ const inTempVault = <A, E, R>(
 
 const readAllPages = Effect.fn("readAllPages")(function* readAllPages(
   limit: number,
-  maximumPages: number
+  maximumPages: number,
+  owner: Option.Option<PersonId | null> = Option.none()
 ) {
   const vault = yield* Vault;
   const seen: Note[] = [];
   let after = Option.none<NoteCursor>();
 
   for (let pages = 0; pages < maximumPages; pages += 1) {
-    const page = yield* vault.listNotes(primary, limit, after);
+    const page = yield* vault.listNotes(primary, limit, after, owner);
     seen.push(...page.notes);
 
     if (page.next === null) {
@@ -90,7 +115,11 @@ const summary = (entries: readonly { tag: string; tone: string }[]) =>
 const PagingScenario = Schema.Struct({
   limit: Schema.Int.check(Schema.isBetween({ maximum: 7, minimum: 1 })),
   receivedTimes: Schema.Array(
-    Schema.Int.check(Schema.isBetween({ maximum: 4, minimum: 0 }))
+    Schema.Struct({
+      owner: Schema.Int.check(Schema.isBetween({ maximum: 2, minimum: 0 })),
+      private: Schema.Boolean,
+      time: Schema.Int.check(Schema.isBetween({ maximum: 4, minimum: 0 })),
+    })
   ).check(Schema.isMaxLength(20)),
 });
 
@@ -116,14 +145,19 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             id: (yield* makeCapture(2000)).id,
           });
 
-          const page = yield* vault.listNotes(primary, 100, Option.none());
+          const page = yield* vault.listNotes(
+            primary,
+            100,
+            Option.none(),
+            Option.none()
+          );
 
           expect(recordedCapture.$is("Recorded")(first)).toBe(true);
           expect(recordedCapture.$is("Duplicate")(replayed)).toBe(true);
           expect(replayed.note.id).toBe(capture.id);
           expect(page.notes.map((note) => note.id)).toEqual([capture.id]);
           expect(page.notes[0]?.state).toBe("captured");
-        }).pipe(Effect.provide(localVaultLayer({ directory })))
+        }).pipe(Effect.provide(vaultAt(directory)))
       )
     );
 
@@ -148,7 +182,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
               )
             )
           ).toBe(true);
-        }).pipe(Effect.provide(localVaultLayer({ directory })))
+        }).pipe(Effect.provide(vaultAt(directory)))
       )
     );
 
@@ -159,11 +193,11 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
 
           yield* Vault.use((vault) =>
             vault.recordCapture(primary, capture)
-          ).pipe(Effect.provide(localVaultLayer({ directory })));
+          ).pipe(Effect.provide(vaultAt(directory)));
 
           const found = yield* Vault.use((vault) =>
             vault.getNote(primary, capture.id)
-          ).pipe(Effect.provide(localVaultLayer({ directory })));
+          ).pipe(Effect.provide(vaultAt(directory)));
 
           expect(Option.getOrUndefined(found)?.sha256).toBe(capture.sha256);
         })
@@ -186,6 +220,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
               createdAt: 500,
               id: deviceId,
               name: "Kitchen",
+              ownerId: null,
               tokenSha256: "unused",
             });
 
@@ -211,7 +246,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(recorded?.durationMs).toBe(48_250);
             expect(unattributed?.deviceName).toBeNull();
             expect(unattributed?.durationMs).toBeNull();
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
   });
@@ -254,8 +289,20 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
 
             const removed = yield* vault.deleteNote(primary, doomed.id);
             const again = yield* vault.deleteNote(primary, doomed.id);
-            const page = yield* vault.listNotes(primary, 100, Option.none());
-            const found = yield* vault.search(primary, "tomatoes", 10);
+
+            const page = yield* vault.listNotes(
+              primary,
+              100,
+              Option.none(),
+              Option.none()
+            );
+
+            const found = yield* vault.search(
+              primary,
+              "tomatoes",
+              10,
+              Option.none()
+            );
 
             expect(Option.getOrUndefined(removed)).toBe(doomed.audioKey);
             expect(Option.isNone(again)).toBe(true);
@@ -265,7 +312,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(page.notes.map((note) => note.id)).toEqual([kept.id]);
             expect(found.map((note) => note.id)).toEqual([kept.id]);
             expect(page.notes[0]?.tags).toEqual(["garden"]);
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
   });
@@ -292,7 +339,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
               "walks:3",
             ]);
             expect(yield* vault.getTaxonomy(primary)).toEqual(saved);
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
 
@@ -317,7 +364,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
 
             expect(summary(second)).toEqual(["home:3", "family:1", "kids:2"]);
             expect(second[1]?.description).toBe("Parents and grandparents");
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
 
@@ -340,7 +387,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(summary(yield* vault.getTaxonomy(neighbour))).toEqual([
               "work:1",
             ]);
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
 
@@ -351,11 +398,11 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
           Effect.gen(function* survivesReopen() {
             yield* Vault.use((vault) =>
               vault.setTaxonomy(primary, [tag("Family"), tag("Walks")])
-            ).pipe(Effect.provide(localVaultLayer({ directory })));
+            ).pipe(Effect.provide(vaultAt(directory)));
 
             const again = yield* Vault.use((vault) =>
               vault.getTaxonomy(primary)
-            ).pipe(Effect.provide(localVaultLayer({ directory })));
+            ).pipe(Effect.provide(vaultAt(directory)));
 
             expect(summary(again)).toEqual(["family:1", "walks:2"]);
           })
@@ -383,7 +430,7 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(failure._tag).toBe("VaultUnavailable");
             expect(yield* vault.getTaxonomy(primary)).toEqual(saved);
           }
-        }).pipe(Effect.provide(localVaultLayer({ directory })))
+        }).pipe(Effect.provide(vaultAt(directory)))
       )
     );
 
@@ -429,14 +476,14 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(new Set(stored.map((entry) => entry.tone)).size).toBe(
               last.length
             );
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
   });
 
   describe("paging", () => {
     test.effect.prop(
-      "reads every note exactly once, newest first, for any page size",
+      "reads every note exactly once, newest first, for any page size, and hides other people's private notes",
       { scenario: Arbitrary.schema(PagingScenario) },
       ({ scenario: { limit, receivedTimes } }) =>
         inTempVault((directory) =>
@@ -444,7 +491,13 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             const vault = yield* Vault;
 
             const captures = yield* Effect.all(
-              receivedTimes.map((time) => makeCapture(time))
+              receivedTimes.map((planned) =>
+                makeCapture(
+                  planned.time,
+                  owners[planned.owner] ?? null,
+                  planned.private ? "private" : "workspace"
+                )
+              )
             );
 
             yield* Effect.all(
@@ -453,13 +506,29 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
 
             const pages = yield* readAllPages(limit, receivedTimes.length + 1);
 
+            const ada = yield* readAllPages(
+              limit,
+              receivedTimes.length + 1,
+              Option.some(owners[0] ?? null)
+            );
+
             expect(pages.map((note) => note.id)).toEqual(
               captures.toSorted(newestFirst).map((capture) => capture.id)
             );
             expect(new Set(pages.map((note) => note.id)).size).toBe(
               captures.length
             );
-          }).pipe(Effect.provide(localVaultLayer({ directory })))
+            expect(ada.map((note) => note.id)).toEqual(
+              captures
+                .filter(
+                  (capture) =>
+                    capture.visibility === "workspace" ||
+                    capture.ownerId === owners[0]
+                )
+                .toSorted(newestFirst)
+                .map((capture) => capture.id)
+            );
+          }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
   });

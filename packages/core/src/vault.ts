@@ -11,7 +11,9 @@ import type {
   NoteId,
   NotePage,
   NoteState,
+  Visibility,
 } from "./note.js";
+import type { PersonId } from "./person.js";
 import type { TagDefinition, TaxonomyEntry } from "./taxonomy.js";
 import type { Transcription } from "./transcriber.js";
 import type { VaultUnavailable } from "./vault-unavailable.js";
@@ -60,7 +62,8 @@ export class Vault extends Context.Service<
       at: number
     ) => Effect.Effect<boolean, VaultUnavailable>;
     readonly listDevices: (
-      workspace: WorkspaceId
+      workspace: WorkspaceId,
+      owner: Option.Option<PersonId | null>
     ) => Effect.Effect<readonly Device[], VaultUnavailable>;
     readonly deleteNote: (
       workspace: WorkspaceId,
@@ -73,6 +76,11 @@ export class Vault extends Context.Service<
       workspace: WorkspaceId,
       tags: readonly TagDefinition[]
     ) => Effect.Effect<readonly TaxonomyEntry[], VaultUnavailable>;
+    readonly setVisibility: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      visibility: Visibility
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
     readonly findAudioKey: (
       workspace: WorkspaceId,
       id: NoteId
@@ -101,12 +109,14 @@ export class Vault extends Context.Service<
     readonly search: (
       workspace: WorkspaceId,
       query: string,
-      limit: number
+      limit: number,
+      reader: Option.Option<PersonId | null>
     ) => Effect.Effect<readonly Note[], VaultUnavailable>;
     readonly listNotes: (
       workspace: WorkspaceId,
       limit: number,
-      after: Option.Option<NoteCursor>
+      after: Option.Option<NoteCursor>,
+      reader: Option.Option<PersonId | null>
     ) => Effect.Effect<NotePage, VaultUnavailable>;
   }
 >()("@murmur/core/Vault") {}

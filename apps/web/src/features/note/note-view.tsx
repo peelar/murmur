@@ -28,6 +28,7 @@ import { Button, IconButton } from "../ui/button.js";
 import { TagDots, TagLink } from "../ui/tag.js";
 import { useNotify } from "../ui/toasts.js";
 import { DeleteNote } from "./delete-note.js";
+import { NoteVisibility } from "./note-visibility.js";
 import { Player } from "./player.js";
 
 import styles from "./note-view.module.css";
@@ -229,6 +230,7 @@ const NoteDetail = ({ id }: { readonly id: string }) => {
           onClick={back}
         />
         <div className={styles.step}>
+          <NoteVisibility note={note} />
           <DeleteNote
             noteId={id}
             onDeleted={() => {
@@ -264,6 +266,8 @@ const NoteDetail = ({ id }: { readonly id: string }) => {
           </time>
           {duration === null ? null : <span>{durationLabel(duration)}</span>}
           {note.deviceName === null ? null : <span>{note.deviceName}</span>}
+          {note.ownerName === null ? null : <span>{note.ownerName}</span>}
+          {note.visibility === "private" ? <span>Only you</span> : null}
         </p>
         <h1 className={styles.title}>{heading.title}</h1>
         {note.summary === null || note.summary.trim() === "" ? null : (

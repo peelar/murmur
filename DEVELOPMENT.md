@@ -33,7 +33,7 @@ mise x pnpm@11.3.0 -- pnpm cli searchNotes --query family --limit 5
 
 For browser development, run the CLI's `serve` command on port 3000 and `pnpm --filter @murmur/web dev` through your process manager. Agents on this machine use the Pinch skill to start, reuse, and stop development servers.
 
-The Vite server proxies `/browser` to the local CLI and adds a development Tailscale identity header. The CLI still needs `MURMUR_WEB_TOKEN`. Leave `MURMUR_WEB_URL` unset for local development, or set it to proxy to an existing server through Tailscale Serve. The local HTTP development path does not prove production HTTPS microphone recording works.
+The Vite server proxies `/browser` and `/api/auth` to the local CLI. Sign in with an account on that server; the setup link `serve` prints creates the first one. Leave `MURMUR_WEB_URL` unset for local development, or set it to proxy to an existing server through Tailscale Serve. The local HTTP development path does not prove production HTTPS microphone recording works.
 
 ## Try the API without provider keys
 

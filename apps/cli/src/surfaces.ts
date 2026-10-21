@@ -7,16 +7,26 @@ import {
   authenticateBearer,
   browserCapabilities,
   CurrentWorkspace,
+  ForbiddenResponse,
+  invitationCapabilities,
   noteCapabilities,
+  workspaceAdminCapabilities,
   UnauthenticatedResponse,
 } from "@murmur/core";
+import { AUTH_BASE_PATH, WorkspaceAuth } from "@murmur/vault";
 import { Effect, Layer, Logger, Option } from "effect";
 import { McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
-import { authenticateBrowser, BrowserConfig } from "./browser-auth.js";
+import {
+  authenticateAdmin,
+  authenticateBrowser,
+  BrowserConfig,
+  invitationGuest,
+} from "./browser-auth.js";
 import { mcpProtocols } from "./mcp-protocols.js";
+import { ServedWorkspace } from "./served-workspace.js";
 import { VERSION } from "./version.js";
 import { loadWebAssets } from "./web-assets.js";
 
@@ -44,7 +54,46 @@ export const browserHttp = toHttpApi("MurmurBrowser", browserCapabilities, {
   ],
 });
 
+export const adminHttp = toHttpApi("MurmurAdmin", workspaceAdminCapabilities, {
+  prefix: "/browser/admin",
+  provide: [
+    {
+      failure: ForbiddenResponse,
+      from: authenticateAdmin,
+      tag: CurrentWorkspace,
+    },
+  ],
+});
+
+export const invitationHttp = toHttpApi(
+  "MurmurInvitations",
+  invitationCapabilities,
+  {
+    prefix: "/browser/welcome",
+    provide: [
+      {
+        failure: UnauthenticatedResponse,
+        from: invitationGuest,
+        tag: CurrentWorkspace,
+      },
+    ],
+  }
+);
+
 export const tools = toToolkit(noteCapabilities);
+
+const authRoutes = HttpRouter.add(
+  "*",
+  `${AUTH_BASE_PATH}/*`,
+  Effect.gen(function* answerAuth() {
+    const workspace = yield* ServedWorkspace;
+    const auth = yield* WorkspaceAuth;
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const web = yield* HttpServerRequest.toWeb(request);
+
+    return HttpServerResponse.fromWeb(yield* auth.handle(workspace, web));
+  })
+);
 
 const browserRoutes = Layer.unwrap(
   Effect.gen(function* browserRoutes() {
@@ -97,7 +146,17 @@ export const routes = Layer.mergeAll(
     Layer.provide(browserHttp.layer),
     Layer.provide(Approval.allowAll),
     Layer.provide(BrowserConfig.layer)
-  )
+  ),
+  HttpApiBuilder.layer(adminHttp.api).pipe(
+    Layer.provide(adminHttp.layer),
+    Layer.provide(Approval.allowAll),
+    Layer.provide(BrowserConfig.layer)
+  ),
+  HttpApiBuilder.layer(invitationHttp.api).pipe(
+    Layer.provide(invitationHttp.layer),
+    Layer.provide(BrowserConfig.layer)
+  ),
+  authRoutes
 );
 
 export const LOOPBACK_HOST = "127.0.0.1";

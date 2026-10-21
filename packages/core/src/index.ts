@@ -3,14 +3,67 @@ export { AppConfig } from "./app-config.js";
 export { AudioArchive, type StoredAudio } from "./audio-archive.js";
 
 export {
-  adminCapabilities,
   browserCapabilities,
   capabilities,
-  managementCapabilities,
+  deviceCapabilities,
+  invitationCapabilities,
   noteCapabilities,
+  operatorCapabilities,
+  workspaceAdminCapabilities,
 } from "./capabilities.js";
 
-export { authenticateBearer } from "./authenticate.js";
+export {
+  authenticateBearer,
+  authenticateSession,
+  requireAdmin,
+} from "./authenticate.js";
+
+export {
+  acceptInvitation,
+  ensureSetupInvitation,
+  invitationPath,
+  invitePerson,
+  issuePasswordReset,
+  listPeople,
+  passwordResetPath,
+  removePerson,
+  resetPassword,
+} from "./people-capabilities.js";
+
+export { setNoteVisibility } from "./set-note-visibility.js";
+
+export { PasswordResetNotFound } from "./password-reset-not-found.js";
+
+export { PersonNotFound } from "./person-not-found.js";
+
+export { CannotRemoveYourself } from "./cannot-remove-yourself.js";
+
+export { EmailTaken } from "./email-taken.js";
+
+export { InvitationEmailMismatch } from "./invitation-email-mismatch.js";
+
+export { InvitationNotFound } from "./invitation-not-found.js";
+
+export { People } from "./people.js";
+
+export {
+  EmailSchema,
+  InvitationIdSchema,
+  InvitationTokenSchema,
+  PasswordSchema,
+  PersonIdSchema,
+  PersonNameSchema,
+  PersonSchema,
+  RoleSchema,
+  type Acceptance,
+  type InvitationId,
+  type NewInvitation,
+  type NewPasswordReset,
+  type PasswordChange,
+  type Person,
+  type PersonId,
+  type Role,
+} from "./person.js";
 
 export {
   DeviceIdSchema,
@@ -31,6 +84,8 @@ export {
 
 export { sha256Hex } from "./digest.js";
 
+export { Forbidden, ForbiddenResponse } from "./forbidden.js";
+
 export { Unauthenticated, UnauthenticatedResponse } from "./unauthenticated.js";
 
 export { captureNote } from "./capture-note.js";
@@ -39,7 +94,14 @@ export { ConfigService } from "./config-service.js";
 
 export {
   CaptureResult,
+  acceptInvitationContract,
   captureNoteContract,
+  invitePersonContract,
+  issuePasswordResetContract,
+  resetPasswordContract,
+  setNoteVisibilityContract,
+  listPeopleContract,
+  removePersonContract,
   deleteNoteContract,
   getNoteAudioContract,
   getNoteContract,
@@ -127,6 +189,8 @@ export {
   NoteSchema,
   NoteStateSchema,
   PageLimit,
+  VisibilitySchema,
+  type Visibility,
   type AudioContentType,
   type IdempotencyKey,
   type NewCapture,
@@ -155,8 +219,17 @@ export {
 } from "./vault.js";
 
 export {
+  canChangeVisibility,
+  canDelete,
+  canManageDevice,
+  canRead,
   CurrentWorkspace,
+  deviceOwnerFilter,
+  isOperator,
+  noteReader,
+  operator,
   WorkspaceIdSchema,
+  type Caller,
   type WorkspaceId,
 } from "./workspace.js";
 

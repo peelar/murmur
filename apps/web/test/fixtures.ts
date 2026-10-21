@@ -19,6 +19,8 @@ export const makeNote = (
     durationMs: 12_000,
     id,
     idempotencyKey: id,
+    ownerId: null,
+    ownerName: null,
     receivedAt: patch.recordedAt,
     sha256: "0".repeat(64),
     state: "ready",
@@ -26,6 +28,7 @@ export const makeNote = (
     tags: [],
     title: null,
     transcript: null,
+    visibility: "workspace",
     ...patch,
   });
 };

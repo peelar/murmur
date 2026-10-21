@@ -34,6 +34,16 @@ export const NoteStateSchema = Schema.Literals([
 
 export type NoteState = typeof NoteStateSchema.Type;
 
+export const VisibilitySchema = Schema.Literals([
+  "workspace",
+  "private",
+]).annotate({
+  description:
+    "workspace: everyone with an account can read the note; private: only the person who recorded it",
+});
+
+export type Visibility = typeof VisibilitySchema.Type;
+
 export const NoteSchema = Schema.Struct({
   byteLength: Schema.Int,
   contentType: AudioContentTypeSchema,
@@ -42,6 +52,8 @@ export const NoteSchema = Schema.Struct({
   durationMs: Schema.NullOr(Schema.Int),
   id: NoteIdSchema,
   idempotencyKey: IdempotencyKeySchema,
+  ownerId: Schema.NullOr(Schema.String),
+  ownerName: Schema.NullOr(Schema.String),
   receivedAt: EpochMillis,
   recordedAt: EpochMillis,
   sha256: Schema.String,
@@ -50,6 +62,7 @@ export const NoteSchema = Schema.Struct({
   tags: Schema.Array(Schema.String),
   title: Schema.NullOr(Schema.String),
   transcript: Schema.NullOr(Schema.String),
+  visibility: VisibilitySchema,
 });
 
 export type Note = typeof NoteSchema.Type;
@@ -80,9 +93,11 @@ export const NewCaptureSchema = Schema.Struct({
   durationMs: Schema.NullOr(Schema.Int),
   id: NoteIdSchema,
   idempotencyKey: IdempotencyKeySchema,
+  ownerId: Schema.NullOr(Schema.String),
   receivedAt: EpochMillis,
   recordedAt: EpochMillis,
   sha256: Schema.String,
+  visibility: VisibilitySchema,
 });
 
 export type NewCapture = typeof NewCaptureSchema.Type;

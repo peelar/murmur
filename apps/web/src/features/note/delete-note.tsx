@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useDeleteNote } from "../../client/queries.js";
 import { Button, IconButton } from "../ui/button.js";
 
-import styles from "./delete-note.module.css";
+import styles from "../ui/dialog.module.css";
 
 export interface DeleteNoteProps {
   readonly noteId: string;

@@ -1,4 +1,5 @@
 import {
+  GearSixIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
   TagIcon,
@@ -12,6 +13,7 @@ import {
   useSearchParams,
 } from "react-router";
 
+import { useSession } from "../../client/account.js";
 import { useRecorder } from "../../client/recorder.js";
 import { filtersToParams, parseFilters } from "../field/filters.js";
 import { RecordSheet } from "../record/record-sheet.js";
@@ -120,6 +122,7 @@ const SearchField = () => {
 };
 
 export const Shell = () => {
+  const session = useSession();
   const recorder = useRecorder();
   const [recording, setRecording] = useState(false);
 
@@ -130,11 +133,13 @@ export const Shell = () => {
           murmur
         </Link>
         <SearchField />
-        <IconButton
-          icon={<TagIcon size={20} />}
-          label="Tags"
-          render={<Link to="/tags" />}
-        />
+        {session.data?.role === "admin" ? (
+          <IconButton
+            icon={<TagIcon size={20} />}
+            label="Tags"
+            render={<Link to="/tags" />}
+          />
+        ) : null}
         <Button
           aria-label="Record a note"
           className={styles.record}
@@ -153,6 +158,11 @@ export const Shell = () => {
           <MicrophoneIcon size={18} weight="fill" />
           <span className={styles.recordLabel}>Record</span>
         </Button>
+        <IconButton
+          icon={<GearSixIcon size={20} />}
+          label="Settings"
+          render={<Link to="/settings" />}
+        />
       </header>
       <main className={styles.main}>
         <Outlet />

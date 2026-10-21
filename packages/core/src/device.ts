@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { EpochMillis } from "./note.js";
+import { PersonIdSchema } from "./person.js";
 
 export const DeviceIdSchema = Schema.String.check(Schema.isUUID(7)).pipe(
   Schema.brand("DeviceId")
@@ -16,6 +17,7 @@ export const DeviceSchema = Schema.Struct({
   createdAt: EpochMillis,
   id: DeviceIdSchema,
   name: DeviceNameSchema,
+  ownerId: Schema.NullOr(PersonIdSchema),
   revokedAt: Schema.NullOr(EpochMillis),
 });
 

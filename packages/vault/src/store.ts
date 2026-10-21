@@ -14,6 +14,7 @@ import type {
   DeviceId,
   DeviceRecord,
   Classification,
+  PersonId,
   IdempotencyKey,
   NewCapture,
   NoteId,
@@ -21,6 +22,7 @@ import type {
   NotePage,
   NoteStateChange,
   Transcription,
+  Visibility,
 } from "@murmur/core";
 import { Array as Arr, Context, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -30,6 +32,8 @@ const PAGE_PROBE = 1;
 const noteColumns = (sql: SqlClient.SqlClient) => sql`
   n.id AS "id",
   n.idempotency_key AS "idempotencyKey",
+  n.owner_id AS "ownerId",
+  (SELECT p.name FROM people p WHERE p.id = n.owner_id) AS "ownerName",
   n.device_id AS "deviceId",
   (SELECT d.name FROM devices d WHERE d.id = n.device_id) AS "deviceName",
   n.duration_ms AS "durationMs",
@@ -50,7 +54,8 @@ const noteColumns = (sql: SqlClient.SqlClient) => sql`
     FROM (SELECT t.tag FROM note_tags t WHERE t.note_id = n.id ORDER BY t.tag) g
   ) AS "tags",
   (SELECT c.title FROM classifications c WHERE c.note_id = n.id) AS "title",
-  (SELECT t.text FROM transcripts t WHERE t.note_id = n.id) AS "transcript"
+  (SELECT t.text FROM transcripts t WHERE t.note_id = n.id) AS "transcript",
+  n.visibility AS "visibility"
 `;
 
 const NoteRowSchema = Schema.Struct({
@@ -70,8 +75,23 @@ const searchPattern = (query: string): string | null => {
         .join(" ");
 };
 
+type OwnerFilter = Option.Option<PersonId | null>;
+
 const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
   const sql = yield* SqlClient.SqlClient;
+
+  const readableBy = (alias: string, reader: OwnerFilter) =>
+    Option.match(reader, {
+      onNone: () => sql`1 = 1`,
+      onSome: (person) =>
+        sql`(${sql(`${alias}.visibility`)} = 'workspace' OR ${sql(`${alias}.owner_id`)} IS ${person})`,
+    });
+
+  const ownedBy = (column: string, owner: OwnerFilter) =>
+    Option.match(owner, {
+      onNone: () => sql`1 = 1`,
+      onSome: (person) => sql`${sql(column)} IS ${person}`,
+    });
 
   const findById = SqlSchema.findOneOption({
     Request: NoteIdSchema,
@@ -87,50 +107,67 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       sql`SELECT ${noteColumns(sql)} FROM notes n WHERE n.idempotency_key = ${key}`,
   });
 
-  const firstPage = SqlSchema.findAll({
-    Request: Schema.Int,
-    Result: NoteRowSchema,
-    execute: (limit) => sql`
-      SELECT ${noteColumns(sql)} FROM notes n
-      ORDER BY n.received_at DESC, n.id DESC
-      LIMIT ${limit}
-    `,
-  });
+  const firstPage = (limit: number, owner: OwnerFilter) =>
+    SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: NoteRowSchema,
+      execute: (pageSize) => sql`
+        SELECT ${noteColumns(sql)} FROM notes n
+        WHERE ${readableBy("n", owner)}
+        ORDER BY n.received_at DESC, n.id DESC
+        LIMIT ${pageSize}
+      `,
+    })(limit);
 
-  const pageAfter = SqlSchema.findAll({
-    Request: Schema.Struct({
-      id: Schema.String,
-      limit: Schema.Int,
-      receivedAt: Schema.Int,
-    }),
-    Result: NoteRowSchema,
-    execute: ({ id, limit, receivedAt }) => sql`
-      SELECT ${noteColumns(sql)} FROM notes n
-      WHERE n.received_at < ${receivedAt}
-         OR (n.received_at = ${receivedAt} AND n.id < ${id})
-      ORDER BY n.received_at DESC, n.id DESC
-      LIMIT ${limit}
-    `,
-  });
+  const pageAfter = (
+    cursor: {
+      readonly id: string;
+      readonly limit: number;
+      readonly receivedAt: number;
+    },
+    owner: OwnerFilter
+  ) =>
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        id: Schema.String,
+        limit: Schema.Int,
+        receivedAt: Schema.Int,
+      }),
+      Result: NoteRowSchema,
+      execute: ({ id, limit, receivedAt }) => sql`
+        SELECT ${noteColumns(sql)} FROM notes n
+        WHERE ${readableBy("n", owner)}
+          AND (
+            n.received_at < ${receivedAt}
+            OR (n.received_at = ${receivedAt} AND n.id < ${id})
+          )
+        ORDER BY n.received_at DESC, n.id DESC
+        LIMIT ${limit}
+      `,
+    })(cursor);
 
   const findDeviceById = SqlSchema.findOneOption({
     Request: DeviceIdSchema,
     Result: DeviceRecordSchema,
     execute: (id) => sql`
       SELECT id, name, created_at AS "createdAt", revoked_at AS "revokedAt",
-             token_sha256 AS "tokenSha256"
+             owner_id AS "ownerId", token_sha256 AS "tokenSha256"
       FROM devices WHERE id = ${id}
     `,
   });
 
-  const allDevices = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: DeviceSchema,
-    execute: () => sql`
-      SELECT id, name, created_at AS "createdAt", revoked_at AS "revokedAt"
-      FROM devices ORDER BY created_at DESC, id DESC LIMIT 100
-    `,
-  });
+  const listDevices = (owner: OwnerFilter) =>
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: DeviceSchema,
+      execute: () => sql`
+        SELECT id, name, created_at AS "createdAt", revoked_at AS "revokedAt",
+               owner_id AS "ownerId"
+        FROM devices
+        WHERE ${ownedBy("owner_id", owner)}
+        ORDER BY created_at DESC, id DESC LIMIT 100
+      `,
+    })();
 
   const audioKeyOf = SqlSchema.findOneOption({
     Request: NoteIdSchema,
@@ -140,8 +177,8 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
   });
 
   const registerDevice = (device: Omit<DeviceRecord, "revokedAt">) => sql`
-    INSERT INTO devices (id, name, token_sha256, created_at, revoked_at)
-    VALUES (${device.id}, ${device.name}, ${device.tokenSha256}, ${device.createdAt}, NULL)
+    INSERT INTO devices (id, name, token_sha256, created_at, revoked_at, owner_id)
+    VALUES (${device.id}, ${device.name}, ${device.tokenSha256}, ${device.createdAt}, NULL, ${device.ownerId})
   `;
 
   const revokeDevice = (id: DeviceId, at: number) =>
@@ -151,19 +188,26 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       RETURNING id
     `.pipe(Effect.map(Arr.isReadonlyArrayNonEmpty));
 
-  const matchingNotes = SqlSchema.findAll({
-    Request: Schema.Struct({ limit: Schema.Int, match: Schema.String }),
-    Result: NoteRowSchema,
-    execute: ({ limit, match }) => sql`
-      SELECT ${noteColumns(sql)}
-      FROM (
-        SELECT note_id, bm25(notes_fts) AS rank FROM notes_fts
-        WHERE notes_fts MATCH ${match} ORDER BY rank LIMIT ${limit}
-      ) f
-      JOIN notes n ON n.id = f.note_id
-      ORDER BY f.rank
-    `,
-  });
+  const matchingNotes = (
+    request: { readonly limit: number; readonly match: string },
+    owner: OwnerFilter
+  ) =>
+    SqlSchema.findAll({
+      Request: Schema.Struct({ limit: Schema.Int, match: Schema.String }),
+      Result: NoteRowSchema,
+      execute: ({ limit, match }) => sql`
+        SELECT ${noteColumns(sql)}
+        FROM (
+          SELECT f.note_id, bm25(notes_fts) AS rank
+          FROM notes_fts f
+          JOIN notes o ON o.id = f.note_id
+          WHERE notes_fts MATCH ${match} AND ${readableBy("o", owner)}
+          ORDER BY rank LIMIT ${limit}
+        ) f
+        JOIN notes n ON n.id = f.note_id
+        ORDER BY f.rank
+      `,
+    })(request);
 
   const unfinishedIds = SqlSchema.findAll({
     Request: Schema.Int,
@@ -242,6 +286,11 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* reindex(id);
     }).pipe(sql.withTransaction);
 
+  const setVisibility = (id: NoteId, visibility: Visibility) =>
+    sql`UPDATE notes SET visibility = ${visibility} WHERE id = ${id}`.pipe(
+      Effect.andThen(findById(id))
+    );
+
   const deleteNote = (id: NoteId) =>
     Effect.gen(function* deleteNoteRows() {
       const audioKey = yield* audioKeyOf(id);
@@ -290,24 +339,25 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       return planned;
     }).pipe(sql.withTransaction);
 
-  const search = (query: string, limit: number) => {
+  const search = (query: string, limit: number, owner: OwnerFilter) => {
     const match = searchPattern(query);
 
     return match === null
       ? Effect.succeed([])
-      : matchingNotes({ limit, match });
+      : matchingNotes({ limit, match }, owner);
   };
 
   const insertCapture = (capture: NewCapture) =>
     sql<{ readonly id: string }>`
       INSERT INTO notes (
         id, idempotency_key, device_id, recorded_at, received_at,
-        audio_key, content_type, byte_length, sha256, duration_ms
+        audio_key, content_type, byte_length, sha256, duration_ms, owner_id,
+        visibility
       ) VALUES (
         ${capture.id}, ${capture.idempotencyKey}, ${capture.deviceId},
         ${capture.recordedAt}, ${capture.receivedAt}, ${capture.audioKey},
         ${capture.contentType}, ${capture.byteLength}, ${capture.sha256},
-        ${capture.durationMs}
+        ${capture.durationMs}, ${capture.ownerId}, ${capture.visibility}
       )
       ON CONFLICT (idempotency_key) DO NOTHING
       RETURNING id
@@ -343,15 +393,22 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       return { inserted: Arr.isReadonlyArrayNonEmpty(inserted), note };
     }).pipe(sql.withTransaction);
 
-  const listNotes = (limit: number, after: Option.Option<NoteCursor>) =>
+  const listNotes = (
+    limit: number,
+    after: Option.Option<NoteCursor>,
+    owner: OwnerFilter
+  ) =>
     Option.match(after, {
-      onNone: () => firstPage(limit + PAGE_PROBE),
+      onNone: () => firstPage(limit + PAGE_PROBE, owner),
       onSome: (cursor) =>
-        pageAfter({
-          id: cursor.id,
-          limit: limit + PAGE_PROBE,
-          receivedAt: cursor.receivedAt,
-        }),
+        pageAfter(
+          {
+            id: cursor.id,
+            limit: limit + PAGE_PROBE,
+            receivedAt: cursor.receivedAt,
+          },
+          owner
+        ),
     }).pipe(
       Effect.map((rows): NotePage => {
         const notes = rows.slice(0, limit);
@@ -368,7 +425,6 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     );
 
   return {
-    allDevices: () => allDevices(),
     deleteNote,
     findAudioKey: (id: NoteId) =>
       audioKeyOf(id).pipe(Effect.map(Option.map(({ audioKey }) => audioKey))),
@@ -378,6 +434,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
     getTaxonomy: () => currentTaxonomy(),
+    listDevices,
     listNotes,
     recordCapture: record,
     recordState,
@@ -387,6 +444,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     saveTranscript,
     search,
     setTaxonomy: replaceTaxonomy,
+    setVisibility,
   } as const;
 });
 
