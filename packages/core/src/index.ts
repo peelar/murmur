@@ -6,6 +6,7 @@ export {
   adminCapabilities,
   browserCapabilities,
   capabilities,
+  managementCapabilities,
   noteCapabilities,
 } from "./capabilities.js";
 
@@ -46,6 +47,7 @@ export {
   listDevicesContract,
   listTaxonomyContract,
   revokeDeviceContract,
+  setTaxonomyContract,
   searchNotesContract,
   listNotesContract,
 } from "./contracts.js";
@@ -62,13 +64,32 @@ export { listNotes } from "./list-notes.js";
 
 export { listTaxonomy } from "./list-taxonomy.js";
 
+export { setTaxonomy } from "./set-taxonomy.js";
+
 export { searchNotes } from "./search-notes.js";
 
-export { TaxonomyEntrySchema, type TaxonomyEntry } from "./taxonomy.js";
+export {
+  MAX_TAG_DESCRIPTION_LENGTH,
+  MAX_TAG_NAME_LENGTH,
+  MAX_TAXONOMY_TAGS,
+  planTaxonomy,
+  TagDefinitionSchema,
+  TagListSchema,
+  TaxonomyEntrySchema,
+  TONES,
+  ToneSchema,
+  type TagDefinition,
+  type TaxonomyEntry,
+  type Tone,
+} from "./taxonomy.js";
 
 export { wavDurationMs } from "./audio-duration.js";
 
-export { Classifier, type Classification } from "./classifier.js";
+export {
+  Classifier,
+  type Classification,
+  type TagClassification,
+} from "./classifier.js";
 
 export { ClassificationFailed } from "./classification-failed.js";
 
@@ -135,3 +156,7 @@ export {
   WorkspaceIdSchema,
   type WorkspaceId,
 } from "./workspace.js";
+
+export { Summarizer, type NoteSummary } from "./summarizer.js";
+
+export { SummarizationFailed } from "./summarization-failed.js";

@@ -84,7 +84,7 @@ export const previewOf = (note: Note) => {
 
 const PROGRESS: Readonly<Record<Note["state"], string | null>> = {
   captured: "Waiting to transcribe",
-  classifying: "Finding tags",
+  classifying: "Adding details",
   failed: "Couldn’t process",
   linking: "Finishing up",
   ready: null,

@@ -46,9 +46,9 @@ const notes = [
 
 const taxonomy = {
   tags: [
-    { description: "Our people", name: "Family", tag: "family" },
-    { description: "The little ones", name: "Kids", tag: "kids" },
-    { description: "Time outside", name: "Walks", tag: "walks" },
+    { description: "Our people", name: "Family", tag: "family", tone: "1" },
+    { description: "The little ones", name: "Kids", tag: "kids", tone: "2" },
+    { description: "Time outside", name: "Walks", tag: "walks", tone: "3" },
   ],
 };
 
@@ -154,6 +154,55 @@ const cleanUp = Effect.sync(() => {
 });
 
 describe("notes browser", () => {
+  it.live(
+    "replaces the recording placeholder with a truncated transcript without LLM text",
+    () =>
+      Effect.gen(function* transcriptTitle() {
+        let current = makeNote(40, { recordedAt: now, state: "captured" });
+
+        vi.stubGlobal(
+          "fetch",
+          // @effect-diagnostics-next-line asyncFunction:off -- The browser fetch mock returns native responses to TanStack Query.
+          async (input: string) => {
+            const path = new URL(input, "http://murmur.test").pathname;
+
+            return await Promise.resolve(
+              Response.json(
+                path === "/browser/taxonomy"
+                  ? { tags: [] }
+                  : { next: null, notes: [current] }
+              )
+            );
+          }
+        );
+        window.location.hash = "#/";
+        render(<App />);
+
+        yield* findText("Recording");
+        current = {
+          ...current,
+          state: "ready",
+          summary: "",
+          tags: ["family"],
+          title: "",
+          transcript:
+            "Remember to plant tomatoes along the south fence and water the garden before the afternoon heat arrives.",
+        };
+
+        yield* Effect.promise(
+          // @effect-diagnostics-next-line asyncFunction:off -- Testing Library observes the actual query polling update with native promises.
+          async () => {
+            await screen.findByText(
+              "Remember to plant tomatoes along the south fence and water the garden before…",
+              {},
+              { timeout: 5000 }
+            );
+          }
+        );
+        expect(screen.queryByText("Recording")).toBeNull();
+      }).pipe(Effect.ensuring(cleanUp))
+  );
+
   it.live("filters the vault by tag and opens a note to read it", () =>
     Effect.gen(function* browse() {
       vi.stubGlobal("fetch", makeServer(new Set()));

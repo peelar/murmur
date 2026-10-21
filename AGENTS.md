@@ -27,9 +27,11 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | Package | Path | Role |
 | --- | --- | --- |
 | `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream) |
-| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `AudioArchive`, `Transcriber`, `Classifier`), handlers, the note-processing machine |
+| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
 | `@murmur/vault` | `packages/vault` | `Vault` adapter on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
+| `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
+| `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
 | `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
 | `@murmur/web` | `apps/web` | Notes browser served at `/`: React, Vite, our components on Base UI (D-27). `src/client/` talks to `/browser`; `src/features/` holds views and pure view logic |
 | `@murmur/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |

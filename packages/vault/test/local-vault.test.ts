@@ -79,6 +79,14 @@ const readAllPages = Effect.fn("readAllPages")(function* readAllPages(
   );
 });
 
+const tag = (name: string, description = `About ${name}`) => ({
+  description,
+  name,
+});
+
+const summary = (entries: readonly { tag: string; tone: string }[]) =>
+  entries.map((entry) => `${entry.tag}:${entry.tone}`);
+
 const PagingScenario = Schema.Struct({
   limit: Schema.Int.check(Schema.isBetween({ maximum: 7, minimum: 1 })),
   receivedTimes: Schema.Array(
@@ -257,6 +265,170 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
             expect(page.notes.map((note) => note.id)).toEqual([kept.id]);
             expect(found.map((note) => note.id)).toEqual([kept.id]);
             expect(page.notes[0]?.tags).toEqual(["garden"]);
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
+    );
+  });
+
+  describe("tags", () => {
+    test.effect(
+      "starts empty and keeps tags in the order they were saved",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* savesInOrder() {
+            const vault = yield* Vault;
+
+            expect(yield* vault.getTaxonomy(primary)).toEqual([]);
+
+            const saved = yield* vault.setTaxonomy(primary, [
+              tag("Family"),
+              tag("Home Garden"),
+              tag("Walks"),
+            ]);
+
+            expect(summary(saved)).toEqual([
+              "family:1",
+              "home-garden:2",
+              "walks:3",
+            ]);
+            expect(yield* vault.getTaxonomy(primary)).toEqual(saved);
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
+    );
+
+    test.effect(
+      "keeps a tag's colour through reordering, renaming its description, and removing others",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* keepsColours() {
+            const vault = yield* Vault;
+
+            yield* vault.setTaxonomy(primary, [
+              tag("Family"),
+              tag("Walks"),
+              tag("Home"),
+            ]);
+
+            const second = yield* vault.setTaxonomy(primary, [
+              tag("Home"),
+              tag("Family", "Parents and grandparents"),
+              tag("Kids"),
+            ]);
+
+            expect(summary(second)).toEqual(["home:3", "family:1", "kids:2"]);
+            expect(second[1]?.description).toBe("Parents and grandparents");
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
+    );
+
+    test.effect(
+      "an empty list clears the tags, and tags stay within their workspace",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* clearsAndIsolates() {
+            const vault = yield* Vault;
+            yield* vault.setTaxonomy(primary, [tag("Family")]);
+            yield* vault.setTaxonomy(neighbour, [tag("Work")]);
+
+            expect(summary(yield* vault.getTaxonomy(neighbour))).toEqual([
+              "work:1",
+            ]);
+
+            yield* vault.setTaxonomy(primary, []);
+
+            expect(yield* vault.getTaxonomy(primary)).toEqual([]);
+            expect(summary(yield* vault.getTaxonomy(neighbour))).toEqual([
+              "work:1",
+            ]);
+          }).pipe(Effect.provide(localVaultLayer({ directory })))
+        )
+    );
+
+    test.effect(
+      "keeps tags after the workspace file is closed and reopened",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* survivesReopen() {
+            yield* Vault.use((vault) =>
+              vault.setTaxonomy(primary, [tag("Family"), tag("Walks")])
+            ).pipe(Effect.provide(localVaultLayer({ directory })));
+
+            const again = yield* Vault.use((vault) =>
+              vault.getTaxonomy(primary)
+            ).pipe(Effect.provide(localVaultLayer({ directory })));
+
+            expect(summary(again)).toEqual(["family:1", "walks:2"]);
+          })
+        )
+    );
+
+    test.effect("rejects invalid replacements before changing saved tags", () =>
+      inTempVault((directory) =>
+        Effect.gen(function* rejectsInvalidTags() {
+          const vault = yield* Vault;
+          const saved = yield* vault.setTaxonomy(primary, [tag("Family")]);
+
+          const invalid = [
+            [tag("Family"), tag("family!")],
+            [tag("!!!")],
+            [tag("Family", "")],
+            Array.from({ length: 25 }, (_, index) => tag(`Tag ${index}`)),
+          ];
+
+          for (const definitions of invalid) {
+            const failure = yield* Effect.flip(
+              vault.setTaxonomy(primary, definitions)
+            );
+
+            expect(failure._tag).toBe("VaultUnavailable");
+            expect(yield* vault.getTaxonomy(primary)).toEqual(saved);
+          }
+        }).pipe(Effect.provide(localVaultLayer({ directory })))
+      )
+    );
+
+    const Names = Schema.Literals([
+      "Family",
+      "Walks",
+      "Home",
+      "Kids",
+      "Work",
+      "Ideas",
+    ]);
+
+    test.effect.prop(
+      "after any run of saves, the store holds exactly the last list, in order, with distinct colours while they last",
+      {
+        saves: Arbitrary.schema(
+          Schema.Array(Schema.Array(Names).check(Schema.isMaxLength(6))).check(
+            Schema.isMinLength(1),
+            Schema.isMaxLength(5)
+          )
+        ),
+      },
+      ({ saves }) =>
+        inTempVault((directory) =>
+          Effect.gen(function* runsOfSaves() {
+            const vault = yield* Vault;
+            const lists = saves.map((names) => [...new Set(names)]);
+
+            for (const names of lists) {
+              yield* vault.setTaxonomy(
+                primary,
+                names.map((name) => tag(name))
+              );
+            }
+
+            const last = lists.at(-1) ?? [];
+            const stored = yield* vault.getTaxonomy(primary);
+
+            expect(stored.map((entry) => entry.name)).toEqual(last);
+            expect(new Set(stored.map((entry) => entry.tag)).size).toBe(
+              last.length
+            );
+            expect(new Set(stored.map((entry) => entry.tone)).size).toBe(
+              last.length
+            );
           }).pipe(Effect.provide(localVaultLayer({ directory })))
         )
     );

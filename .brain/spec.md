@@ -26,7 +26,8 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `listNotes` | `POST /listNotes` | HTTP, MCP, CLI | built | Keyset paging by `(receivedAt, id)`, limit 1–100. |
 | `getNoteAudio` | `GET /notes/:noteId/audio` (raw `audio/wav`) | HTTP, MCP, CLI | built | Original recording. |
 | `searchNotes` | `GET /search?query=&limit=` | HTTP, MCP, CLI | built | FTS5 with stemming and prefix match (D-14). |
-| `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Configured tag names, descriptions, and stored slugs in configured order; empty for generated tags (D-28). |
+| `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Workspace tag names, descriptions, slugs, and stable colours in saved order (D-35). |
+| `setTaxonomy` | `PUT /taxonomy`, browser only | CLI, browser | built | Atomically replace workspace tags; empty disables classification. Devices and MCP cannot write (D-35). |
 | `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
 | `revokeDevice` | none | CLI | built | Approval-gated. |
 | `deleteNote` | `DELETE /notes/:noteId`, browser projection only | CLI, browser | built | Approval-gated. Removes the capture, its derivations, and its recording; idempotent. The browser's confirmation dialog is the approval; devices and MCP cannot call it (D-29, D-33). |
@@ -39,16 +40,17 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 
 ## Browser client
 
-`GET /` serves the notes browser built from `apps/web` (React, Vite, Base UI; D-27). It has two views: Field (every note by day, a tag timeline on desktop and a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, `listTaxonomy`, and `deleteNote` under `/browser`; the note page has a Delete action that asks first. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. The server authenticates its configured `MURMUR_WEB_TOKEN` after verifying the request came from the trusted local Tailscale Serve proxy with a Tailscale user identity. The browser receives no device token and uses no credential storage. Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
+`GET /` serves the notes browser built from `apps/web` (React, Vite, Base UI; D-27). It has three views: Tags (add tags, edit descriptions, reorder, remove, and save the workspace taxonomy), Field (every note by day, a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, `listTaxonomy`, `setTaxonomy`, and `deleteNote` under `/browser`; the note page has a Delete action that asks first. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. The server authenticates its configured `MURMUR_WEB_TOKEN` after verifying the request came from the trusted local Tailscale Serve proxy with a Tailscale user identity. The browser receives no device token and uses no credential storage. Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
 
 ## Ports (owned by `packages/core`)
 
 | Port | Job | Self-host adapter | Cloud adapter (M4) |
 | --- | --- | --- | --- |
-| `Vault` | Store and read notes, derivations, devices for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
+| `Vault` | Store and read notes, derivations, devices and taxonomy for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
 | `Transcriber` | Audio bytes to text with language and model id; picks among configured languages by confidence (D-31) | `packages/transcribe` OpenAI-compatible | Workers AI |
-| `Classifier` | Transcript to title, summary, and tags from a configured list; off without tags (D-30) | `packages/classify`: OpenAI-compatible text and optional Jev tags | same |
+| `Classifier` | Transcript to tags from the saved workspace list; off without tags (D-38) | `packages/classify`: Jev System One | same |
+| `Summarizer` | Transcript to generated title and summary, independently optional (D-38) | `packages/summarize`: OpenAI-compatible text | same |
 
 Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.
 
@@ -62,6 +64,7 @@ note_states      note_id FK, state, attempt, failure, changed_at
                  (append-only receipts; latest row is current state)
 transcripts      id PK, note_id FK, text, language, model, created_at
 classifications  id PK, note_id FK, title, summary, model, created_at
+taxonomy         tag PK, name, description, tone, position (indexed)
 note_tags        note_id FK, tag, classification_id FK
 links            from_note FK, to_note FK, kind (tag|similar), weight,
                  model, created_at
@@ -113,11 +116,16 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 | `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
 | `MURMUR_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
 | `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
-| `MURMUR_CLASSIFIER_URL` | unset (off) | classify (M3) |
-| `MURMUR_CLASSIFIER_API_KEY` | unset | classify (M3), sensitive |
-| `MURMUR_CLASSIFIER_MODEL` | unset | classify (M3) |
+| `MURMUR_JEV_API_KEY` | unset (off) | tag classification, sensitive |
+| `MURMUR_SUMMARIZER_URL` | `https://openrouter.ai/api/v1` | generated text |
+| `MURMUR_SUMMARIZER_API_KEY` | unset | generated text, sensitive |
+| `MURMUR_SUMMARIZER_MODEL` | `deepseek/deepseek-v4.1-flash` | title and summary |
 
-Jev tagging is optional and configured with `MURMUR_JEV_URL` (System One base URL), `MURMUR_JEV_API_KEY` (sensitive), `MURMUR_JEV_MODEL` (`jev-latest`), `MURMUR_JEV_TAGS` (nonempty JSON array of name/description objects), and `MURMUR_JEV_THRESHOLD` (`0.5`). Each tag is an independent Noul question. Matches strictly above the threshold replace generated tags, ranked by probability with the existing eight-tag limit. Names must normalize to distinct nonempty slugs. Jev alone leaves title and summary empty; an optional OpenAI-compatible classifier still generates them. The response's resolved Jev model is recorded (D-25).
+Jev tagging is independently optional (D-38). A nonblank `MURMUR_JEV_API_KEY` activates it; `MURMUR_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `MURMUR_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
+
+The separate Summarizer is enabled by a nonblank MURMUR_SUMMARIZER_API_KEY and disabled when that key is absent or blank (D-39). It does not require tags or Jev. Neither module has a separate enable switch. It produces only a title and summary. The old `MURMUR_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
+
+With summaries disabled, generated text remains absent. The browser displays Recording before transcription, then the opening transcript sentence capped at 80 characters plus an ellipsis when truncated. This presentation is computed and never written as source or generated text. Existing generated titles remain on historical notes.
 
 ## Status
 

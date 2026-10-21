@@ -14,6 +14,7 @@ import {
   getNoteAudio,
   listNotes,
   listTaxonomy,
+  saveTaxonomy,
   searchNotes,
 } from "./api.js";
 import type { Note, NoteCursor, NotePage } from "./api.js";
@@ -159,6 +160,17 @@ export const useDeleteNote = () => {
         client.invalidateQueries({ queryKey: ["notes"] }),
         client.invalidateQueries({ queryKey: ["search"] }),
       ]);
+    },
+  });
+};
+
+export const useSaveTaxonomy = () => {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: saveTaxonomy,
+    onSuccess: (result) => {
+      client.setQueryData(["taxonomy"], result);
     },
   });
 };

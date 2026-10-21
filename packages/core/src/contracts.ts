@@ -15,7 +15,7 @@ import {
   NoteSchema,
   PageLimit,
 } from "./note.js";
-import { TaxonomyEntrySchema } from "./taxonomy.js";
+import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
 
 export const CaptureResult = Schema.Struct({
@@ -131,10 +131,20 @@ export const deleteNoteContract = defineContract("deleteNote", {
 export const listTaxonomyContract = defineContract("listTaxonomy", {
   annotations: { idempotent: true, readOnly: true },
   description:
-    "List the configured tag taxonomy in its configured order. Empty when tags are generated rather than configured.",
-  failure: Schema.Never,
+    "List the tags notes are filed under, in order, with the colour each keeps. Empty until tags are set, and notes are not classified while it is empty.",
+  failure: VaultUnavailable,
   http: { method: "GET", path: "/taxonomy" },
   input: Schema.Struct({}),
+  output: Schema.Struct({ tags: Schema.Array(TaxonomyEntrySchema) }),
+});
+
+export const setTaxonomyContract = defineContract("setTaxonomy", {
+  annotations: { idempotent: true },
+  description:
+    "Replace the tags notes are filed under with this ordered list. A tag whose name matches an existing one keeps its colour. Tags left out are no longer offered to the classifier; notes already filed under them keep them. An empty list turns classification off.",
+  failure: VaultUnavailable,
+  http: { method: "PUT", path: "/taxonomy" },
+  input: Schema.Struct({ tags: TagListSchema }),
   output: Schema.Struct({ tags: Schema.Array(TaxonomyEntrySchema) }),
 });
 

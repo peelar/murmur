@@ -93,6 +93,8 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           ),
         getNote: (workspace, id) =>
           withStore(workspace, "read a note", (store) => store.findById(id)),
+        getTaxonomy: (workspace) =>
+          withStore(workspace, "read the tags", (store) => store.getTaxonomy()),
         listDevices: (workspace) =>
           withStore(workspace, "list devices", (store) => store.allDevices()),
         listNotes: (workspace, limit, after) =>
@@ -133,6 +135,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           ),
         search: (workspace, query, limit) =>
           withStore(workspace, "search", (store) => store.search(query, limit)),
+        setTaxonomy: (workspace, tags) =>
+          withStore(workspace, "save the tags", (store) =>
+            store.setTaxonomy(tags)
+          ),
       });
     })
   );

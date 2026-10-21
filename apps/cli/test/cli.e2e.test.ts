@@ -142,26 +142,23 @@ describe("built CLI", () => {
     expect(result.stdout).toContain('"notes": []');
   });
 
-  it("keeps startup warnings off stdout so the JSON stays machine-readable", () => {
-    const withoutTags = Object.fromEntries(
-      Object.entries(cliEnvironment).filter(
-        ([name]) => name !== "MURMUR_CLASSIFIER_TAGS"
-      )
-    );
-
+  it("keeps log lines off stdout so the JSON stays machine-readable", () => {
     const result = spawnSync(
       process.execPath,
-      [cliPath, "listNotes", "--limit", "5"],
+      [cliPath, "--log-level", "all", "listNotes", "--limit", "5"],
       {
         cwd: repoRoot,
         encoding: "utf-8",
-        env: { ...withoutTags, MURMUR_CLASSIFIER_URL: "http://127.0.0.1:9/v1" },
+        env: {
+          ...cliEnvironment,
+          MURMUR_DATA_DIR: mkdtempSync(path.join(tmpdir(), "murmur-e2e-logs-")),
+        },
       }
     );
 
     expect(result.status).toBe(0);
     expect(decodeNotesPage(result.stdout).notes).toEqual([]);
-    expect(result.stderr).toContain("MURMUR_CLASSIFIER_TAGS");
+    expect(result.stderr).toContain("Running migration");
   });
 
   it("prints an OpenAPI document with one path per capability", () => {
@@ -172,6 +169,7 @@ describe("built CLI", () => {
     expect(document.paths["/notes"]?.post).toBeDefined();
     expect(document.paths["/notes/{noteId}"]?.get).toBeDefined();
     expect(document.paths["/notes/{noteId}"]?.delete).toBeUndefined();
+    expect(document.paths["/taxonomy"]?.put).toBeUndefined();
   });
 });
 

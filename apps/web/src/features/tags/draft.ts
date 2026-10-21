@@ -1,0 +1,130 @@
+import type { TagDefinition, TaxonomyEntry } from "../../client/api.js";
+import { slugOf } from "../lib/slug.js";
+
+export const MAX_TAGS = 24;
+
+export const MAX_NAME = 32;
+
+export const MAX_DESCRIPTION = 280;
+
+export interface DraftTag {
+  readonly description: string;
+  readonly key: string;
+  readonly name: string;
+  readonly saved: TaxonomyEntry | null;
+}
+
+export interface Problems {
+  readonly description: string | null;
+  readonly name: string | null;
+}
+
+export const fromSaved = (
+  entries: readonly TaxonomyEntry[]
+): readonly DraftTag[] =>
+  entries.map((entry) => ({
+    description: entry.description,
+    key: `saved:${entry.tag}`,
+    name: entry.name,
+    saved: entry,
+  }));
+
+export const blankTag = (key: string): DraftTag => ({
+  description: "",
+  key,
+  name: "",
+  saved: null,
+});
+
+const isBlankNew = (tag: DraftTag) =>
+  tag.saved === null && tag.name.trim() === "" && tag.description.trim() === "";
+
+export const effective = (draft: readonly DraftTag[]) =>
+  draft.filter((tag) => !isBlankNew(tag));
+
+export const toDefinitions = (
+  draft: readonly DraftTag[]
+): readonly TagDefinition[] =>
+  effective(draft).map((tag) => ({
+    description: tag.description.trim(),
+    name: tag.name.trim(),
+  }));
+
+export const problemsOf = (draft: readonly DraftTag[]): readonly Problems[] => {
+  const seen = new Set<string>();
+
+  return draft.map((tag): Problems => {
+    if (isBlankNew(tag)) {
+      return { description: null, name: null };
+    }
+
+    const name = tag.name.trim();
+    const slug = slugOf(name);
+    const duplicate = slug !== "" && seen.has(slug);
+    seen.add(slug);
+
+    const nameProblem = (() => {
+      if (name === "") {
+        return "Name this tag.";
+      }
+
+      if (name.length > MAX_NAME) {
+        return `Keep names to ${MAX_NAME} characters.`;
+      }
+
+      if (slug === "") {
+        return "Use letters or numbers in the name.";
+      }
+
+      return duplicate ? "Another tag already has this name." : null;
+    })();
+
+    const description = tag.description.trim();
+
+    const descriptionProblem = (() => {
+      if (description === "") {
+        return "Say what belongs in this tag.";
+      }
+
+      return description.length > MAX_DESCRIPTION
+        ? `Keep it to ${MAX_DESCRIPTION} characters.`
+        : null;
+    })();
+
+    return { description: descriptionProblem, name: nameProblem };
+  });
+};
+
+export const hasProblems = (problems: readonly Problems[]) =>
+  problems.some(
+    (problem) => problem.name !== null || problem.description !== null
+  );
+
+const fingerprint = (definitions: readonly TagDefinition[]) =>
+  JSON.stringify(definitions.map((tag) => [tag.name, tag.description]));
+
+export const isDirty = (
+  draft: readonly DraftTag[],
+  saved: readonly TaxonomyEntry[]
+) =>
+  fingerprint(toDefinitions(draft)) !==
+  fingerprint(
+    saved.map((entry) => ({ description: entry.description, name: entry.name }))
+  );
+
+export const move = <A>(items: readonly A[], from: number, delta: number) => {
+  const to = from + delta;
+
+  if (from < 0 || from >= items.length || to < 0 || to >= items.length) {
+    return items;
+  }
+
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+
+  if (item !== undefined) {
+    next.splice(to, 0, item);
+  }
+
+  return next;
+};

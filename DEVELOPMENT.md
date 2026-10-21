@@ -20,7 +20,7 @@ mise x pnpm@11.3.0 -- pnpm turbo run build
 
 Before writing Effect or XState code, read the installed Effect `AGENTS.md` and the vendored sources under `.agent_sources/github.com/`, including Effect's `LLMS.md`. Do not commit populated source mirrors or local vault data.
 
-Environment variables are declared in [.env.schema](.env.schema). Keep local values in `.env.local` (gitignored), validate with `pnpm env:check`, and inject them into commands with `pnpm exec varlock run -- <command>`. Plain shell exports also work. A `.env.local` file alone does not configure the running CLI.
+Environment variables and recommended model defaults are declared in [.env.schema](.env.schema). Jev selects tags; DeepSeek generates titles and summaries through independent modules. See [module setup](docs/self-hosting.md#choose-optional-processing-modules). Keep local values in `.env.local` (gitignored), validate with `pnpm env:check`, and inject them into commands with `pnpm exec varlock run -- <command>`. Plain shell exports also work. A `.env.local` file alone does not configure the running CLI.
 
 ## Run locally
 

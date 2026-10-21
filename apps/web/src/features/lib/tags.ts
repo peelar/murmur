@@ -1,8 +1,6 @@
 import type { Note, TaxonomyEntry } from "../../client/api.js";
 
-export const TONES = ["1", "2", "3", "4", "5", "6", "7", "8"] as const;
-
-export type Tone = (typeof TONES)[number] | "none";
+export type Tone = TaxonomyEntry["tone"] | "none";
 
 export interface TagInfo {
   readonly count: number;
@@ -11,8 +9,6 @@ export interface TagInfo {
   readonly tag: string;
   readonly tone: Tone;
 }
-
-const toneAt = (index: number): Tone => TONES[index % TONES.length] ?? "none";
 
 export const displayName = (tag: string) => tag.replaceAll("-", " ");
 
@@ -35,30 +31,29 @@ export const buildTags = (
   const counts = countTags(notes);
   const configured = new Set(taxonomy.map((entry) => entry.tag));
 
-  const fromTaxonomy = taxonomy.map((entry, index): TagInfo => ({
+  const fromTaxonomy = taxonomy.map((entry): TagInfo => ({
     count: counts.get(entry.tag) ?? 0,
     description: entry.description,
     name: entry.name,
     tag: entry.tag,
-    tone: toneAt(index),
+    tone: entry.tone,
   }));
 
-  const unconfigured = [...counts.entries()]
+  const unlisted = [...counts.entries()]
     .filter(([tag]) => !configured.has(tag))
     .toSorted(
       ([leftTag, left], [rightTag, right]) =>
         right - left || leftTag.localeCompare(rightTag)
     )
-    .map(([tag, count], index): TagInfo => ({
+    .map(([tag, count]): TagInfo => ({
       count,
       description: null,
       name: displayName(tag),
       tag,
-      tone:
-        taxonomy.length === 0 && index < TONES.length ? toneAt(index) : "none",
+      tone: "none",
     }));
 
-  return [...fromTaxonomy, ...unconfigured];
+  return [...fromTaxonomy, ...unlisted];
 };
 
 export const hasEveryTag = (note: Note, selected: readonly string[]) =>

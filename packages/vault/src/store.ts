@@ -2,10 +2,15 @@ import {
   DeviceIdSchema,
   DeviceRecordSchema,
   DeviceSchema,
+  MAX_TAXONOMY_TAGS,
   NoteIdSchema,
   NoteSchema,
+  planTaxonomy,
+  TaxonomyEntrySchema,
+  TagListSchema,
 } from "@murmur/core";
 import type {
+  TagDefinition,
   DeviceId,
   DeviceRecord,
   Classification,
@@ -255,6 +260,36 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       return Option.some(audioKey.value.audioKey);
     }).pipe(sql.withTransaction);
 
+  const currentTaxonomy = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: TaxonomyEntrySchema,
+    execute: () => sql`
+      SELECT tag, name, description, tone FROM taxonomy
+      ORDER BY position
+      LIMIT ${MAX_TAXONOMY_TAGS}
+    `,
+  });
+
+  const replaceTaxonomy = (definitions: readonly TagDefinition[]) =>
+    Effect.gen(function* replaceTaxonomyRows() {
+      const validated =
+        yield* Schema.decodeUnknownEffect(TagListSchema)(definitions);
+
+      const planned = planTaxonomy(yield* currentTaxonomy(), validated);
+
+      yield* sql`DELETE FROM taxonomy`;
+      yield* Effect.all(
+        planned.map(
+          (entry, position) => sql`
+            INSERT INTO taxonomy (tag, name, description, tone, position)
+            VALUES (${entry.tag}, ${entry.name}, ${entry.description}, ${entry.tone}, ${position})
+          `
+        )
+      );
+
+      return planned;
+    }).pipe(sql.withTransaction);
+
   const search = (query: string, limit: number) => {
     const match = searchPattern(query);
 
@@ -342,6 +377,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     findDevice: (id: DeviceId) => findDeviceById(id),
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
+    getTaxonomy: () => currentTaxonomy(),
     listNotes,
     recordCapture: record,
     recordState,
@@ -350,6 +386,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     saveClassification,
     saveTranscript,
     search,
+    setTaxonomy: replaceTaxonomy,
   } as const;
 });
 

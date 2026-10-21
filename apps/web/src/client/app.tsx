@@ -8,6 +8,7 @@ import { Broken, NotFound } from "../features/app/lost.js";
 import { Shell } from "../features/app/shell.js";
 import { FieldView } from "../features/field/field-view.js";
 import { NoteView } from "../features/note/note-view.js";
+import { TagsView } from "../features/tags/tags-view.js";
 import { ApiError } from "./api.js";
 
 const makeRouter = () =>
@@ -16,6 +17,7 @@ const makeRouter = () =>
       children: [
         { element: <FieldView />, index: true },
         { element: <NoteView />, path: "n/:id" },
+        { element: <TagsView />, path: "tags" },
         { element: <NotFound />, path: "*" },
       ],
       element: <Shell />,

@@ -276,7 +276,54 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Why: someone deciding whether to use Murmur should not need to read the development stack or repository rules first.
 - Reverse when: installation becomes simple enough to fit directly in the README without burying the product introduction.
 
-## D-35 Share the list and detail page layout
+## D-35 Edit the workspace taxonomy in the browser
+
+- Status: accepted, requested by owner (2026-10-21); supersedes the environment-owned taxonomy in D-28 and D-30.
+- Authority: each workspace's SQLite vault stores tag names, normalized slugs, descriptions, order, and colour. The existing Vault port owns getTaxonomy and setTaxonomy. No new port or provider is introduced. The browser query cache and unsaved draft are copies; only a successful setTaxonomy replaces the saved list.
+- One setTaxonomy capability replaces the list atomically and idempotently. It is projected to the authenticated browser and local operator CLI; device HTTP and MCP only get listTaxonomy. Existing browser proxy identity, token, and same-origin write checks apply. The action is not destructive to notes and needs no separate approval.
+- Migration 0005 creates taxonomy and taxonomy_by_position. Reads are ordered by position with LIMIT 24; the writer caps the whole table at 24 validated rows. SQLite EXPLAIN QUERY PLAN on the migrated QA vault: SCAN taxonomy USING INDEX taxonomy_by_position. No pagination is needed for the fixed-size configuration list.
+- Names are limited to 32 characters, descriptions to 280, and the list to 24 entries. These are product constraints for a small hand-curated list, not measured provider limits. Names must produce distinct nonempty slugs. Writes validate before any replacement, and storage results are decoded. Existing slugs retain one of eight colours through reorder and description changes; additional tags reuse colours. Removed tags remain on historical notes and show neutral colours outside the current taxonomy.
+- The Tags page adds, removes, and reorders rows, validates drafts, and saves or discards changes. Saved names are fixed in the UI: remove and add to change one. Removal affects future classification only. Saving an empty list disables classification. Both classifier adapters receive the same saved tag snapshot when processing starts, without a restart. Existing notes are not reprocessed. A classifier provider must still be configured.
+- MURMUR_CLASSIFIER_TAGS and MURMUR_JEV_TAGS are no longer read. Upgrades start with an empty taxonomy; operators must recreate their list through Tags or setTaxonomy. There is no silent second authority or environment import.
+- Verification: generated planning and save-history tests cover order and colour stability; SQLite tests cover reopen, workspace isolation, invalid replacements, and atomic replacement. Browser HTTP tests check write authentication and surface restrictions. Local Chrome exercised add, duplicate validation, reorder, save, and reload against the real SQLite vault. Deployed infrastructure is not changed by this decision.
+- Reverse when: a taxonomy needs more than a small curated list, or shared ownership needs revision checks and per-user permissions. Add those to the same capability and vault authority.
+
+## D-36 Remove the desktop tag timeline
+
+- Status: accepted, requested by owner (2026-10-21) from a screenshot of the tag-lane chart.
+- Decision: remove the desktop River chart, its layout helper, styles, and dedicated property test. Keep the notes list, tag filters, URL filters, and the existing phone weekly strip. Move the shared weekly counting helper into week-bins.ts so it no longer belongs to a deleted chart. No facts, stores, API contracts, or dependencies change.
+- Why: the owner wants the notes list without the tag-lane overview above it. This supersedes the desktop timeline in D-27 and the original web UI plan.
+- Reverse when: the owner asks for a time overview again; introduce one around a concrete navigation task.
+
+## D-37 Declare recommended model defaults through Varlock
+
+- Status: accepted, requested by owner (2026-10-21).
+- Decision: keep configuration declarations, validation, and recommended model defaults in .env.schema; do not add a duplicate .env.example. Credentials and provider URLs belong in gitignored .env.local and reach the source CLI through varlock run. Provider URLs remain unset by default, preserving optional-provider startup. The existing direct-environment Config fallbacks use the same model defaults for deployments that supply exported variables.
+- Defaults: typesafe/jev-1.14 for System One tag decisions, deepseek/deepseek-v4.1-flash for titles and summaries. The recommended endpoint for both is https://openrouter.ai/api/v1, configured locally. Direct TypeSafe accounts must override the Jev model to jev-latest. No router model is a default.
+- Ownership: when Jev is enabled, its typed decisions determine final tags. The text adapter still returns tag candidates for standalone deployments, but the Jev adapter discards those candidates. The text model supplies title and summary only to the combined result. An unset Jev URL retains the existing standalone text-tag fallback.
+- Why: setup instructions previously showed a generic text model without making the Jev/text split clear. One Varlock schema and an explicit two-provider setup prevent the temporary homelab routing configuration from becoming a recommended default.
+- Verification: validate with pnpm env:check; exercise varlock run with temporary local settings and the actual SelfHostConfig; run the full repository gate. The homelab already uses these exact model IDs; no new deployment is required for its explicit settings.
+- Reverse when: an owner-selected model or provider requires a different identifier; change the schema defaults, matching direct-environment fallbacks, and setup guide together.
+
+## D-38 Separate tag classification and title/summary generation
+
+- Status: accepted, requested by owner (2026-10-21); supersedes the combined Classifier role and standalone text-tag fallback in D-30 and D-37. The requested split authorizes the Summarizer port.
+- Interfaces: Classifier.classify(transcript, taxonomy) returns only tags and model; Summarizer.summarize(transcript) returns only title, summary, and model. Jev in packages/classify implements the former. The moved OpenAI-compatible text adapter in packages/summarize implements the latter. Neither cartridge imports or calls the other. No dependency versions change.
+- Composition: self-host.ts supplies each port independently. MURMUR_JEV_ENABLED defaults true; a Jev API key alone selects the default OpenRouter System One URL/model and enables classification. MURMUR_SUMMARIZER_ENABLED defaults false and requires its own key when true. Either switch suppresses all calls for that module while retaining credentials. MURMUR_CLASSIFIER_* is removed rather than silently enabling text from old settings.
+- Runtime: the existing persisted classifying phase owns both optional calls. Only tag classification is gated by the taxonomy. Summaries can run with no taxonomy or disabled Jev. ProcessingSteps assembles enabled results and writes the existing classification once; model receipts identify exactly the modules that ran. Provider failures keep the existing failed-note policy and preserve capture/transcript. This does not promise independent failure recovery.
+- Truth: the vault remains authoritative for captures, transcripts, taxonomy, and derivations. No new table, source copy, or read is added. The browser's Recording placeholder and truncated transcript title are computed views; they are never stored as generated text. Existing generated titles are retained.
+- Verification: HTTP-backed pipeline tests exercise neither, Jev-only, summarizer-only, both, and empty-taxonomy cases, count each provider's calls, and reject text-model tag influence. Config tests cover key-only startup, independent toggles and keys, and legacy-setting rejection. Browser polling checks Recording becoming a word-truncated transcript title without LLM text. Deliberately bypassing the summarizer switch fails three combination tests; making the taxonomy gate suppress summaries fails two. After restoring both mutations, all 41 tasks in pnpm turbo run check test build passed. Varlock run with only a fake Jev key passed both default assertions and the real listTaxonomy CLI command.
+- Reversibility: replace either adapter through its port, or disable its module with one Varlock setting. Revisit if title and summary generation need their own separate lifecycles or failures must persist partial derivations.
+
+## D-39 Enable optional processing modules by key presence
+
+- Status: accepted, requested by owner (2026-10-21); supersedes the explicit ENABLED settings in D-38.
+- Decision: a nonblank MURMUR_JEV_API_KEY enables tag classification; a nonblank MURMUR_SUMMARIZER_API_KEY enables generated titles and summaries. Missing, empty, or whitespace-only keys disable their respective module. Remove both ENABLED variables from configuration and Varlock. Provider defaults and independent cartridges stay unchanged.
+- Why: key presence already expresses whether a module should run. A second switch duplicates that choice.
+- Verification: config tests cover missing, empty, whitespace-only, and independent keys. HTTP-backed pipeline tests supply or clear keys across all combinations and assert provider call counts. The title fallback remains Recording followed by the truncated transcript.
+- Reverse when: an owner explicitly needs to retain a configured key while disabling its module.
+
+## D-40 Share the list and detail page layout
 
 - Status: accepted, requested by owner (2026-10-21).
 - Decision: the Field and Detail views compose one CSS Module for page width, left alignment, and desktop content/sidebar columns. The list moves left to match the detail view; desktop tag filters occupy the right sidebar. On mobile, filters remain above the list.

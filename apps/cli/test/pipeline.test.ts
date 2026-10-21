@@ -15,6 +15,8 @@ import {
   NoteProcessor,
   ProcessingSteps,
   searchNotes,
+  Summarizer,
+  setTaxonomy,
   Transcriber,
   TranscriptionFailed,
   WorkspaceIdSchema,
@@ -44,13 +46,20 @@ const workingTranscriber = Layer.succeed(Transcriber, {
 const workingClassifier = Layer.succeed(Classifier, {
   classify: () =>
     Effect.succeed({
-      model: "fake-llm",
-      summary: "Where the tomatoes go.",
+      model: "fake-tags",
       tags: ["Garden Plans", "garden plans", "  ", "Tomatoes!"],
-      title: "Tomato planting",
     }),
   enabled: true,
-  taxonomy: [],
+});
+
+const workingSummarizer = Layer.succeed(Summarizer, {
+  enabled: true,
+  summarize: () =>
+    Effect.succeed({
+      model: "fake-text",
+      summary: "Where the tomatoes go.",
+      title: "Tomato planting",
+    }),
 });
 
 const brokenTranscriber = Layer.succeed(Transcriber, {
@@ -63,10 +72,12 @@ const brokenClassifier = Layer.succeed(Classifier, {
   classify: () =>
     Effect.fail(new ClassificationFailed({ reason: "model overloaded" })),
   enabled: true,
-  taxonomy: [],
 });
 
-const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
+const vaultFor = (
+  providers: Layer.Layer<Transcriber | Classifier>,
+  summarizer = Summarizer.disabledLayer
+) =>
   Layer.unwrap(
     Effect.gen(function* provisionVault() {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -75,7 +86,8 @@ const vaultFor = (providers: Layer.Layer<Transcriber | Classifier>) =>
       const foundations = Layer.mergeAll(
         localVaultLayer({ directory }),
         localAudioArchiveLayer({ directory }),
-        providers
+        providers,
+        summarizer
       );
 
       return NoteProcessor.layer.pipe(
@@ -95,6 +107,13 @@ const capture = captureNote.handler({
   recordedAt: 1_760_000_000_000,
 });
 
+const fileUnderGardenTags = setTaxonomy.handler({
+  tags: [
+    { description: "Plans for the garden", name: "Garden Plans" },
+    { description: "Growing tomatoes", name: "Tomatoes" },
+  ],
+});
+
 const untilSettled = (noteId: NoteId) =>
   getNote.handler({ noteId }).pipe(
     Effect.repeat({
@@ -106,6 +125,7 @@ const untilSettled = (noteId: NoteId) =>
 
 it.live("turns a capture into a titled, tagged, searchable note", () =>
   Effect.gen(function* fullPipeline() {
+    yield* fileUnderGardenTags;
     const { note } = yield* capture;
     const settled = yield* untilSettled(note.id);
 
@@ -135,7 +155,12 @@ it.live("turns a capture into a titled, tagged, searchable note", () =>
     expect(miss.notes).toEqual([]);
     expect(hostile.notes).toEqual([]);
   }).pipe(
-    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+    Effect.provide(
+      vaultFor(
+        Layer.merge(workingTranscriber, workingClassifier),
+        workingSummarizer
+      )
+    )
   )
 );
 
@@ -158,6 +183,7 @@ it.live(
 
 it.live("keeps the transcript when classification fails", () =>
   Effect.gen(function* classificationFails() {
+    yield* fileUnderGardenTags;
     const { note } = yield* capture;
     const settled = yield* untilSettled(note.id);
 
@@ -172,6 +198,63 @@ it.live("keeps the transcript when classification fails", () =>
     expect(found.notes.map((hit) => hit.id)).toEqual([note.id]);
   }).pipe(
     Effect.provide(vaultFor(Layer.merge(workingTranscriber, brokenClassifier)))
+  )
+);
+
+it.live(
+  "does not classify, and still finishes the note, while the vault has no tags",
+  () =>
+    Effect.gen(function* withoutTags() {
+      const { note } = yield* capture;
+      const settled = yield* untilSettled(note.id);
+
+      expect(settled.state).toBe("ready");
+      expect(settled.transcript).toBe(
+        "remember to plant tomatoes along the south fence"
+      );
+      expect(settled.title).toBeNull();
+      expect(settled.tags).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        vaultFor(Layer.merge(workingTranscriber, brokenClassifier))
+      )
+    )
+);
+
+const echoingClassifier = Layer.succeed(Classifier, {
+  classify: (_, tags) =>
+    Effect.succeed({
+      model: "echo",
+      tags: tags.map((entry) => entry.tag),
+    }),
+  enabled: true,
+});
+
+it.live("offers the classifier the tags set when each note is processed", () =>
+  Effect.gen(function* followsTheTags() {
+    yield* fileUnderGardenTags;
+    const first = yield* capture;
+    const firstSettled = yield* untilSettled(first.note.id);
+
+    yield* setTaxonomy.handler({
+      tags: [{ description: "Weather", name: "Rain" }],
+    });
+
+    const second = yield* captureNote.handler({
+      audio: wav,
+      contentType: "audio/wav",
+      idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
+        "7a2f8d4e-9b5c-4d3e-8f6a-6b7c1abb4c3d"
+      ),
+      recordedAt: 1_760_000_000_001,
+    });
+
+    const secondSettled = yield* untilSettled(second.note.id);
+
+    expect(firstSettled.tags).toEqual(["garden-plans", "tomatoes"]);
+    expect(secondSettled.tags).toEqual(["rain"]);
+  }).pipe(
+    Effect.provide(vaultFor(Layer.merge(workingTranscriber, echoingClassifier)))
   )
 );
 
@@ -229,6 +312,11 @@ it.live("deletes a note and its recording after approval", () =>
     expect(recording._tag).toBe("NoteNotFound");
     expect(archived._tag).toBe("ArchiveUnavailable");
   }).pipe(
-    Effect.provide(vaultFor(Layer.merge(workingTranscriber, workingClassifier)))
+    Effect.provide(
+      vaultFor(
+        Layer.merge(workingTranscriber, workingClassifier),
+        workingSummarizer
+      )
+    )
   )
 );

@@ -1,4 +1,8 @@
-import { MagnifyingGlassIcon, MicrophoneIcon } from "@phosphor-icons/react";
+import {
+  MagnifyingGlassIcon,
+  MicrophoneIcon,
+  TagIcon,
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -11,7 +15,7 @@ import {
 import { useRecorder } from "../../client/recorder.js";
 import { filtersToParams, parseFilters } from "../field/filters.js";
 import { RecordSheet } from "../record/record-sheet.js";
-import { Button } from "../ui/button.js";
+import { Button, IconButton } from "../ui/button.js";
 import { Toaster } from "../ui/toasts.js";
 
 import styles from "./shell.module.css";
@@ -126,6 +130,11 @@ export const Shell = () => {
           murmur
         </Link>
         <SearchField />
+        <IconButton
+          icon={<TagIcon size={20} />}
+          label="Tags"
+          render={<Link to="/tags" />}
+        />
         <Button
           aria-label="Record a note"
           className={styles.record}

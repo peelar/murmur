@@ -98,35 +98,57 @@ Choose **Record**, allow microphone access, then stop and preview. **Keep** save
 
 To delete a saved note and its recording, open it and choose the trash icon. Murmur asks for confirmation. Deletion is permanent.
 
-## Add titles, summaries, and tags
+## Choose optional processing modules
 
-Classification is optional. Configure an OpenAI-compatible chat endpoint and the tags you want it to choose from:
+[`.env.schema`](../.env.schema) declares the Varlock settings and defaults. Tag classification and title/summary generation are separate modules. Keep credentials in gitignored `.env.local`.
 
-```sh
-export MURMUR_CLASSIFIER_URL=https://api.openai.com/v1
-export MURMUR_CLASSIFIER_API_KEY=your-api-key
-export MURMUR_CLASSIFIER_MODEL=gpt-4o-mini
-export MURMUR_CLASSIFIER_TAGS='[{"name":"Family","description":"Stories about relatives"},{"name":"Ideas","description":"Things I want to try"}]'
+| Module | Enabled by | Provider |
+| --- | --- | --- |
+| Tag classification | `MURMUR_JEV_API_KEY` | Jev 1.14 through the System One API |
+| Titles and summaries | `MURMUR_SUMMARIZER_API_KEY` | DeepSeek V4.1 Flash through the chat API |
+
+### Jev tags without LLM summaries
+
+Add only your OpenRouter key to `.env.local`:
+
+```dotenv
+MURMUR_JEV_API_KEY=your-openrouter-key
 ```
 
-Restart the server with these settings. Without a tag list, classification is off: notes keep their transcripts but have no generated title, summary, or tags.
+Varlock supplies `MURMUR_JEV_URL=https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL=typesafe/jev-1.14`. Leave `MURMUR_SUMMARIZER_API_KEY` unset. This setup makes no LLM requests.
 
-## Classify notes with Jev
+Open **Tags**, add names and descriptions, and choose **Save**. Jev selects from this list. Empty lists skip tagging. Before transcription, a note's title is **Recording**. Once the transcript arrives, the client uses its opening sentence, truncated to 80 characters at a word boundary, as the title. It does not store a generated title or summary.
 
-Jev uses TypeSafe's System One API. Configure tags with descriptions in the server environment:
+### Add generated titles and summaries
 
-```sh
-export MURMUR_JEV_URL=https://api.typesafe.ai/v1
-export MURMUR_JEV_API_KEY=your-typesafe-key
-export MURMUR_JEV_TAGS='[{"name":"Family","description":"Notes about my mother, father and other relatives"},{"name":"Work","description":"Projects, colleagues and work tasks"}]'
-node murmur/dist/cli.js serve
+Supply the second module's key to enable generated text:
+
+```dotenv
+MURMUR_SUMMARIZER_API_KEY=your-openrouter-key
 ```
 
-Murmur sends the transcript and one independent yes/no question per tag. A note can match several tags or none. Names become lowercase slugs (`Family` → `family`); names that normalize to the same slug are rejected. At most eight matches are stored, ranked by probability.
+Its defaults are `MURMUR_SUMMARIZER_URL=https://openrouter.ai/api/v1` and `MURMUR_SUMMARIZER_MODEL=deepseek/deepseek-v4.1-flash`. It receives the transcript and returns only a title and summary. It never generates or changes tags. A tag list is not required for this module.
 
-`MURMUR_JEV_MODEL` defaults to `jev-latest`. The resolved model version is saved with the classification. `MURMUR_JEV_THRESHOLD` defaults to `0.5`; only probabilities strictly above it match. Adjust this policy against your own notes. Tag definitions are loaded at startup and apply to newly processed notes; existing notes are unchanged.
+You can use either module alone, both, or neither. A nonblank key turns its module on; removing or clearing the key turns it off. There are no separate enable switches. With both keys absent, notes retain transcripts and use the client title fallback.
 
-With Jev alone, titles and summaries are empty. Configure `MURMUR_CLASSIFIER_URL` and its credentials as well to generate them; Jev replaces that model's tags with your configured taxonomy, and that model is shown the Jev tag list. Provider errors mark processing as failed while preserving the recording and transcript. The transcript and tag descriptions are sent to the configured external provider.
+### Load settings with Varlock
+
+Keep speech and browser settings in the same local file. Validate and run after building:
+
+```sh
+mise x pnpm@11.3.0 -- pnpm env:check
+mise x pnpm@11.3.0 -- pnpm exec varlock run -- node apps/cli/dist/cli.js serve
+```
+
+A `.env.local` file alone does not configure the CLI; `varlock run` injects local values and schema defaults. Release archives can use exported variables or Docker `--env-file`. Each module also has these built-in defaults for direct environment deployments. Restart or recreate the server after changing module settings. Saving tags needs no restart.
+
+### Existing installations
+
+`MURMUR_CLASSIFIER_*` is no longer read. To keep generated text, rename its URL, key, and model variables to `MURMUR_SUMMARIZER_*`. There is no text-model tag fallback: classification belongs exclusively to Jev. To stop generating text, leave the summarizer disabled and retain only the Jev key.
+
+For a direct TypeSafe account, override `MURMUR_JEV_URL=https://api.typesafe.ai/v1`, `MURMUR_JEV_MODEL=jev-latest`, and the Jev key. Both supported Jev endpoints use typed [System One decisions](https://openrouter.ai/docs/guides/community/jev). Neither uses Jev Router.
+
+Jev saves matches strictly above `MURMUR_JEV_THRESHOLD` (default `0.5`), ranked by probability, up to eight tags. Adjust the threshold against your own notes. The classifier receives the transcript and tag descriptions; the summarizer receives only the transcript. Their model identifiers are saved with each result. Existing notes are not reprocessed when modules change.
 
 ## Transcribe in the languages you speak
 
@@ -144,9 +166,19 @@ Restart the server after changing the list. A malformed list prevents startup.
 
 ## How tags are applied
 
-The text classifier chooses only from your configured list. Tags outside that list are discarded. Names become lowercase slugs (`Family` → `family`), and each name must produce a distinct, nonempty slug.
+Jev classifies against your configured tag list. Tags outside that list are discarded. Names become lowercase slugs (`Family` → `family`), and each name must produce a distinct, nonempty slug.
 
-Tag definitions load at startup and apply to newly processed notes. Changing the list does not update existing notes. If a classifier URL is configured without tags, Murmur logs a startup warning and skips classification. A malformed list prevents startup.
+Open **Tags** to add tags, edit descriptions, reorder them, or remove them. Each tag needs a distinct name (up to 32 characters) and a description (up to 280 characters); a workspace can have up to 24 tags. These are product limits, not measured provider limits. Saved tags keep their colours when reordered. To change a name, remove the tag and add a new one. Removing a tag leaves existing notes and their tags intact. Removing every tag turns classification off.
+
+Tags live in the workspace vault and apply when classification starts. Saving does not reprocess existing notes. A Jev key is required for tags. The old `MURMUR_CLASSIFIER_TAGS` and `MURMUR_JEV_TAGS` settings are no longer read; recreate those lists in the browser after upgrading.
+
+You can also replace the list from the operator CLI:
+
+```sh
+node murmur/dist/cli.js setTaxonomy --tags '[{"name":"Family","description":"Stories about relatives"}]'
+```
+
+The tag editor is available to the authenticated owner through the browser and operator CLI. Devices and MCP can read the list but cannot change it.
 
 ## Send audio from a device
 

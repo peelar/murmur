@@ -85,4 +85,18 @@ export const migrations = Migrator.fromRecord({
 
     yield* sql`ALTER TABLE notes ADD COLUMN duration_ms INTEGER`;
   }),
+  "0005_create_taxonomy": Effect.gen(function* createTaxonomy() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE TABLE taxonomy (
+        tag TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        tone TEXT NOT NULL,
+        position INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX taxonomy_by_position ON taxonomy (position)`;
+  }),
 });

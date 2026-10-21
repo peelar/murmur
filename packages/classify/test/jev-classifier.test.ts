@@ -1,21 +1,46 @@
 import { expect, it } from "@effect/vitest";
 import { Classifier, normalizeTags } from "@murmur/core";
+import type { TaxonomyEntry } from "@murmur/core";
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import { jevClassifierLayer, TagDefinitionsSchema } from "../src/index.js";
+import { jevClassifierLayer } from "../src/index.js";
 
-const tags = Schema.decodeSync(TagDefinitionsSchema)([
-  { description: "Notes about my mother, father etc", name: "Family" },
-  { description: "Projects and colleagues", name: "Work" },
-  { description: "Trips and holidays", name: "Travel" },
-]);
+const tags: readonly TaxonomyEntry[] = [
+  {
+    description: "Notes about my mother, father etc",
+    name: "Family",
+    tag: "family",
+    tone: "1",
+  },
+  {
+    description: "Projects and colleagues",
+    name: "Work",
+    tag: "work",
+    tone: "2",
+  },
+  {
+    description: "Trips and holidays",
+    name: "Travel",
+    tag: "travel",
+    tone: "3",
+  },
+];
+
+const manyTags: readonly TaxonomyEntry[] = Array.from(
+  { length: 10 },
+  (_, index) => ({
+    description: `Subject ${index}`,
+    name: `Topic ${index}`,
+    tag: `topic-${index}`,
+    tone: "1",
+  })
+);
 
 const options = {
   apiKey: Redacted.make("test-secret"),
   baseUrl: "https://api.typesafe.ai/v1/",
   model: "jev-latest",
-  tags,
   threshold: 0.5,
 };
 
@@ -40,11 +65,9 @@ const classifierFor = (
       }
     >;
   },
-  status = 200,
-  text = Classifier.disabledLayer
+  status = 200
 ) =>
   jevClassifierLayer(options).pipe(
-    Layer.provide(text),
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
@@ -63,15 +86,12 @@ it.effect(
     Effect.gen(function* sendsRequest() {
       const classifier = yield* Classifier;
       const transcript = "Visit my father. ".repeat(1000);
-      const result = yield* classifier.classify(transcript);
+      const result = yield* classifier.classify(transcript, tags);
       expect(result.model).toBe("jev-tags-v1:jev-1.14.0");
       expect(normalizeTags(result.tags)).toEqual(["family", "travel"]);
-      expect(result.title).toBe("");
-      expect(result.summary).toBe("");
     }).pipe(
       Effect.provide(
         jevClassifierLayer(options).pipe(
-          Layer.provide(Classifier.disabledLayer),
           Layer.provide(
             Layer.succeed(
               HttpClient.HttpClient,
@@ -133,43 +153,10 @@ it.effect(
     )
 );
 
-it.effect(
-  "keeps generated titles and summaries while replacing open-ended tags",
-  () =>
-    Effect.gen(function* combinesProviders() {
-      const classifier = yield* Classifier;
-      const result = yield* classifier.classify("visiting dad");
-      expect(result).toEqual({
-        model: "text:chat-v2;jev-tags-v1:jev-1.14.0",
-        summary: "A family visit.",
-        tags: ["Family"],
-        title: "Visit dad",
-      });
-    }).pipe(
-      Effect.provide(
-        classifierFor(
-          reply({ tag_0: answer(0.9), tag_1: answer(0.5), tag_2: answer(0) }),
-          200,
-          Layer.succeed(Classifier, {
-            classify: () =>
-              Effect.succeed({
-                model: "chat-v2",
-                summary: "A family visit.",
-                tags: ["invented"],
-                title: "Visit dad",
-              }),
-            enabled: true,
-            taxonomy: [],
-          })
-        )
-      )
-    )
-);
-
 it.effect("allows no matches without inventing a tag", () =>
   Effect.gen(function* noMatches() {
     const classifier = yield* Classifier;
-    expect((yield* classifier.classify("unrelated")).tags).toEqual([]);
+    expect((yield* classifier.classify("unrelated", tags)).tags).toEqual([]);
   }).pipe(
     Effect.provide(
       classifierFor(
@@ -199,7 +186,7 @@ for (const [name, body, status] of [
         const classifier = yield* Classifier;
 
         const failure = yield* classifier
-          .classify("visiting dad")
+          .classify("visiting dad", tags)
           .pipe(Effect.flip);
 
         expect(failure._tag).toBe("ClassificationFailed");
@@ -213,29 +200,20 @@ it.effect(
   () =>
     Effect.gen(function* ranksMatches() {
       const classifier = yield* Classifier;
-      const result = yield* classifier.classify("many topics");
+      const result = yield* classifier.classify("many topics", manyTags);
       expect(result.tags).toEqual([
-        "Topic 2",
-        "Topic 3",
-        "Topic 4",
-        "Topic 5",
-        "Topic 6",
-        "Topic 7",
-        "Topic 8",
-        "Topic 9",
+        "topic-2",
+        "topic-3",
+        "topic-4",
+        "topic-5",
+        "topic-6",
+        "topic-7",
+        "topic-8",
+        "topic-9",
       ]);
     }).pipe(
       Effect.provide(
-        jevClassifierLayer({
-          ...options,
-          tags: Schema.decodeUnknownSync(TagDefinitionsSchema)(
-            Array.from({ length: 10 }, (_, index) => ({
-              description: `Subject ${index}`,
-              name: `Topic ${index}`,
-            }))
-          ),
-        }).pipe(
-          Layer.provide(Classifier.disabledLayer),
+        jevClassifierLayer(options).pipe(
           Layer.provide(
             Layer.succeed(
               HttpClient.HttpClient,
