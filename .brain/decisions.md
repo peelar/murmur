@@ -275,3 +275,11 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Decision: follow Pinch's short product README format: purpose, practical benefits, a way to get started, and links. Keep installation, provider configuration, and operator instructions in `docs/self-hosting.md`. Keep builds, tests, repository layout, and upstream maintenance in `DEVELOPMENT.md`.
 - Why: someone deciding whether to use Murmur should not need to read the development stack or repository rules first.
 - Reverse when: installation becomes simple enough to fit directly in the README without burying the product introduction.
+
+## D-35 Share the list and detail page layout
+
+- Status: accepted, requested by owner (2026-10-21).
+- Decision: the Field and Detail views compose one CSS Module for page width, left alignment, and desktop content/sidebar columns. The list moves left to match the detail view; desktop tag filters occupy the right sidebar. On mobile, filters remain above the list.
+- Why: opening a note should keep its content aligned with the list instead of shifting across the page. A shared layout keeps future spacing changes consistent.
+- Data: this is a presentation change; the existing bounded vault query remains the source for notes and derived tag filters, with no new store or writer.
+- Reverse when: browsing and reading need different page structures to support a concrete user task.
