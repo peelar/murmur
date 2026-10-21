@@ -15,6 +15,7 @@ import {
   NoteSchema,
   PageLimit,
 } from "./note.js";
+import { ProcessingFailed } from "./processing-failed.js";
 import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
 
@@ -57,6 +58,15 @@ export const getNoteContract = defineContract("getNote", {
   failure: Schema.Union([NoteNotFound, VaultUnavailable]),
   http: { method: "GET", path: "/notes/:noteId" },
   input: Schema.Struct({ noteId: NoteIdSchema }),
+  output: NoteSchema,
+});
+
+export const reprocessNoteContract = defineContract("reprocessNote", {
+  description:
+    "Rebuild a finished note's transcription and enabled derivations from its stored audio, using the current providers. Waits for processing to finish.",
+  failure: Schema.Union([NoteNotFound, VaultUnavailable, ProcessingFailed]),
+  input: Schema.Struct({ noteId: NoteIdSchema }),
+  needsApproval: true,
   output: NoteSchema,
 });
 

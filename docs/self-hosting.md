@@ -164,6 +164,26 @@ export MURMUR_TRANSCRIBER_LANGUAGES=en,pl
 
 Restart the server after changing the list. A malformed list prevents startup.
 
+## Speech filtering and empty transcripts
+
+Some compatible providers, including Speaches, accept `MURMUR_TRANSCRIBER_VAD_FILTER=false` to disable voice activity filtering. Use this when the provider discards audible speech as silence. Unset preserves the provider default and sends no extra field; providers that do not support `vad_filter` should leave it unset. Disabling the filter makes the provider process the full recording. A completed empty result appears as “No speech was recognized in this recording.”
+
+With speech filtering disabled, Whisper can invent words during silence. The homelab uses this setting because its detector discarded a verified spoken ESP32 recording; leave the setting unset when the provider's detector works well for your microphone.
+
+After changing provider settings and restarting the server, an operator can rebuild a finished note from its original audio:
+
+```sh
+node murmur/dist/cli.js reprocessNote --noteId NOTE_ID --yes
+```
+
+For Docker, run the command in a separate container so it does not share the running server's memory allowance:
+
+```sh
+docker compose run --rm --no-deps murmur reprocessNote --noteId NOTE_ID --yes
+```
+
+Use the same data directory, workspace, and provider settings as the server. The command waits for processing to finish, keeps the capture and audio unchanged, and replaces its transcript and reruns the enabled processing modules. It refuses active notes and requires explicit approval.
+
 ## How tags are applied
 
 Jev classifies against your configured tag list. Tags outside that list are discarded. Names become lowercase slugs (`Family` → `family`), and each name must produce a distinct, nonempty slug.
@@ -225,7 +245,7 @@ Stop Murmur before copying the whole data directory for a backup. Docker stores 
 
 ## Current limits
 
-Failed processing leaves the recording stored, but automatic retries and a reprocessing command are not available yet. Startup resumes at most 100 unfinished notes in the configured workspace. The browser loads up to 1,000 notes.
+Failed processing leaves the recording stored. Automatic retries are not available; operators can use `reprocessNote` for a ready or failed note. Startup resumes at most 100 unfinished notes in the configured workspace. The browser loads up to 1,000 notes.
 
 Note linking, Obsidian export, and a hosted cloud offering are planned.
 

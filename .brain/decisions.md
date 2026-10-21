@@ -330,3 +330,28 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Why: opening a note should keep its content aligned with the list instead of shifting across the page. A shared layout keeps future spacing changes consistent.
 - Data: this is a presentation change; the existing bounded vault query remains the source for notes and derived tag filters, with no new store or writer.
 - Reverse when: browsing and reading need different page structures to support a concrete user task.
+
+## D-41 Speech filtering is an explicit provider option
+
+- Status: accepted (2026-10-21), fixing a measured false negative on an ESP32 recording.
+- Evidence: the deployed Speaches VAD removed an entire 7.42-second recording in both configured languages, returning empty successful responses. Disabling VAD on the exact stored WAV recovered coherent English speech; English had higher segment confidence than Polish. An 80 Hz high-pass with VAD still enabled recovered only part of the sentence, so it was not a complete repair.
+- Decision: `MURMUR_TRANSCRIBER_VAD_FILTER` is an optional boolean passed as `vad_filter` to a compatible provider. Unset sends no extension field and preserves provider defaults, including compatibility with providers that reject it. The homelab Speaches deployment sets false. Language scoring, source audio, and provider error handling are unchanged.
+- Tradeoff: with filtering disabled the provider processes the entire recording rather than only detected speech. A seven-second digital-silence probe with filtering disabled produced the hallucinated word "You". This setting favors retaining speech over silence rejection; it is not a reliable silence detector. Amplifying the real recording with VAD enabled recovered more words but still cut the ending. VAD remains available for deployments where it improves results. Empty results remain valid completed results; the browser says no speech was recognized instead of implying processing is still pending.
+- Reverse when: microphone conditioning or an improved detector demonstrably admits quiet spoken notes while reliably rejecting silence, or the provider offers a better documented per-request policy.
+
+## D-42 Operators can reprocess a finished note in place
+
+- Status: accepted (2026-10-21), needed to repair an existing empty transcription after changing speech-provider settings.
+- Decision: `reprocessNote` is an approval-gated CLI capability. It accepts one note ID, requires a configured transcriber and a terminal ready/failed note, runs the existing processing machine to completion, and returns the updated note. Devices, MCP, and the browser do not receive this admin action.
+- Ownership: the vault and archive keep the original capture, note ID, timestamps, capture key, and audio bytes. The existing processing steps write state receipts before provider work and replace the derivations using the existing store operations (D-14). No alternate writer, new port, query, or lifecycle is introduced; reads reuse indexed note-key lookups.
+- The command waits for completion so a short-lived CLI cannot exit before queued work runs. A note already being processed is refused. Disabled transcription is refused before changing a note.
+- Reverse when: reprocessing must be queued remotely, used concurrently by operators, or exposed in the browser; add the corresponding durable scheduling/claim boundary before widening the surface.
+
+## D-43 Discover external captures while the notes page is open
+
+- Status: accepted (2026-10-21), correcting ESP32 capture visibility.
+- Evidence: the list query stopped polling when its loaded notes were all ready/failed. A regression test adds a device capture after that settled response and fails to discover it within 4.5 seconds. Window focus or a reload was required. The existing USB bridge separately measured 20480 bytes in 4.354 seconds (4703 bytes/s), implying about 50.49 seconds before submission for the original 237484-byte clip.
+- Decision: keep the existing three-second visible-page poll for the vault regardless of the loaded note states. Background polling remains off through TanStack Query's default. The existing maximum of ten pages of one hundred indexed notes remains; no new read/store/port is added. Note-detail polling still stops on terminal states.
+- Ownership: the server vault is authoritative; the browser query cache is a refetched copy, and captureNote remains the sole capture writer. A capture can appear while transcription is still running.
+- Cost: a visible idle notes page now performs bounded read requests every three seconds, including its loaded pages. This repairs discovery without waiting for speech processing or relying on a local browser upload mutation.
+- Reverse when: a measured need for server-pushed change notifications justifies replacing polling, preserving bounded catch-up reads.

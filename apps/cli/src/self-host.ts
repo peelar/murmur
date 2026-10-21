@@ -107,6 +107,10 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
       LanguageSchema,
       "MURMUR_TRANSCRIBER_LANGUAGES"
     ).pipe(Config.withDefault([])),
+    transcriberVadFilter: Config.Boolean("MURMUR_TRANSCRIBER_VAD_FILTER").pipe(
+      Config.option,
+      Config.map(Option.getOrUndefined)
+    ),
     workspace: Config.schema(WorkspaceIdSchema, "MURMUR_WORKSPACE").pipe(
       Config.withDefault(DEFAULT_WORKSPACE)
     ),
@@ -119,17 +123,19 @@ export interface SelfHostOptions {
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
   readonly transcriberLanguages?: readonly string[] | undefined;
+  readonly transcriberVadFilter?: boolean | undefined;
   readonly workspace: WorkspaceId;
 }
 
 const transcriberLayerFor = (
   options: Option.Option<ProviderOptions>,
-  languages: readonly string[]
+  languages: readonly string[],
+  vadFilter: boolean | undefined
 ) =>
   Option.match(options, {
     onNone: () => Transcriber.disabledLayer,
     onSome: (configured) =>
-      openAiTranscriberLayer({ ...configured, languages }).pipe(
+      openAiTranscriberLayer({ ...configured, languages, vadFilter }).pipe(
         Layer.provide(FetchHttpClient.layer)
       ),
   });
@@ -157,7 +163,8 @@ export const selfHostLayer = (options: SelfHostOptions) => {
     localAudioArchiveLayer({ directory: options.directory }),
     transcriberLayerFor(
       options.transcriber ?? Option.none(),
-      options.transcriberLanguages ?? []
+      options.transcriberLanguages ?? [],
+      options.transcriberVadFilter
     ),
     classifier,
     summarizer

@@ -203,6 +203,44 @@ describe("notes browser", () => {
       }).pipe(Effect.ensuring(cleanUp))
   );
 
+  it.live(
+    "discovers a device capture after all visible notes have settled",
+    () =>
+      Effect.gen(function* discoversCapture() {
+        const external = makeNote(90, {
+          deviceName: "ESP32 Wi-Fi",
+          recordedAt: now,
+          state: "transcribing",
+          title: "New device capture",
+          transcript: null,
+        });
+
+        let captured = false;
+        const fallback = makeServer(new Set());
+        vi.stubGlobal(
+          "fetch",
+          // @effect-diagnostics-next-line asyncFunction:off -- Testing the browser fetch boundary uses native promises.
+          async (input: string, init?: RequestInit) =>
+            input === "/browser/listNotes"
+              ? Response.json({
+                  next: null,
+                  notes: captured ? [external, ...notes] : notes,
+                })
+              : await fallback(input, init)
+        );
+        window.location.hash = "#/";
+        render(<App />);
+        yield* findText("3 notes");
+        captured = true;
+        yield* Effect.promise(
+          // @effect-diagnostics-next-line asyncFunction:off -- Testing Library observes real browser polling with native promises.
+          async () =>
+            await screen.findByText("New device capture", {}, { timeout: 4500 })
+        );
+        expect(screen.getByText("ESP32 Wi-Fi")).toBeTruthy();
+      }).pipe(Effect.ensuring(cleanUp))
+  );
+
   it.live("filters the vault by tag and opens a note to read it", () =>
     Effect.gen(function* browse() {
       vi.stubGlobal("fetch", makeServer(new Set()));
@@ -325,3 +363,34 @@ describe("notes browser", () => {
     }).pipe(Effect.ensuring(cleanUp))
   );
 });
+
+for (const state of ["ready", "transcribing"] as const) {
+  it.live(`explains an empty transcript when the note is ${state}`, () =>
+    Effect.gen(function* emptyTranscript() {
+      const note = makeNote(40, { recordedAt: now, state, transcript: "" });
+      const fallback = makeServer(new Set());
+      vi.stubGlobal(
+        "fetch",
+        // @effect-diagnostics-next-line asyncFunction:off -- Testing the browser fetch boundary uses native promises.
+        async (input: string, init?: RequestInit) =>
+          input === `/browser/notes/${note.id}`
+            ? Response.json(note)
+            : await fallback(input, init)
+      );
+      window.location.hash = `#/n/${note.id}`;
+      render(<App />);
+      yield* findText(
+        state === "ready"
+          ? "No speech was recognized in this recording."
+          : "The transcript appears here once it’s ready."
+      );
+      expect(
+        screen.queryByText(
+          state === "ready"
+            ? "The transcript appears here once it’s ready."
+            : "No speech was recognized in this recording."
+        )
+      ).toBeNull();
+    }).pipe(Effect.ensuring(cleanUp))
+  );
+}

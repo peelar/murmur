@@ -43,6 +43,7 @@ export {
   deleteNoteContract,
   getNoteAudioContract,
   getNoteContract,
+  reprocessNoteContract,
   issueDeviceTokenContract,
   listDevicesContract,
   listTaxonomyContract,
@@ -55,6 +56,8 @@ export {
 export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 
 export { deleteNote } from "./delete-note.js";
+
+export { reprocessNote } from "./reprocess-note.js";
 
 export { getNote } from "./get-note.js";
 

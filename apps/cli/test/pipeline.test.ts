@@ -14,6 +14,8 @@ import {
   captureNote,
   NoteProcessor,
   ProcessingSteps,
+  reprocessNote,
+  Vault,
   searchNotes,
   Summarizer,
   setTaxonomy,
@@ -23,7 +25,15 @@ import {
 } from "@murmur/core";
 import type { NoteId } from "@murmur/core";
 import { localVaultLayer } from "@murmur/vault";
-import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+import {
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Ref,
+  Schedule,
+  Schema,
+} from "effect";
 
 const workspace = Schema.decodeSync(WorkspaceIdSchema)("pipeline");
 
@@ -317,6 +327,107 @@ it.live("deletes a note and its recording after approval", () =>
         Layer.merge(workingTranscriber, workingClassifier),
         workingSummarizer
       )
+    )
+  )
+);
+
+const recoveredTranscriber = Layer.effect(
+  Transcriber,
+  Effect.gen(function* makeRecoveringTranscriber() {
+    const calls = yield* Ref.make(0);
+
+    return Transcriber.of({
+      enabled: true,
+      transcribe: () =>
+        Ref.updateAndGet(calls, (value) => value + 1).pipe(
+          Effect.map((attempt) => ({
+            language: "en",
+            model: "updated-stt",
+            text: attempt === 1 ? "" : "Recovered spoken note",
+          }))
+        ),
+    });
+  })
+);
+
+it.live(
+  "reprocesses the original audio without creating or changing the capture",
+  () =>
+    Effect.gen(function* reprocessesCapture() {
+      const { note } = yield* capture;
+      const before = yield* untilSettled(note.id);
+      expect(before.transcript).toBe("");
+
+      const result = yield* reprocessNote
+        .handler({ noteId: note.id })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      expect(result.state).toBe("ready");
+      expect(result.transcript).toBe("Recovered spoken note");
+      expect(result.id).toBe(before.id);
+      expect(result.sha256).toBe(before.sha256);
+      expect(result.idempotencyKey).toBe(before.idempotencyKey);
+      expect(result.recordedAt).toBe(before.recordedAt);
+      expect(result.receivedAt).toBe(before.receivedAt);
+      expect(
+        Uint8Array.from(yield* getNoteAudio.handler({ noteId: note.id }))
+      ).toEqual(wav);
+      const vault = yield* Vault;
+      expect(
+        (yield* vault.listNotes(workspace, 10, Option.none())).notes
+      ).toHaveLength(1);
+    }).pipe(
+      Effect.provide(
+        vaultFor(Layer.merge(recoveredTranscriber, Classifier.disabledLayer))
+      )
+    )
+);
+
+it.live("requires explicit approval before replacing derivations", () =>
+  Effect.gen(function* refusesReprocessing() {
+    const { note } = yield* capture;
+    const before = yield* untilSettled(note.id);
+
+    const failure = yield* reprocessNote
+      .handler({ noteId: note.id })
+      .pipe(Effect.provide(Approval.denyAll), Effect.flip);
+
+    expect(failure._tag).toBe("ApprovalDenied");
+    expect(yield* getNote.handler({ noteId: note.id })).toEqual(before);
+  }).pipe(
+    Effect.provide(
+      vaultFor(Layer.merge(workingTranscriber, Classifier.disabledLayer))
+    )
+  )
+);
+
+it.live("does not restart a note whose processing is already active", () =>
+  Effect.gen(function* refusesActiveNote() {
+    const { note } = yield* capture;
+    const vault = yield* Vault;
+    yield* vault.recordState(workspace, note.id, {
+      at: 1_760_000_000_001,
+      attempt: 0,
+      failure: null,
+      state: "transcribing",
+    });
+
+    const failure = yield* reprocessNote.handler({ noteId: note.id }).pipe(
+      Effect.provideService(Transcriber, {
+        enabled: true,
+        transcribe: () => Effect.die("must not call provider"),
+      }),
+      Effect.provide(Approval.allowAll),
+      Effect.flip
+    );
+
+    expect(failure._tag).toBe("ProcessingFailed");
+    expect((yield* getNote.handler({ noteId: note.id })).state).toBe(
+      "transcribing"
+    );
+  }).pipe(
+    Effect.provide(
+      vaultFor(Layer.merge(Transcriber.disabledLayer, Classifier.disabledLayer))
     )
   )
 );
