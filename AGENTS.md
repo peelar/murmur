@@ -80,7 +80,7 @@ Inspect status before editing. Stage only files changed for the task. Do not com
 
 ## Project law
 
-- One contract, every surface. No route, tool, or command bypasses a capability. Admin capabilities are approval-gated and mounted only on the CLI.
+- One contract, every surface. No route, tool, or command bypasses a capability. Admin capabilities are approval-gated and mounted only on the CLI, with one exception: `deleteNote` is also mounted on the browser projection, where the owner's confirmation dialog is the approval (D-33). Devices and MCP never get it.
 - Schemas are the contract. Input, output, and failure are Effect `Schema`; OpenAPI and MCP schemas are derived.
 - Capture first. Persist audio and device metadata before any processing. Never reject a capture because a derivation failed.
 - Source facts and derived data stay apart. Derived rows carry their model and version. Write each fact once (`no-dual-writes`).

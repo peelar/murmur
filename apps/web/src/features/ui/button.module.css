@@ -47,6 +47,17 @@
   }
 }
 
+.danger {
+  background: var(--danger);
+  color: var(--accent-ink);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled]) {
+      background: color-mix(in oklch, var(--danger), var(--ink) 15%);
+    }
+  }
+}
+
 .outline {
   border-color: var(--line-strong);
 

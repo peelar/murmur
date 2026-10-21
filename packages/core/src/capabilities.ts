@@ -16,6 +16,8 @@ export const noteCapabilities = [
   searchNotes,
 ] as const;
 
+export const browserCapabilities = [...noteCapabilities, deleteNote] as const;
+
 export const adminCapabilities = [
   deleteNote,
   issueDeviceToken,

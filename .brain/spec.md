@@ -29,7 +29,7 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Configured tag names, descriptions, and stored slugs in configured order; empty for generated tags (D-28). |
 | `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
 | `revokeDevice` | none | CLI | built | Approval-gated. |
-| `deleteNote` | none | CLI | built | Approval-gated. Removes the capture, its derivations, and its recording; idempotent (D-29). |
+| `deleteNote` | `DELETE /notes/:noteId`, browser projection only | CLI, browser | built | Approval-gated. Removes the capture, its derivations, and its recording; idempotent. The browser's confirmation dialog is the approval; devices and MCP cannot call it (D-29, D-33). |
 | `listDevices` | none | CLI | built | Read-only. |
 | `reprocessNote` | `POST /notes/:noteId/reprocess` | HTTP, CLI, MCP | not built | Re-run derivations with current models. |
 | `noteNeighbors` | `GET /notes/:noteId/neighbors` | HTTP, CLI, MCP | not built | Stored edges only; needs link derivation (D-14). |
@@ -39,7 +39,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 
 ## Browser client
 
-`GET /` serves the notes browser built from `apps/web` (React, Vite, Base UI; D-27). It has two views: Field (every note by day, a tag timeline on desktop and a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, and `listTaxonomy` under `/browser`. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. The server authenticates its configured `MURMUR_WEB_TOKEN` after verifying the request came from the trusted local Tailscale Serve proxy with a Tailscale user identity. The browser receives no device token and uses no credential storage. Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
+`GET /` serves the notes browser built from `apps/web` (React, Vite, Base UI; D-27). It has two views: Field (every note by day, a tag timeline on desktop and a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, `listTaxonomy`, and `deleteNote` under `/browser`; the note page has a Delete action that asks first. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. The server authenticates its configured `MURMUR_WEB_TOKEN` after verifying the request came from the trusted local Tailscale Serve proxy with a Tailscale user identity. The browser receives no device token and uses no credential storage. Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
 
 ## Ports (owned by `packages/core`)
 
@@ -47,7 +47,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 | --- | --- | --- | --- |
 | `Vault` | Store and read notes, derivations, devices for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
-| `Transcriber` | Audio bytes to text with language and model id | `packages/transcribe` OpenAI-compatible | Workers AI |
+| `Transcriber` | Audio bytes to text with language and model id; picks among configured languages by confidence (D-31) | `packages/transcribe` OpenAI-compatible | Workers AI |
 | `Classifier` | Transcript to title, summary, and tags from a configured list; off without tags (D-30) | `packages/classify`: OpenAI-compatible text and optional Jev tags | same |
 
 Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.

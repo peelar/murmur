@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import styles from "./button.module.css";
 
-export type ButtonTone = "outline" | "primary" | "quiet";
+export type ButtonTone = "danger" | "outline" | "primary" | "quiet";
 
 export interface ButtonProps extends Omit<BaseButton.Props, "className"> {
   readonly className?: string | undefined;

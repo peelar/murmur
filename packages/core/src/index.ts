@@ -4,6 +4,7 @@ export { AudioArchive, type StoredAudio } from "./audio-archive.js";
 
 export {
   adminCapabilities,
+  browserCapabilities,
   capabilities,
   noteCapabilities,
 } from "./capabilities.js";

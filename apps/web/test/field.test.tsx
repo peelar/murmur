@@ -1,12 +1,19 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
+  NoteIdSchema,
+  NoteNotFound,
+  VaultUnavailable,
+  WorkspaceIdSchema,
+} from "@murmur/core";
+import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { vi } from "vitest";
 
 import { App } from "../src/client/app.js";
@@ -47,30 +54,71 @@ const taxonomy = {
 
 const NOTE_PATH = /^\/browser\/notes\/(?<id>[^/]+)(?<audio>\/audio)?$/u;
 
-// @effect-diagnostics-next-line asyncFunction:off -- Stands in for the browser's native fetch to the capability projections.
-const server = async (input: string) => {
-  const url = new URL(input, "http://murmur.test");
-
-  if (url.pathname === "/browser/listNotes") {
-    return Response.json({ next: null, notes });
-  }
-
-  if (url.pathname === "/browser/taxonomy") {
-    return Response.json(taxonomy);
-  }
-
-  const match = NOTE_PATH.exec(url.pathname)?.groups;
-
-  if (match?.audio !== undefined) {
-    return new Response(new Blob([new Uint8Array(44)], { type: "audio/wav" }));
-  }
-
-  const note = notes.find((candidate) => candidate.id === match?.id);
-
-  return await Promise.resolve(
-    note === undefined ? new Response("", { status: 404 }) : Response.json(note)
+const unavailable = () =>
+  Response.json(
+    Schema.encodeSync(VaultUnavailable)(
+      new VaultUnavailable({
+        operation: "delete a note",
+        reason: "disk is busy",
+        workspace: Schema.decodeSync(WorkspaceIdSchema)("default"),
+      })
+    ),
+    { status: 422 }
   );
-};
+
+const missing = (id: string) =>
+  Response.json(
+    Schema.encodeSync(NoteNotFound)(
+      new NoteNotFound({
+        noteId: Schema.decodeSync(NoteIdSchema)(id),
+        workspace: Schema.decodeSync(WorkspaceIdSchema)("default"),
+      })
+    ),
+    { status: 422 }
+  );
+
+const makeServer =
+  (removed: Set<string>, refusing = false) =>
+  // @effect-diagnostics-next-line asyncFunction:off -- Stands in for the browser's native fetch to the capability projections.
+  async (input: string, init?: RequestInit) => {
+    const url = new URL(input, "http://murmur.test");
+    const match = NOTE_PATH.exec(url.pathname)?.groups;
+
+    if (init?.method === "DELETE") {
+      if (refusing) {
+        return unavailable();
+      }
+
+      removed.add(match?.id ?? "");
+
+      return Response.json({ deleted: true });
+    }
+
+    if (url.pathname === "/browser/listNotes") {
+      return Response.json({
+        next: null,
+        notes: notes.filter((note) => !removed.has(note.id)),
+      });
+    }
+
+    if (url.pathname === "/browser/taxonomy") {
+      return Response.json(taxonomy);
+    }
+
+    if (match?.audio !== undefined) {
+      return new Response(
+        new Blob([new Uint8Array(44)], { type: "audio/wav" })
+      );
+    }
+
+    const note = notes.find((candidate) => candidate.id === match?.id);
+
+    return await Promise.resolve(
+      note === undefined || removed.has(note.id)
+        ? missing(match?.id ?? "")
+        : Response.json(note)
+    );
+  };
 
 const findText = (text: string) =>
   Effect.promise(
@@ -84,10 +132,31 @@ const findTitle = () =>
     async () => await screen.findByRole("heading", { level: 1 })
   );
 
+const findDialog = () =>
+  Effect.promise(
+    // @effect-diagnostics-next-line asyncFunction:off -- Testing Library waits for the rendered page with native promises.
+    async () => await screen.findByRole("alertdialog")
+  );
+
+const dialogClosed = () =>
+  Effect.promise(
+    // @effect-diagnostics-next-line asyncFunction:off -- Testing Library waits for the rendered page with native promises.
+    async () => {
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+    }
+  );
+
+const cleanUp = Effect.sync(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
 describe("notes browser", () => {
   it.live("filters the vault by tag and opens a note to read it", () =>
     Effect.gen(function* browse() {
-      vi.stubGlobal("fetch", server);
+      vi.stubGlobal("fetch", makeServer(new Set()));
       window.location.hash = "#/";
       render(<App />);
 
@@ -131,5 +200,79 @@ describe("notes browser", () => {
         })
       )
     )
+  );
+
+  it.live("asks first, then deletes the note and returns to the list", () =>
+    Effect.gen(function* deletes() {
+      const removed = new Set<string>();
+      vi.stubGlobal("fetch", makeServer(removed));
+      window.location.hash = `#/n/${notes[1]?.id}`;
+      render(<App />);
+
+      expect((yield* findTitle()).textContent).toBe("Sunday by the river");
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
+      const asking = yield* findDialog();
+
+      expect(within(asking).getByText("Delete this note?")).toBeTruthy();
+      fireEvent.click(within(asking).getByRole("button", { name: "Cancel" }));
+      yield* dialogClosed();
+      expect(removed.size).toBe(0);
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
+      const confirming = yield* findDialog();
+      fireEvent.click(
+        within(confirming).getByRole("button", { name: "Delete" })
+      );
+
+      yield* findText("2 notes");
+      expect([...removed]).toEqual([notes[1]?.id]);
+      expect(screen.queryByText("Sunday by the river")).toBeNull();
+    }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live("keeps the note and says why when the delete fails", () =>
+    Effect.gen(function* failsToDelete() {
+      const removed = new Set<string>();
+      vi.stubGlobal("fetch", makeServer(removed, true));
+      window.location.hash = `#/n/${notes[1]?.id}`;
+      render(<App />);
+      yield* findTitle();
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete note" }));
+      const dialog = yield* findDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      yield* findText(
+        "Murmur's notes aren't answering. Try again in a moment."
+      );
+      expect(screen.getByRole("alertdialog")).toBeTruthy();
+      expect(removed.size).toBe(0);
+      expect(
+        screen.getByRole("heading", { hidden: true, level: 1 }).textContent
+      ).toBe("Sunday by the river");
+    }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live("explains a note that is no longer there", () =>
+    Effect.gen(function* opensMissing() {
+      vi.stubGlobal("fetch", makeServer(new Set([notes[1]?.id ?? ""])));
+      window.location.hash = `#/n/${notes[1]?.id}`;
+      render(<App />);
+
+      yield* findText("This note is no longer in the vault.");
+    }).pipe(Effect.ensuring(cleanUp))
+  );
+
+  it.live("shows a page of its own for an address that does not exist", () =>
+    Effect.gen(function* opensNowhere() {
+      vi.stubGlobal("fetch", makeServer(new Set()));
+      window.location.hash = "#/n/";
+      render(<App />);
+
+      yield* findText("This page doesn't exist.");
+      expect(screen.getByRole("link", { name: "Back to notes" })).toBeTruthy();
+      expect(screen.queryByText(/Hey developer/u)).toBeNull();
+    }).pipe(Effect.ensuring(cleanUp))
   );
 });

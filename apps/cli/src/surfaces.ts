@@ -2,9 +2,10 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import { toHttpApi, toToolkit } from "@murmur/capability";
+import { Approval, toHttpApi, toToolkit } from "@murmur/capability";
 import {
   authenticateBearer,
+  browserCapabilities,
   CurrentWorkspace,
   noteCapabilities,
   UnauthenticatedResponse,
@@ -32,7 +33,7 @@ export const http = toHttpApi("Murmur", noteCapabilities, {
   provide: [deviceAuth],
 });
 
-export const browserHttp = toHttpApi("MurmurBrowser", noteCapabilities, {
+export const browserHttp = toHttpApi("MurmurBrowser", browserCapabilities, {
   prefix: "/browser",
   provide: [
     {
@@ -94,6 +95,7 @@ export const routes = Layer.mergeAll(
   browserRoutes,
   HttpApiBuilder.layer(browserHttp.api).pipe(
     Layer.provide(browserHttp.layer),
+    Layer.provide(Approval.allowAll),
     Layer.provide(BrowserConfig.layer)
   )
 );

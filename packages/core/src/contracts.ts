@@ -122,6 +122,7 @@ export const deleteNoteContract = defineContract("deleteNote", {
   description:
     "Delete a note: its capture record, every derivation, and its recording. Deleting a note that is already gone changes nothing.",
   failure: Schema.Union([ArchiveUnavailable, VaultUnavailable]),
+  http: { method: "DELETE", path: "/notes/:noteId" },
   input: Schema.Struct({ noteId: NoteIdSchema }),
   needsApproval: true,
   output: Schema.Struct({ deleted: Schema.Boolean }),

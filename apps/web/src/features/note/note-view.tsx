@@ -27,6 +27,7 @@ import {
 import { Button, IconButton } from "../ui/button.js";
 import { TagDots, TagLink } from "../ui/tag.js";
 import { useNotify } from "../ui/toasts.js";
+import { DeleteNote } from "./delete-note.js";
 import { Player } from "./player.js";
 
 import styles from "./note-view.module.css";
@@ -226,6 +227,12 @@ const NoteDetail = ({ id }: { readonly id: string }) => {
           onClick={back}
         />
         <div className={styles.step}>
+          <DeleteNote
+            noteId={id}
+            onDeleted={() => {
+              void navigate("/", { replace: true });
+            }}
+          />
           <IconButton
             disabled={newer === undefined}
             icon={<CaretLeftIcon size={20} />}
