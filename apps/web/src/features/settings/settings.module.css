@@ -43,13 +43,19 @@
 }
 
 .inline {
+  --label-row: calc(var(--text-sm) * 1.5 + var(--space-1));
+
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-start;
   gap: var(--space-3);
 
   & > :first-child {
     flex: 1 1 14rem;
+  }
+
+  & > button {
+    margin-top: var(--label-row);
   }
 }
 
@@ -61,7 +67,8 @@
   font-weight: 500;
 
   & select {
-    min-height: var(--tap);
+    height: var(--tap);
+    min-width: 8rem;
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-md);
