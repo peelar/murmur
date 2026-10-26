@@ -218,7 +218,7 @@ Each lands with contract, handler, vault behaviour suite, and HTTP + browser pro
 
 ## Local development
 
-- `pnpm --filter @murmur/web dev` runs Vite with a proxy for `/browser` to a local `murmur serve` on 127.0.0.1. The proxy adds a `tailscale-user-login` header; the default `MURMUR_WEB_PROXY_ADDRESS` is already 127.0.0.1, so local auth works with a local `MURMUR_WEB_TOKEN`. The header is only added by the dev proxy, never by the build.
+- `pnpm --filter @murmur/web dev` runs Vite with a proxy for `/browser` and `/api/auth` to a local `murmur serve` on 127.0.0.1. Sign in with an account on that server (the setup link `serve` prints creates the first one); see D-34.
 - A seed script captures a few sample WAVs into a local `data/` vault so the river has something to show.
 
 ## Quality

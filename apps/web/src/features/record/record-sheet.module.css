@@ -205,3 +205,17 @@
     transform: scale(1.04);
   }
 }
+
+.privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  & input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}

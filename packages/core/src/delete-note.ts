@@ -4,23 +4,29 @@ import { Effect, Option } from "effect";
 import { AudioArchive } from "./audio-archive.js";
 import { deleteNoteContract } from "./contracts.js";
 import { Vault } from "./vault.js";
-import { CurrentWorkspace } from "./workspace.js";
+import { canDelete, CurrentWorkspace } from "./workspace.js";
 
 type DeleteNoteInput = typeof deleteNoteContract.input.Type;
 
 const runDeleteNote = Effect.fn("deleteNote")(function* deleteNote({
   noteId,
 }: DeleteNoteInput) {
-  const { id: workspace } = yield* CurrentWorkspace;
+  const caller = yield* CurrentWorkspace;
   const vault = yield* Vault;
   const archive = yield* AudioArchive;
-  const audioKey = yield* vault.deleteNote(workspace, noteId);
+  const found = yield* vault.getNote(caller.id, noteId);
+
+  if (Option.isNone(found) || !canDelete(caller, found.value)) {
+    return { deleted: false };
+  }
+
+  const audioKey = yield* vault.deleteNote(caller.id, noteId);
 
   if (Option.isNone(audioKey)) {
     return { deleted: false };
   }
 
-  yield* archive.remove(workspace, audioKey.value);
+  yield* archive.remove(caller.id, audioKey.value);
 
   return { deleted: true };
 });

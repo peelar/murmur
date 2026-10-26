@@ -1,276 +1,538 @@
 import { NodeHttpServer, NodeServices } from "@effect/platform-node";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Approval } from "@murmur/capability";
 import {
   captureNote,
+  ensureSetupInvitation,
   IdempotencyKeySchema,
+  invitePerson,
   issueDeviceToken,
-  revokeDevice,
 } from "@murmur/core";
-import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
+import type { Role } from "@murmur/core";
+import {
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Schema,
+} from "effect";
 import {
   HttpClient,
   HttpClientRequest,
   HttpRouter,
   HttpServer,
 } from "effect/http";
+import type { HttpClientResponse } from "effect/http";
 
 import { DEFAULT_WORKSPACE, selfHostLayer } from "../src/self-host.js";
 import { routes } from "../src/surfaces.js";
+import { testAuth } from "./fixtures.js";
 
-const foundations = Layer.unwrap(
+const PASSWORD = "correct horse battery";
+
+const wav = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]);
+
+const app = Layer.unwrap(
   Effect.gen(function* foundations() {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
-    return selfHostLayer({ directory, workspace: DEFAULT_WORKSPACE });
+    const selfHost = selfHostLayer({
+      authSecret: testAuth.secret,
+      directory,
+      workspace: DEFAULT_WORKSPACE,
+    });
+
+    return HttpRouter.serve(routes, {
+      disableListenLog: true,
+      disableLogger: true,
+    }).pipe(
+      Layer.provideMerge(NodeHttpServer.layerTest),
+      Layer.provideMerge(selfHost),
+      Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
+    );
   })
 ).pipe(Layer.provideMerge(NodeServices.layer));
 
-const browserServer = (token: string) =>
-  HttpRouter.serve(routes, {
-    disableListenLog: true,
-    disableLogger: true,
-  }).pipe(
-    Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({
-          MURMUR_WEB_PROXY_ADDRESS: "127.0.0.1",
-          MURMUR_WEB_TOKEN: token,
-        })
-      )
-    )
-  );
-
-const originFor = (server: HttpServer.HttpServer["Service"]) => {
+const originOf = Effect.gen(function* originOf() {
+  const server = yield* HttpServer.HttpServer;
   const address = new URL(HttpServer.formatAddress(server.address));
 
   address.hostname = "127.0.0.1";
 
   return address.origin;
-};
+});
 
-const upload = (requestOrigin?: string) => {
-  const request = HttpClientRequest.post(
-    "/browser/notes?idempotencyKey=6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2&contentType=audio%2Fwav&recordedAt=1760000000000"
-  ).pipe(
-    HttpClientRequest.setHeader("tailscale-user-login", "operator@example.com"),
-    HttpClientRequest.bodyUint8Array(
-      Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
-      "audio/wav"
-    )
-  );
+const Tagged = Schema.Struct({ _tag: Schema.String });
+
+const Invitation = Schema.Struct({ path: Schema.String, token: Schema.String });
+
+const Listing = Schema.Struct({
+  notes: Schema.Array(
+    Schema.Struct({ id: Schema.String, ownerId: Schema.NullOr(Schema.String) })
+  ),
+});
+
+const Person = Schema.Struct({ id: Schema.String, role: Schema.String });
+
+const send = (
+  request: HttpClientRequest.HttpClientRequest,
+  options: { readonly cookie?: string; readonly origin?: string } = {}
+) => {
+  const withCookie =
+    options.cookie === undefined
+      ? request
+      : HttpClientRequest.setHeader(request, "cookie", options.cookie);
 
   return HttpClient.execute(
-    requestOrigin === undefined
-      ? request
-      : request.pipe(HttpClientRequest.setHeader("origin", requestOrigin))
+    options.origin === undefined
+      ? withCookie
+      : HttpClientRequest.setHeader(withCookie, "origin", options.origin)
   );
 };
 
-it.effect(
-  "authenticates browser HTTP reads and rejects absent identity and revoked credentials",
-  () =>
-    Effect.gen(function* browserReads() {
-      const { token, deviceId } = yield* issueDeviceToken
-        .handler({ name: "browser" })
-        .pipe(Effect.provide(Approval.allowAll));
+const acceptOverHttp = Effect.fn("acceptOverHttp")(function* acceptOverHttp(
+  token: string,
+  email: string
+) {
+  const origin = yield* originOf;
 
-      const { note } = yield* captureNote.handler({
-        audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
-        contentType: "audio/wav",
-        idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
-          "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
+  return yield* send(
+    HttpClientRequest.post("/browser/welcome/invitations/accept").pipe(
+      HttpClientRequest.bodyJsonUnsafe({
+        email,
+        name: email.split("@")[0],
+        password: PASSWORD,
+        token,
+      })
+    ),
+    { origin }
+  );
+});
+
+const clients = { issued: 0 };
+
+const nextClient = () => {
+  clients.issued += 1;
+
+  return `10.0.${Math.floor(clients.issued / 256)}.${clients.issued % 256}`;
+};
+
+const signIn = Effect.fn("signIn")(function* signIn(email: string) {
+  const origin = yield* originOf;
+  const client = nextClient();
+
+  const response = yield* send(
+    HttpClientRequest.post("/api/auth/sign-in/email").pipe(
+      HttpClientRequest.setHeader("x-forwarded-for", client),
+      HttpClientRequest.bodyJsonUnsafe({ email, password: PASSWORD })
+    ),
+    { origin }
+  );
+
+  expect(response.status).toBe(200);
+
+  return (response.headers["set-cookie"] ?? "")
+    .split(/,(?=\s*[^\s;=]+=)/u)
+    .map((cookie) => cookie.split(";")[0]?.trim() ?? "")
+    .join("; ");
+});
+
+const join = Effect.fn("join")(function* join(role: Role, email: string) {
+  const { token } = yield* invitePerson
+    .handler({ email, role })
+    .pipe(Effect.provide(Approval.allowAll));
+
+  const accepted = yield* acceptOverHttp(token, email);
+
+  const person = yield* Schema.decodeUnknownEffect(Person)(
+    yield* accepted.json
+  );
+
+  return { cookie: yield* signIn(email), id: person.id };
+});
+
+const browserUpload = (key: string, visibility = "workspace") =>
+  HttpClientRequest.post(
+    `/browser/notes?idempotencyKey=${key}&contentType=audio%2Fwav&recordedAt=1760000000000&visibility=${visibility}`
+  ).pipe(HttpClientRequest.bodyUint8Array(wav, "audio/wav"));
+
+const listOver = (cookie: string) =>
+  originOf.pipe(
+    Effect.flatMap((origin) =>
+      send(
+        HttpClientRequest.post("/browser/listNotes").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ limit: 10 })
         ),
-        recordedAt: 1_760_000_000_000,
-      });
+        { cookie, origin }
+      )
+    ),
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Listing)),
+    Effect.map(({ notes }) => notes.map((note) => note.id))
+  );
 
-      yield* Effect.gen(function* readsOverHttp() {
-        const server = yield* HttpServer.HttpServer;
+const KEYS = [
+  "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2",
+  "0b8f0f5e-3d1e-4f6a-9c2b-7a1d2e3f4a5b",
+];
 
-        const headers = {
-          origin: originFor(server),
-          "tailscale-user-login": "operator@example.com",
-        };
+const capturedId = (response: HttpClientResponse.HttpClientResponse) =>
+  response.json.pipe(
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(
+        Schema.Struct({ note: Schema.Struct({ id: Schema.String }) })
+      )
+    ),
+    Effect.map(({ note }) => note.id)
+  );
 
-        const listing = yield* HttpClient.execute(
-          HttpClientRequest.post("/browser/listNotes").pipe(
-            HttpClientRequest.setHeaders(headers),
-            HttpClientRequest.bodyJsonUnsafe({ limit: 5 })
-          )
-        );
+describe("browser sessions", () => {
+  it.effect(
+    "share notes with everyone by default and keep private ones to their author",
+    () =>
+      Effect.gen(function* sharing() {
+        const origin = yield* originOf;
+        const admin = yield* join("admin", "ada@example.com");
+        const member = yield* join("member", "grace@example.com");
 
-        const listed = yield* listing.json;
-        expect(listing.status, JSON.stringify(listed)).toBe(200);
-        expect(JSON.stringify(listed)).toContain(note.id);
-
-        const detail = yield* HttpClient.execute(
-          HttpClientRequest.get(`/browser/notes/${note.id}`).pipe(
-            HttpClientRequest.setHeaders(headers)
-          )
-        );
-
-        expect(detail.status).toBe(200);
-
-        const audio = yield* HttpClient.execute(
-          HttpClientRequest.get(`/browser/notes/${note.id}/audio`).pipe(
-            HttpClientRequest.setHeaders(headers)
-          )
-        );
-
-        expect(audio.status).toBe(200);
-        expect(new Uint8Array(yield* audio.arrayBuffer)).toEqual(
-          Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0])
-        );
-        const anonymous = yield* HttpClient.get(`/browser/notes/${note.id}`);
-        expect(anonymous.status).toBe(401);
-        const device = yield* HttpClient.get(`/notes/${note.id}`);
-        expect(device.status).toBe(401);
-        yield* revokeDevice
-          .handler({ deviceId })
-          .pipe(Effect.provide(Approval.allowAll));
-
-        const revoked = yield* HttpClient.execute(
-          HttpClientRequest.get(`/browser/notes/${note.id}`).pipe(
-            HttpClientRequest.setHeaders(headers)
-          )
-        );
-
-        expect(revoked.status).toBe(401);
-      }).pipe(Effect.provide(browserServer(token)));
-    }).pipe(Effect.provide(foundations))
-);
-
-it.effect(
-  "captures browser uploads once and rejects missing or cross-site origins",
-  () =>
-    Effect.gen(function* browserCapture() {
-      const { token } = yield* issueDeviceToken
-        .handler({ name: "browser" })
-        .pipe(Effect.provide(Approval.allowAll));
-
-      yield* Effect.gen(function* capturesOverHttp() {
-        const server = yield* HttpServer.HttpServer;
-        const origin = originFor(server);
-
-        expect((yield* upload("https://untrusted.example")).status).toBe(401);
-        expect((yield* upload()).status).toBe(401);
-        const first = yield* upload(origin);
-        const firstBody = yield* first.json;
-        expect(first.status, JSON.stringify(firstBody)).toBe(200);
-
-        const decode = Schema.decodeUnknownEffect(
-          Schema.Struct({
-            duplicate: Schema.Boolean,
-            note: Schema.Struct({ id: Schema.String }),
+        const shared = yield* capturedId(
+          yield* send(browserUpload(KEYS[0] ?? ""), {
+            cookie: member.cookie,
+            origin,
           })
         );
 
-        const captured = yield* decode(firstBody);
-        expect(captured.duplicate).toBe(false);
-        const replay = yield* upload(origin);
-        expect(replay.status).toBe(200);
-        const repeated = yield* decode(yield* replay.json);
-        expect(repeated.duplicate).toBe(true);
-        expect(repeated.note.id).toBe(captured.note.id);
-      }).pipe(Effect.provide(browserServer(token)));
-    }).pipe(Effect.provide(foundations))
-);
+        const secret = yield* capturedId(
+          yield* send(browserUpload(KEYS[1] ?? "", "private"), {
+            cookie: member.cookie,
+            origin,
+          })
+        );
 
-const RemovalResult = Schema.Struct({ deleted: Schema.Boolean });
+        expect((yield* listOver(member.cookie)).toSorted()).toEqual(
+          [shared, secret].toSorted()
+        );
+        expect(yield* listOver(admin.cookie)).toEqual([shared]);
 
-it.effect(
-  "deletes a note over the browser projection only for an identified, same-origin request",
-  () =>
-    Effect.gen(function* browserDelete() {
+        const peek = yield* send(
+          HttpClientRequest.get(`/browser/notes/${secret}`),
+          { cookie: admin.cookie }
+        );
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(Tagged)(yield* peek.json))._tag
+        ).toBe("NoteNotFound");
+
+        const setVisibility = (
+          cookie: string,
+          noteId: string,
+          visibility: string
+        ) =>
+          send(
+            HttpClientRequest.put(`/browser/notes/${noteId}/visibility`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ visibility })
+            ),
+            { cookie, origin }
+          );
+
+        expect(
+          (yield* setVisibility(admin.cookie, shared, "private")).status
+        ).toBe(422);
+
+        const removal = yield* send(
+          HttpClientRequest.make("DELETE")(`/browser/notes/${secret}`),
+          { cookie: admin.cookie, origin }
+        );
+
+        expect(yield* removal.json).toEqual({ deleted: false });
+        expect(yield* listOver(member.cookie)).toContain(secret);
+
+        const published = yield* setVisibility(
+          member.cookie,
+          secret,
+          "workspace"
+        );
+
+        expect(published.status).toBe(200);
+        expect((yield* listOver(admin.cookie)).toSorted()).toEqual(
+          [shared, secret].toSorted()
+        );
+        expect(
+          (yield* send(HttpClientRequest.get(`/browser/notes/${shared}`)))
+            .status
+        ).toBe(401);
+      }).pipe(Effect.provide(app))
+  );
+
+  it.effect("reset a forgotten password with an admin's one-time link", () =>
+    Effect.gen(function* passwordReset() {
+      const origin = yield* originOf;
+      const admin = yield* join("admin", "ada@example.com");
+      const member = yield* join("member", "grace@example.com");
+
+      const issued = yield* send(
+        HttpClientRequest.post(
+          `/browser/admin/people/${member.id}/password-reset`
+        ).pipe(HttpClientRequest.bodyJsonUnsafe({})),
+        { cookie: admin.cookie, origin }
+      );
+
+      const link = yield* Schema.decodeUnknownEffect(Invitation)(
+        yield* issued.json
+      );
+
+      expect(link.path).toBe(`/#/reset/${link.token}`);
+
+      const reset = yield* send(
+        HttpClientRequest.post("/browser/welcome/password-resets/accept").pipe(
+          HttpClientRequest.bodyJsonUnsafe({
+            password: "a brand new passphrase",
+            token: link.token,
+          })
+        ),
+        { origin }
+      );
+
+      expect(reset.status).toBe(200);
+      expect(
+        (yield* send(HttpClientRequest.get("/browser/devices"), {
+          cookie: member.cookie,
+        })).status
+      ).toBe(401);
+      expect(
+        (yield* send(
+          HttpClientRequest.post(
+            `/browser/admin/people/${admin.id}/password-reset`
+          ).pipe(HttpClientRequest.bodyJsonUnsafe({})),
+          { cookie: member.cookie, origin }
+        )).status
+      ).toBe(403);
+    }).pipe(Effect.provide(app))
+  );
+
+  it.effect("accept browser writes only from the app's origin", () =>
+    Effect.gen(function* origins() {
+      const origin = yield* originOf;
+      const admin = yield* join("admin", "ada@example.com");
+      const upload = browserUpload(KEYS[0] ?? "");
+
+      expect((yield* send(upload, { cookie: admin.cookie })).status).toBe(401);
+      expect(
+        (yield* send(upload, {
+          cookie: admin.cookie,
+          origin: "https://untrusted.example",
+        })).status
+      ).toBe(401);
+      expect((yield* send(upload, { origin })).status).toBe(401);
+
+      const first = yield* send(upload, { cookie: admin.cookie, origin });
+      const replay = yield* send(upload, { cookie: admin.cookie, origin });
+
+      expect(first.status).toBe(200);
+      expect(
+        (yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ duplicate: Schema.Boolean })
+        )(yield* replay.json)).duplicate
+      ).toBe(true);
+    }).pipe(Effect.provide(app))
+  );
+
+  it.effect(
+    "let a member register a device whose captures they own, and stop it when they are removed",
+    () =>
+      Effect.gen(function* devices() {
+        const origin = yield* originOf;
+        const admin = yield* join("admin", "ada@example.com");
+        const member = yield* join("member", "grace@example.com");
+
+        const issued = yield* send(
+          HttpClientRequest.post("/browser/devices").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ name: "Grace's phone" })
+          ),
+          { cookie: member.cookie, origin }
+        );
+
+        const { token } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ token: Schema.String })
+        )(yield* issued.json);
+
+        const captured = yield* HttpClient.execute(
+          HttpClientRequest.post(
+            `/notes?idempotencyKey=${KEYS[0] ?? ""}&contentType=audio%2Fwav&recordedAt=1760000000000`
+          ).pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.bodyUint8Array(wav, "audio/wav")
+          )
+        );
+
+        const { note } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            note: Schema.Struct({
+              id: Schema.String,
+              ownerId: Schema.NullOr(Schema.String),
+            }),
+          })
+        )(yield* captured.json);
+
+        expect(note.ownerId).toBe(member.id);
+        expect(yield* listOver(member.cookie)).toEqual([note.id]);
+
+        const adminDevices = yield* send(
+          HttpClientRequest.get("/browser/devices"),
+          {
+            cookie: admin.cookie,
+          }
+        );
+
+        expect(JSON.stringify(yield* adminDevices.json)).toContain(
+          "Grace's phone"
+        );
+
+        const removed = yield* send(
+          HttpClientRequest.make("DELETE")(
+            `/browser/admin/people/${member.id}`
+          ),
+          { cookie: admin.cookie, origin }
+        );
+
+        expect(yield* removed.json).toEqual({ removed: true });
+        expect(
+          (yield* send(HttpClientRequest.get("/browser/devices"), {
+            cookie: member.cookie,
+          })).status
+        ).toBe(401);
+        expect(
+          (yield* HttpClient.execute(
+            HttpClientRequest.get(`/notes/${note.id}`).pipe(
+              HttpClientRequest.bearerToken(token)
+            )
+          )).status
+        ).toBe(401);
+        expect(yield* listOver(admin.cookie)).toEqual([note.id]);
+      }).pipe(Effect.provide(app))
+  );
+
+  it.effect("let only admins manage people", () =>
+    Effect.gen(function* people() {
+      const origin = yield* originOf;
+      const admin = yield* join("admin", "ada@example.com");
+      const member = yield* join("member", "grace@example.com");
+
+      const forbidden = yield* send(
+        HttpClientRequest.get("/browser/admin/people"),
+        { cookie: member.cookie }
+      );
+
+      expect(forbidden.status).toBe(403);
+      expect(
+        (yield* send(
+          HttpClientRequest.post("/browser/admin/invitations").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ role: "admin" })
+          ),
+          { cookie: member.cookie, origin }
+        )).status
+      ).toBe(403);
+
+      const listing = yield* send(
+        HttpClientRequest.get("/browser/admin/people"),
+        { cookie: admin.cookie }
+      );
+
+      expect(JSON.stringify(yield* listing.json)).toContain(
+        "grace@example.com"
+      );
+
+      const invited = yield* send(
+        HttpClientRequest.post("/browser/admin/invitations").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ role: "member" })
+        ),
+        { cookie: admin.cookie, origin }
+      );
+
+      const invitation = yield* Schema.decodeUnknownEffect(Invitation)(
+        yield* invited.json
+      );
+
+      expect(invitation.path).toBe(`/#/invite/${invitation.token}`);
+
+      const self = yield* send(
+        HttpClientRequest.make("DELETE")(`/browser/admin/people/${admin.id}`),
+        { cookie: admin.cookie, origin }
+      );
+
+      expect(
+        (yield* Schema.decodeUnknownEffect(Tagged)(yield* self.json))._tag
+      ).toBe("CannotRemoveYourself");
+    }).pipe(Effect.provide(app))
+  );
+
+  it.effect("use an invitation link once, for its invited address", () =>
+    Effect.gen(function* invitations() {
+      const { token } = yield* invitePerson
+        .handler({ email: "ada@example.com", role: "member" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      const wrong = yield* acceptOverHttp(token, "eve@example.com");
+      const first = yield* acceptOverHttp(token, "ada@example.com");
+      const again = yield* acceptOverHttp(token, "ada@example.com");
+
+      expect(
+        (yield* Schema.decodeUnknownEffect(Tagged)(yield* wrong.json))._tag
+      ).toBe("InvitationEmailMismatch");
+      expect(first.status).toBe(200);
+      expect(
+        (yield* Schema.decodeUnknownEffect(Tagged)(yield* again.json))._tag
+      ).toBe("InvitationNotFound");
+    }).pipe(Effect.provide(app))
+  );
+
+  it.effect(
+    "offer a setup invitation for the first admin until someone accepts it",
+    () =>
+      Effect.gen(function* setup() {
+        const first = yield* ensureSetupInvitation(DEFAULT_WORKSPACE);
+        const replaced = yield* ensureSetupInvitation(DEFAULT_WORKSPACE);
+
+        expect(Option.isSome(first)).toBe(true);
+
+        const stale = yield* acceptOverHttp(
+          Option.getOrThrow(first).token,
+          "ada@example.com"
+        );
+
+        expect(stale.status).toBe(422);
+
+        const accepted = yield* acceptOverHttp(
+          Option.getOrThrow(replaced).token,
+          "ada@example.com"
+        );
+
+        expect(
+          (yield* Schema.decodeUnknownEffect(Person)(yield* accepted.json)).role
+        ).toBe("admin");
+        expect(
+          Option.isNone(yield* ensureSetupInvitation(DEFAULT_WORKSPACE))
+        ).toBe(true);
+      }).pipe(Effect.provide(app))
+  );
+
+  it.effect("never offer deletion to devices", () =>
+    Effect.gen(function* devicesCannotDelete() {
       const { token } = yield* issueDeviceToken
-        .handler({ name: "browser" })
+        .handler({ name: "dictaphone" })
         .pipe(Effect.provide(Approval.allowAll));
 
       const { note } = yield* captureNote.handler({
-        audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
+        audio: wav,
         contentType: "audio/wav",
         idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
-          "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
+          KEYS[0] ?? ""
         ),
         recordedAt: 1_760_000_000_000,
       });
 
-      yield* Effect.gen(function* deletesOverHttp() {
-        const server = yield* HttpServer.HttpServer;
-        const identity = { "tailscale-user-login": "operator@example.com" };
-
-        const remove = (headers: Readonly<Record<string, string>>) =>
-          HttpClient.execute(
-            HttpClientRequest.make("DELETE")(`/browser/notes/${note.id}`).pipe(
-              HttpClientRequest.setHeaders(headers)
-            )
-          );
-
-        const read = HttpClient.execute(
-          HttpClientRequest.get(`/browser/notes/${note.id}`).pipe(
-            HttpClientRequest.setHeaders(identity)
-          )
-        );
-
-        const origin = originFor(server);
-
-        expect((yield* remove(identity)).status).toBe(401);
-        expect(
-          (yield* remove({ ...identity, origin: "https://untrusted.example" }))
-            .status
-        ).toBe(401);
-        expect(
-          (yield* HttpClient.execute(
-            HttpClientRequest.make("DELETE")(`/browser/notes/${note.id}`)
-          )).status
-        ).toBe(401);
-        expect((yield* read).status).toBe(200);
-
-        const removed = yield* remove({ ...identity, origin });
-
-        expect(removed.status).toBe(200);
-        expect(
-          (yield* Schema.decodeUnknownEffect(RemovalResult)(
-            yield* removed.json
-          )).deleted
-        ).toBe(true);
-        const missing = yield* read;
-
-        expect(missing.status).toBe(422);
-        expect(
-          (yield* Schema.decodeUnknownEffect(
-            Schema.Struct({ _tag: Schema.String })
-          )(yield* missing.json))._tag
-        ).toBe("NoteNotFound");
-
-        const again = yield* remove({ ...identity, origin });
-
-        expect(
-          (yield* Schema.decodeUnknownEffect(RemovalResult)(yield* again.json))
-            .deleted
-        ).toBe(false);
-      }).pipe(Effect.provide(browserServer(token)));
-    }).pipe(Effect.provide(foundations))
-);
-
-it.effect("never offers deletion to devices", () =>
-  Effect.gen(function* devicesCannotDelete() {
-    const { token } = yield* issueDeviceToken
-      .handler({ name: "dictaphone" })
-      .pipe(Effect.provide(Approval.allowAll));
-
-    const { note } = yield* captureNote.handler({
-      audio: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0]),
-      contentType: "audio/wav",
-      idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
-        "6f1e7c3d-8a4b-4c2d-9e4f-5a6b0199a3b2"
-      ),
-      recordedAt: 1_760_000_000_000,
-    });
-
-    yield* Effect.gen(function* deviceAttempt() {
       const attempt = yield* HttpClient.execute(
         HttpClientRequest.make("DELETE")(`/notes/${note.id}`).pipe(
           HttpClientRequest.bearerToken(token)
@@ -285,111 +547,55 @@ it.effect("never offers deletion to devices", () =>
 
       expect(attempt.status).toBe(404);
       expect(still.status).toBe(200);
-    }).pipe(Effect.provide(browserServer(token)));
-  }).pipe(Effect.provide(foundations))
-);
-
-const save = (
-  headers: Readonly<Record<string, string>>,
-  tags: readonly { readonly description: string; readonly name: string }[]
-) =>
-  HttpClient.execute(
-    HttpClientRequest.make("PUT")("/browser/taxonomy").pipe(
-      HttpClientRequest.setHeaders(headers),
-      HttpClientRequest.bodyJsonUnsafe({ tags })
-    )
+    }).pipe(Effect.provide(app))
   );
 
-const TagsResult = Schema.Struct({
-  tags: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      tag: Schema.String,
-      tone: Schema.String,
-    })
-  ),
-});
+  it.effect("let only admins save the workspace tags, and never devices", () =>
+    Effect.gen(function* tags() {
+      const origin = yield* originOf;
+      const admin = yield* join("admin", "ada@example.com");
+      const member = yield* join("member", "grace@example.com");
 
-it.effect(
-  "saves tags over the browser projection only for an identified, same-origin request",
-  () =>
-    Effect.gen(function* browserTags() {
-      const { token } = yield* issueDeviceToken
-        .handler({ name: "browser" })
-        .pipe(Effect.provide(Approval.allowAll));
-
-      yield* Effect.gen(function* savesOverHttp() {
-        const server = yield* HttpServer.HttpServer;
-        const origin = originFor(server);
-        const identity = { "tailscale-user-login": "operator@example.com" };
-
-        const family = [{ description: "Parents", name: "Family" }];
-
-        expect((yield* save(identity, family)).status).toBe(401);
-        expect(
-          (yield* save(
-            { ...identity, origin: "https://untrusted.example" },
-            family
-          )).status
-        ).toBe(401);
-
-        const saved = yield* save({ ...identity, origin }, [
-          ...family,
-          { description: "Time outside", name: "Walks" },
-        ]);
-
-        expect(saved.status).toBe(200);
-        expect(
-          (yield* Schema.decodeUnknownEffect(TagsResult)(
-            yield* saved.json
-          )).tags.map((entry) => `${entry.tag}:${entry.tone}`)
-        ).toEqual(["family:1", "walks:2"]);
-
-        const listed = yield* HttpClient.execute(
-          HttpClientRequest.get("/browser/taxonomy").pipe(
-            HttpClientRequest.setHeaders(identity)
-          )
+      const save = (cookie: string, names: readonly string[]) =>
+        send(
+          HttpClientRequest.put("/browser/admin/taxonomy").pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              tags: names.map((name) => ({ description: name, name })),
+            })
+          ),
+          { cookie, origin }
         );
 
-        expect(
-          (yield* Schema.decodeUnknownEffect(TagsResult)(yield* listed.json))
-            .tags
-        ).toHaveLength(2);
+      expect((yield* save(member.cookie, ["Family"])).status).toBe(403);
 
-        const duplicate = yield* save({ ...identity, origin }, [
-          { description: "a", name: "Family" },
-          { description: "b", name: "family!" },
-        ]);
+      const saved = yield* save(admin.cookie, ["Family", "Walks"]);
 
-        expect(duplicate.status).toBe(400);
+      expect(saved.status).toBe(200);
 
-        const cleared = yield* save({ ...identity, origin }, []);
+      const listed = yield* send(HttpClientRequest.get("/browser/taxonomy"), {
+        cookie: member.cookie,
+      });
 
-        expect(
-          (yield* Schema.decodeUnknownEffect(TagsResult)(yield* cleared.json))
-            .tags
-        ).toEqual([]);
-      }).pipe(Effect.provide(browserServer(token)));
-    }).pipe(Effect.provide(foundations))
-);
-
-it.effect("never lets a device change the tags", () =>
-  Effect.gen(function* devicesCannotSetTags() {
-    const { token } = yield* issueDeviceToken
-      .handler({ name: "dictaphone" })
-      .pipe(Effect.provide(Approval.allowAll));
-
-    yield* Effect.gen(function* deviceAttempt() {
-      const attempt = yield* HttpClient.execute(
-        HttpClientRequest.make("PUT")("/taxonomy").pipe(
-          HttpClientRequest.bearerToken(token),
-          HttpClientRequest.bodyJsonUnsafe({
-            tags: [{ description: "x", name: "Family" }],
+      expect(
+        (yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            tags: Schema.Array(Schema.Struct({ tag: Schema.String })),
           })
+        )(yield* listed.json)).tags.map((entry) => entry.tag)
+      ).toEqual(["family", "walks"]);
+
+      const { token } = yield* issueDeviceToken
+        .handler({ name: "dictaphone" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      const device = yield* HttpClient.execute(
+        HttpClientRequest.put("/taxonomy").pipe(
+          HttpClientRequest.bearerToken(token),
+          HttpClientRequest.bodyJsonUnsafe({ tags: [] })
         )
       );
 
-      expect(attempt.status).toBe(404);
-    }).pipe(Effect.provide(browserServer(token)));
-  }).pipe(Effect.provide(foundations))
-);
+      expect(device.status).toBe(404);
+    }).pipe(Effect.provide(app))
+  );
+});

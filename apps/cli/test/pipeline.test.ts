@@ -13,6 +13,7 @@ import {
   IdempotencyKeySchema,
   captureNote,
   NoteProcessor,
+  operator,
   ProcessingSteps,
   reprocessNote,
   Vault,
@@ -34,6 +35,8 @@ import {
   Schedule,
   Schema,
 } from "effect";
+
+import { testAuth } from "./fixtures.js";
 
 const workspace = Schema.decodeSync(WorkspaceIdSchema)("pipeline");
 
@@ -94,7 +97,7 @@ const vaultFor = (
       const directory = yield* fileSystem.makeTempDirectoryScoped();
 
       const foundations = Layer.mergeAll(
-        localVaultLayer({ directory }),
+        localVaultLayer({ auth: testAuth, directory }),
         localAudioArchiveLayer({ directory }),
         providers,
         summarizer
@@ -103,9 +106,7 @@ const vaultFor = (
       return NoteProcessor.layer.pipe(
         Layer.provideMerge(ProcessingSteps.layer),
         Layer.provideMerge(foundations),
-        Layer.provideMerge(
-          Layer.succeed(CurrentWorkspace, { deviceId: null, id: workspace })
-        )
+        Layer.provideMerge(Layer.succeed(CurrentWorkspace, operator(workspace)))
       );
     })
   ).pipe(Layer.provideMerge(NodeServices.layer));
@@ -374,7 +375,8 @@ it.live(
       ).toEqual(wav);
       const vault = yield* Vault;
       expect(
-        (yield* vault.listNotes(workspace, 10, Option.none())).notes
+        (yield* vault.listNotes(workspace, 10, Option.none(), Option.none()))
+          .notes
       ).toHaveLength(1);
     }).pipe(
       Effect.provide(

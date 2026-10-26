@@ -27,7 +27,7 @@ const runCaptureNote = Effect.fn("captureNote")(function* captureNote(
     });
   }
 
-  const { deviceId, id: workspace } = yield* CurrentWorkspace;
+  const { deviceId, id: workspace, person } = yield* CurrentWorkspace;
   const vault = yield* Vault;
 
   const existing = yield* vault.findByIdempotencyKey(
@@ -65,9 +65,11 @@ const runCaptureNote = Effect.fn("captureNote")(function* captureNote(
     durationMs: wavDurationMs(input.audio),
     id,
     idempotencyKey: input.idempotencyKey,
+    ownerId: person,
     receivedAt,
     recordedAt: input.recordedAt,
     sha256: stored.sha256,
+    visibility: input.visibility ?? "workspace",
   });
 
   const processor = yield* NoteProcessor;

@@ -3,8 +3,12 @@ import { Schema } from "effect";
 
 import { ArchiveUnavailable } from "./archive-unavailable.js";
 import { AudioTooLarge } from "./audio-too-large.js";
+import { CannotRemoveYourself } from "./cannot-remove-yourself.js";
 import { DeviceIdSchema, DeviceNameSchema, DeviceSchema } from "./device.js";
+import { EmailTaken } from "./email-taken.js";
 import { EmptyAudio } from "./empty-audio.js";
+import { InvitationEmailMismatch } from "./invitation-email-mismatch.js";
+import { InvitationNotFound } from "./invitation-not-found.js";
 import { NoteNotFound } from "./note-not-found.js";
 import {
   AudioContentTypeSchema,
@@ -14,7 +18,19 @@ import {
   NotePageSchema,
   NoteSchema,
   PageLimit,
+  VisibilitySchema,
 } from "./note.js";
+import { PasswordResetNotFound } from "./password-reset-not-found.js";
+import { PersonNotFound } from "./person-not-found.js";
+import {
+  EmailSchema,
+  InvitationTokenSchema,
+  PasswordSchema,
+  PersonIdSchema,
+  PersonNameSchema,
+  PersonSchema,
+  RoleSchema,
+} from "./person.js";
 import { ProcessingFailed } from "./processing-failed.js";
 import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
@@ -48,6 +64,7 @@ export const captureNoteContract = defineContract("captureNote", {
     recordedAt: EpochMillis.annotate({
       description: "Device clock at the start of the recording, epoch ms",
     }),
+    visibility: Schema.optional(VisibilitySchema),
   }),
   output: CaptureResult,
 });
@@ -101,6 +118,7 @@ export const issueDeviceTokenContract = defineContract("issueDeviceToken", {
   description:
     "Register a device and mint its bearer token. The token is shown once and cannot be recovered.",
   failure: VaultUnavailable,
+  http: { method: "POST", path: "/devices" },
   input: Schema.Struct({ name: DeviceNameSchema }),
   needsApproval: true,
   output: Schema.Struct({
@@ -114,6 +132,7 @@ export const revokeDeviceContract = defineContract("revokeDevice", {
   annotations: { destructive: true, idempotent: true },
   description: "Revoke a device so its token stops working",
   failure: VaultUnavailable,
+  http: { method: "DELETE", path: "/devices/:deviceId" },
   input: Schema.Struct({ deviceId: DeviceIdSchema }),
   needsApproval: true,
   output: Schema.Struct({ revoked: Schema.Boolean }),
@@ -123,6 +142,7 @@ export const listDevicesContract = defineContract("listDevices", {
   annotations: { idempotent: true, readOnly: true },
   description: "List registered devices, including revoked ones",
   failure: VaultUnavailable,
+  http: { method: "GET", path: "/devices" },
   input: Schema.Struct({}),
   output: Schema.Struct({ devices: Schema.Array(DeviceSchema) }),
 });
@@ -169,4 +189,100 @@ export const searchNotesContract = defineContract("searchNotes", {
     query: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   }),
   output: Schema.Struct({ notes: Schema.Array(NoteSchema) }),
+});
+
+export const invitePersonContract = defineContract("invitePerson", {
+  description:
+    "Invite someone to this workspace. Returns a one-time link, valid for seven days; whoever opens it chooses their name and password.",
+  failure: VaultUnavailable,
+  http: { method: "POST", path: "/invitations" },
+  input: Schema.Struct({
+    email: Schema.optional(
+      EmailSchema.annotate({
+        description: "Only this address may accept the invitation",
+      })
+    ),
+    role: RoleSchema,
+  }),
+  needsApproval: true,
+  output: Schema.Struct({
+    expiresAt: EpochMillis,
+    path: Schema.String,
+    token: InvitationTokenSchema,
+  }),
+});
+
+export const acceptInvitationContract = defineContract("acceptInvitation", {
+  description:
+    "Create an account from an invitation link. Sign in with the same email and password afterwards.",
+  failure: Schema.Union([
+    EmailTaken,
+    InvitationEmailMismatch,
+    InvitationNotFound,
+    VaultUnavailable,
+  ]),
+  http: { method: "POST", path: "/invitations/accept" },
+  input: Schema.Struct({
+    email: EmailSchema,
+    name: PersonNameSchema,
+    password: PasswordSchema,
+    token: InvitationTokenSchema,
+  }),
+  output: PersonSchema,
+});
+
+export const listPeopleContract = defineContract("listPeople", {
+  annotations: { idempotent: true, readOnly: true },
+  description: "List the people who have an account in this workspace",
+  failure: VaultUnavailable,
+  http: { method: "GET", path: "/people" },
+  input: Schema.Struct({}),
+  output: Schema.Struct({ people: Schema.Array(PersonSchema) }),
+});
+
+export const removePersonContract = defineContract("removePerson", {
+  annotations: { destructive: true, idempotent: true },
+  description:
+    "Remove a person's account and sign them out everywhere. Their devices stop working; their notes stay in the vault for admins.",
+  failure: Schema.Union([CannotRemoveYourself, VaultUnavailable]),
+  http: { method: "DELETE", path: "/people/:personId" },
+  input: Schema.Struct({ personId: PersonIdSchema }),
+  needsApproval: true,
+  output: Schema.Struct({ removed: Schema.Boolean }),
+});
+
+export const setNoteVisibilityContract = defineContract("setNoteVisibility", {
+  annotations: { idempotent: true },
+  description:
+    "Make a note readable by everyone in the workspace, or private to the person who recorded it. Only that person can change it.",
+  failure: Schema.Union([NoteNotFound, VaultUnavailable]),
+  http: { method: "PUT", path: "/notes/:noteId/visibility" },
+  input: Schema.Struct({ noteId: NoteIdSchema, visibility: VisibilitySchema }),
+  output: NoteSchema,
+});
+
+export const issuePasswordResetContract = defineContract("issuePasswordReset", {
+  description:
+    "Create a one-time link, valid for 24 hours, that lets a person choose a new password. Using it signs them out everywhere.",
+  failure: Schema.Union([PersonNotFound, VaultUnavailable]),
+  http: { method: "POST", path: "/people/:personId/password-reset" },
+  input: Schema.Struct({ personId: PersonIdSchema }),
+  needsApproval: true,
+  output: Schema.Struct({
+    expiresAt: EpochMillis,
+    path: Schema.String,
+    token: InvitationTokenSchema,
+  }),
+});
+
+export const resetPasswordContract = defineContract("resetPassword", {
+  description:
+    "Choose a new password with a reset link. Every existing session of that person ends.",
+  failure: Schema.Union([PasswordResetNotFound, VaultUnavailable]),
+  http: { method: "POST", path: "/password-resets/accept" },
+  input: Schema.Struct({
+    password: PasswordSchema,
+    token: InvitationTokenSchema,
+  }),
+  output: PersonSchema,
 });

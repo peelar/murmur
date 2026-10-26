@@ -1,8 +1,13 @@
 import { toCommand } from "@murmur/capability";
-import { CurrentWorkspace, NoteProcessor } from "@murmur/core";
-import { Console, Effect, Layer } from "effect";
+import {
+  CurrentWorkspace,
+  ensureSetupInvitation,
+  NoteProcessor,
+} from "@murmur/core";
+import { Console, Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { BrowserConfig } from "./browser-auth.js";
 import {
   commandCapabilities,
   http,
@@ -30,7 +35,7 @@ const serveCommand = Command.make(
     host: Flag.String("host").pipe(
       Flag.withDefault(LOOPBACK_HOST),
       Flag.withDescription(
-        "Interface to bind. Every request needs a device token, so 0.0.0.0 is safe on a trusted network behind TLS"
+        "Interface to bind. Every request needs a device token or a signed-in session, so 0.0.0.0 is safe on a trusted network behind TLS"
       )
     ),
     port: Flag.Int("port").pipe(
@@ -50,8 +55,24 @@ const serveCommand = Command.make(
         `murmur: serving workspace ${workspace} on ${host}:${port}; resumed ${resumed} unfinished notes`
       );
 
+      const setup = yield* ensureSetupInvitation(workspace).pipe(Effect.orDie);
+
+      if (Option.isSome(setup)) {
+        const browser = yield* BrowserConfig;
+
+        const base = Option.match(browser.publicUrl, {
+          onNone: () =>
+            `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`,
+          onSome: (url) => url.origin,
+        });
+
+        yield* Console.error(
+          `murmur: no accounts yet. Open ${base}${setup.value.path} within 24 hours to create the admin account. Restarting the server replaces this link.`
+        );
+      }
+
       return yield* Layer.launch(webServer(port, host));
-    })
+    }).pipe(Effect.provide(BrowserConfig.layer))
 ).pipe(
   Command.withDescription(
     "Serve the REST API, /openapi.json, and /docs until interrupted"

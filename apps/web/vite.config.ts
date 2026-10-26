@@ -4,11 +4,10 @@ import type { ProxyOptions } from "vite";
 
 const remote = process.env.MURMUR_WEB_URL ?? "";
 
-const browserProxy: ProxyOptions =
+const serverProxy: ProxyOptions =
   remote === ""
     ? {
         changeOrigin: false,
-        headers: { "tailscale-user-login": "dev@localhost" },
         target: "http://127.0.0.1:3000",
       }
     : {
@@ -41,7 +40,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/browser": browserProxy,
+      "/api/auth": serverProxy,
+      "/browser": serverProxy,
     },
   },
 });
