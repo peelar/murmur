@@ -63,3 +63,5 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 ## murmur capability changes
 
 D-4 extends the inherited capability contracts and HTTP projection with raw audio request and response bodies. CLI and MCP retain the same capability inputs and outputs. The changes and their rationale are recorded in [.brain/decisions.md](./.brain/decisions.md#d-4-raw-audio-bodies-are-a-capability-projection-feature).
+
+D-53 splits the inherited `toHttpApi` into `defineHttpApi`, a handler-free definition a browser client can import, and `implementHttpApi`, which binds capabilities to it. `toHttpApi` keeps its signature and composes the two. See [.brain/decisions.md](./.brain/decisions.md#d-53-the-browser-apis-are-defined-with-the-contracts-and-implemented-by-the-server).

@@ -95,6 +95,9 @@ export { ConfigService } from "./config-service.js";
 export {
   CaptureResult,
   acceptInvitationContract,
+  adminApi,
+  browserApi,
+  invitationApi,
   captureNoteContract,
   invitePersonContract,
   issuePasswordResetContract,

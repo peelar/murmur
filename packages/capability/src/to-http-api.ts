@@ -1,96 +1,52 @@
 // @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off missingEffectContext:off -- See to-toolkit.ts: a projection over a heterogeneous list erases error and requirement types at the boundary and recovers them for callers.
-import { Data, Effect, Layer, Predicate, Schema, SchemaAST } from "effect";
+import { Data, Effect, Layer, Schema } from "effect";
 import type { Context, JsonSchema } from "effect";
 import { HttpServerRequest } from "effect/http";
 import type { HttpServerResponse } from "effect/http";
 import {
-  HttpApi,
   HttpApiBuilder,
-  HttpApiEndpoint,
   HttpApiError,
-  HttpApiGroup,
   HttpApiMiddleware,
-  HttpApiSchema,
   OpenApi,
 } from "effect/http-api";
+import type { HttpApi, HttpApiGroup } from "effect/http-api";
 
-import { ApprovalDenied } from "./approval.js";
 import { failureSchemaOf } from "./contract.js";
+import type { AnyCapability, AnyContract } from "./contract.js";
+import {
+  BODY_METHODS,
+  GROUP,
+  projectHttpApiDefinition,
+  pathParamNames,
+} from "./http-api-definition.js";
 import type {
-  AnyCapability,
-  AnyContract,
-  FailureOf,
-  HttpMethod,
-  HttpRoute,
-  HttpRouteOf,
-  InputOf,
-  InputSchema,
-  NameOf,
-  OutputOf,
-  PathParamNames,
-  PlainSchema,
-  RawBodyFieldOf,
-} from "./contract.js";
+  AnyHttpApiDefinition,
+  AnyHttpGuard,
+  ApiOf,
+  GroupOf,
+  GuardMiddlewareOf,
+  HttpApiDefinition,
+  MiddlewareKey,
+  ProvideMiddleware,
+} from "./http-api-definition.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
 import type { RequirementsOf } from "./to-toolkit.js";
 
-export const GROUP = "capabilities";
-
-// SAFETY: `HttpApiEndpoint.post` checks at the type level that the error schema is not a streaming schema, through a non-exported conditional type that a generic `Failure` cannot satisfy. A plain schema is never a stream, so the runtime call goes through this loosely typed alias and `EndpointOf` names the precise endpoint type separately.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-const post = HttpApiEndpoint.post as unknown as (
-  name: string,
-  path: `/${string}`,
-  options: {
-    readonly error: Schema.Top | readonly Schema.Top[];
-    readonly payload: InputSchema;
-    readonly success: PlainSchema;
-  }
-) => HttpApiEndpoint.Constraint;
-
-// SAFETY: as for `post`: `HttpApiEndpoint.make(method)` rejects a generic error schema only through its non-exported stream check, and `RoutedEndpointOf` names the precise endpoint type separately.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-const route = HttpApiEndpoint.make as unknown as (method: HttpMethod) => (
-  name: string,
-  path: `/${string}`,
-  options: {
-    readonly error: Schema.Top | readonly Schema.Top[];
-    readonly params?: Schema.Top | undefined;
-    readonly payload?: Schema.Top | undefined;
-    readonly query?: Schema.Top | undefined;
-    readonly success: PlainSchema;
-  }
-) => HttpApiEndpoint.Constraint;
-
-const BODY_METHODS: ReadonlySet<HttpMethod> = new Set(["PATCH", "POST", "PUT"]);
-
-type BodyMethod = "PATCH" | "POST" | "PUT";
-
-const pathParamNames = (path: string): readonly string[] =>
-  path
-    .split("/")
-    .filter((segment) => segment.startsWith(":"))
-    .map((segment) => segment.slice(1));
-
-const DEFAULT_FAILURE_STATUS = 422;
-
-const withFailureStatus = (failure: Schema.Top): Schema.Top =>
-  failure.ast.annotations?.httpApiStatus === undefined
-    ? failure.annotate({ httpApiStatus: DEFAULT_FAILURE_STATUS })
-    : failure;
-
-const membersOf = (failure: Schema.Top): readonly Schema.Top[] => {
-  if (
-    !SchemaAST.isUnion(failure.ast) ||
-    failure.ast.annotations?.httpApiStatus !== undefined ||
-    !Predicate.hasProperty(failure, "members") ||
-    !Array.isArray(failure.members)
-  ) {
-    return [failure];
-  }
-
-  return failure.members.filter((member) => Schema.isSchema(member));
-};
+export {
+  GROUP,
+  defineHttpApi,
+  type AnyHttpApiDefinition,
+  type AnyHttpGuard,
+  type ApiOf,
+  type EndpointOf,
+  type EndpointsOf,
+  type GroupOf,
+  type GuardMiddlewareOf,
+  type HttpApiDefinition,
+  type HttpApiDefinitionOptions,
+  type HttpGuard,
+  type ProvideMiddleware,
+} from "./http-api-definition.js";
 
 class UndeclaredFailure extends Data.TaggedError("UndeclaredFailure")<{
   readonly cause: unknown;
@@ -113,122 +69,6 @@ const declaredFailuresOnly = (contract: AnyContract) => {
     );
 };
 
-const httpFailure = (contract: AnyContract): readonly Schema.Top[] => [
-  ...membersOf(contract.failure).map(withFailureStatus),
-  ...(contract.needsApproval ? [ApprovalDenied] : []),
-];
-
-type ParamFieldsOf<C, Path extends string> = Pick<
-  InputOf<C>["fields"],
-  PathParamNames<Path> & keyof InputOf<C>["fields"]
->;
-
-type RestFieldsOf<C, Path extends string> = Omit<
-  InputOf<C>["fields"],
-  PathParamNames<Path>
->;
-
-type QueryFieldsOf<C, Route extends HttpRoute> = Omit<
-  InputOf<C>["fields"],
-  PathParamNames<Route["path"]> | RawBodyFieldOf<Route>
->;
-
-type RawBodySchemaOf<
-  C,
-  Route extends HttpRoute,
-> = InputOf<C>["fields"][RawBodyFieldOf<Route> & keyof InputOf<C>["fields"]];
-
-type RoutedEndpointOf<
-  C,
-  Route extends HttpRoute,
-> = HttpApiEndpoint.HttpApiEndpoint<
-  NameOf<C>,
-  Route["method"],
-  Route["path"],
-  [PathParamNames<Route["path"]>] extends [never]
-    ? never
-    : Schema.Struct<ParamFieldsOf<C, Route["path"]>>,
-  [RawBodyFieldOf<Route>] extends [never]
-    ? Route["method"] extends BodyMethod
-      ? never
-      : Schema.Struct<RestFieldsOf<C, Route["path"]>>
-    : Schema.Struct<QueryFieldsOf<C, Route>>,
-  [RawBodyFieldOf<Route>] extends [never]
-    ? Route["method"] extends BodyMethod
-      ? Schema.Struct<RestFieldsOf<C, Route["path"]>>
-      : never
-    : RawBodySchemaOf<C, Route>,
-  never,
-  OutputOf<C>,
-  FailureOf<C> | typeof HttpApiError.BadRequestNoContent
->;
-
-export type EndpointOf<C> =
-  HttpRouteOf<C> extends HttpRoute
-    ? RoutedEndpointOf<C, HttpRouteOf<C>>
-    : PostEndpointOf<C>;
-
-type PostEndpointOf<C> = ReturnType<
-  typeof HttpApiEndpoint.post<
-    NameOf<C>,
-    `/${NameOf<C>}`,
-    never,
-    never,
-    InputOf<C>,
-    never,
-    OutputOf<C>,
-    FailureOf<C> | typeof HttpApiError.BadRequestNoContent
-  >
->;
-
-const groupFor = <
-  const Endpoints extends readonly [
-    HttpApiEndpoint.Constraint,
-    ...HttpApiEndpoint.Constraint[],
-  ],
->(
-  ...endpoints: Endpoints
-) => HttpApiGroup.make(GROUP).add(...endpoints);
-
-const apiFor = <const Id extends string, Group extends HttpApiGroup.Constraint>(
-  id: Id,
-  group: Group
-) =>
-  HttpApi.make(id)
-    .add(group)
-    .annotateMerge(OpenApi.annotations({ title: id }));
-
-export type EndpointsOf<Caps extends readonly AnyCapability[]> = {
-  readonly [K in keyof Caps]: EndpointOf<Caps[K]>;
-};
-
-type UnmiddledGroupOf<Caps extends readonly AnyCapability[]> = ReturnType<
-  typeof groupFor<
-    EndpointsOf<Caps> extends readonly [
-      HttpApiEndpoint.Constraint,
-      ...HttpApiEndpoint.Constraint[],
-    ]
-      ? EndpointsOf<Caps>
-      : never
-  >
->;
-
-export type GroupOf<
-  Caps extends readonly AnyCapability[],
-  Middleware extends HttpApiMiddleware.AnyId = never,
-> = [Middleware] extends [never]
-  ? UnmiddledGroupOf<Caps>
-  : HttpApiGroup.HttpApiGroup<
-      typeof GROUP,
-      HttpApiEndpoint.AddMiddleware<EndpointsOf<Caps>[number], Middleware>
-    >;
-
-export type ApiOf<
-  Id extends string,
-  Caps extends readonly AnyCapability[],
-  Middleware extends HttpApiMiddleware.AnyId = never,
-> = ReturnType<typeof apiFor<Id, GroupOf<Caps, Middleware>>>;
-
 export interface HttpProvide<
   Id,
   Service,
@@ -243,20 +83,6 @@ export interface HttpProvide<
 }
 
 export type AnyHttpProvide = HttpProvide<unknown, unknown, Schema.Top, unknown>;
-
-export interface ProvideMiddleware<
-  Id,
-  Failure extends Schema.Top,
-  Requirements,
-> {
-  readonly "~effect/http-api/HttpApiMiddleware": {
-    readonly clientError: never;
-    readonly error: Failure;
-    readonly provides: Id;
-    readonly requiredForClient: false;
-    readonly requires: Requirements;
-  };
-}
 
 export type MiddlewareOf<Hooks extends readonly AnyHttpProvide[]> =
   Hooks[number] extends infer Hook
@@ -313,68 +139,58 @@ export interface HttpApiProjection<
   readonly openApi: () => OpenApi.OpenAPISpec;
 }
 
-const rawBytes = (contentType: string) =>
-  Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array({ contentType }));
+type GuardRequest = (
+  request: HttpServerRequest.HttpServerRequest
+) => Effect.Effect<unknown, unknown, unknown>;
 
-const requestSchemas = (http: HttpRoute, input: Schema.Top) => {
-  if (http.body !== undefined) {
-    return { payload: rawBytes(http.body.contentType), query: input };
-  }
+interface GuardedService<Service, Failure extends Schema.Top> {
+  readonly failure: Failure;
+  readonly tag: Context.Key<unknown, Service>;
+}
 
-  return BODY_METHODS.has(http.method) ? { payload: input } : { query: input };
+type GuardRequestFor<Guard> =
+  Guard extends GuardedService<infer Service, infer Failure>
+    ? (
+        request: HttpServerRequest.HttpServerRequest
+      ) => Effect.Effect<Service, Failure["Type"], unknown>
+    : never;
+
+export type GuardRequestsFor<Guards extends readonly AnyHttpGuard[]> = {
+  readonly [K in keyof Guards]: GuardRequestFor<Guards[K]>;
 };
 
-const routedEndpoint = (
-  contract: AnyContract,
-  http: HttpRoute,
-  error: readonly Schema.Top[]
-): HttpApiEndpoint.Constraint => {
-  const names = pathParamNames(http.path);
-  const { fields } = contract.input;
+type GuardRequirementsOf<Request> = Request extends (
+  request: never
+) => Effect.Effect<unknown, unknown, infer Requirements>
+  ? Requirements
+  : never;
 
-  for (const name of names) {
-    if (!Object.hasOwn(fields, name)) {
-      throw new Error(
-        `toHttpApi: ${contract.name}'s path ${http.path} names :${name}, which is not an input field`
-      );
-    }
-  }
-
-  const params = Object.fromEntries(
-    Object.entries(fields).filter(([name]) => names.includes(name))
-  );
-
-  const rawField = http.body?.field;
-
-  if (rawField !== undefined && !Object.hasOwn(fields, rawField)) {
-    throw new Error(
-      `toHttpApi: ${contract.name}'s raw body names ${rawField}, which is not an input field`
-    );
-  }
-
-  const input =
-    names.length === 0 && rawField === undefined
-      ? contract.input
-      : Schema.Struct(
-          Object.fromEntries(
-            Object.entries(fields).filter(
-              ([name]) => !names.includes(name) && name !== rawField
-            )
-          )
-        );
-
-  const success =
-    http.response === undefined
-      ? contract.output
-      : rawBytes(http.response.contentType);
-
-  return route(http.method)(contract.name, http.path, {
-    error,
-    params: names.length === 0 ? undefined : Schema.Struct(params),
-    success,
-    ...requestSchemas(http, input),
-  });
+export type ImplementationsOf<Contracts extends readonly AnyContract[]> = {
+  readonly [K in keyof Contracts]: {
+    readonly contract: Contracts[K];
+  };
 };
+
+export interface ImplementedHttpApi<
+  Id extends string,
+  Contracts extends readonly AnyContract[],
+  Guards extends readonly AnyHttpGuard[],
+  Caps extends readonly AnyCapability[],
+  Requirements,
+> {
+  readonly api: ApiOf<Id, Contracts, GuardMiddlewareOf<Guards>>;
+  readonly layer: Layer.Layer<
+    | HttpApiGroup.ToService<Id, GroupOf<Contracts, GuardMiddlewareOf<Guards>>>
+    | GuardMiddlewareOf<Guards>,
+    never,
+    | Exclude<
+        RequirementsOf<Caps>,
+        HttpApiMiddleware.Provides<GuardMiddlewareOf<Guards>>
+      >
+    | Requirements
+  >;
+  readonly openApi: () => OpenApi.OpenAPISpec;
+}
 
 type RequestPart = object | undefined;
 
@@ -420,147 +236,80 @@ const inputOf = (
   );
 };
 
-interface HostMiddleware {
-  readonly key: Context.Key<HttpApiMiddleware.AnyId, unknown>;
-  readonly layer: Layer.Layer<never>;
-}
-
 const REQUEST_REFUSALS: ReadonlySet<HttpApiError.HttpApiSchemaError["kind"]> =
   new Set(["Headers", "Params", "Payload", "Query"]);
 
-const provideMiddleware = (
-  id: string,
-  hook: AnyHttpProvide,
-  index: number
-): HostMiddleware => {
-  const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@murmur/capability/${id}/provide/${String(index)}`,
-    { error: hook.failure }
-  );
-
+const guardLayer = (
+  key: MiddlewareKey,
+  guard: AnyHttpGuard,
+  from: GuardRequest
+): Layer.Layer<never> => {
   const provideFromRequest = (
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, unknown>
   ) =>
     HttpServerRequest.HttpServerRequest.pipe(
-      Effect.flatMap(hook.from),
+      Effect.flatMap(from),
       Effect.flatMap((service) =>
-        Effect.provideService(httpEffect, hook.tag, service)
+        Effect.provideService(httpEffect, guard.tag, service)
       )
     );
 
-  // SAFETY: the hook's requirements are erased to `unknown` here; the builder runs middleware in the group layer's context, which `HttpApiProjection["layer"]` requires to hold them.
+  // SAFETY: the guard's requirements are erased to `unknown` here; the builder runs middleware in the group layer's context, which the projected layer type requires to hold them.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const layer = Layer.succeed(key, provideFromRequest as never);
-
-  // SAFETY: the key is the middleware service this layer builds; its phantom identity and the hook's erased requirements are recovered for callers by `MiddlewareOf`.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-  return { key, layer } as unknown as HostMiddleware;
+  return Layer.succeed(key, provideFromRequest as never);
 };
 
-const refusalMiddleware = (
-  id: string,
+const refusalLayer = (
+  key: MiddlewareKey,
   render: (
     refusal: HttpApiError.HttpApiSchemaError
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
-): HostMiddleware => {
-  const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@murmur/capability/${id}/decode-refusal`
+): Layer.Layer<never> =>
+  HttpApiMiddleware.layerSchemaErrorTransform(
+    // SAFETY: the definition built this key with `HttpApiMiddleware.Service` and erased its phantom identity to share it as a plain key.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    key as never,
+    (refusal) =>
+      REQUEST_REFUSALS.has(refusal.kind)
+        ? render(refusal)
+        : Effect.fail(refusal)
   );
 
-  const layer = HttpApiMiddleware.layerSchemaErrorTransform(key, (refusal) =>
-    REQUEST_REFUSALS.has(refusal.kind) ? render(refusal) : Effect.fail(refusal)
-  );
+type Refusal =
+  | ((
+      refusal: HttpApiError.HttpApiSchemaError
+    ) => Effect.Effect<HttpServerResponse.HttpServerResponse>)
+  | undefined;
 
-  // SAFETY: as for `provideMiddleware`: the key is the middleware service this layer builds.
+const implementDefinition = (
+  definition: AnyHttpApiDefinition,
+  capabilities: readonly AnyCapability[],
+  froms: readonly GuardRequest[],
+  decodeRefusal?: Refusal
+) => {
+  const { contracts, guards, middleware } = definition;
+
+  // SAFETY: the definition's `api` is the runtime `HttpApi` its contracts project to; its precise type only matters to callers.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-  return { key, layer } as unknown as HostMiddleware;
-};
-
-const withMiddleware = (
-  group: HttpApiGroup.Constraint,
-  middleware: readonly HostMiddleware[]
-): HttpApiGroup.Constraint => {
-  const [next, ...others] = middleware;
-
-  if (next === undefined) {
-    return group;
-  }
-
-  // SAFETY: every group here comes from `groupFor`, an `HttpApiGroup`; `middleware` changes only each endpoint's middleware services, which `GroupOf` recomputes for callers from the same hooks.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const httpGroup = group as HttpApiGroup.Top;
-
-  return withMiddleware(httpGroup.middleware(next.key), others);
-};
-
-const withPrefix = <Id extends string>(
-  api: HttpApi.HttpApi<Id, HttpApiGroup.Constraint>,
-  prefix: `/${string}` | undefined
-): HttpApi.HttpApi<Id, HttpApiGroup.Constraint> => {
-  if (prefix === undefined) {
-    return api;
-  }
-
-  // SAFETY: prefixing changes endpoint paths only; the builder and OpenAPI read the prefixed paths at runtime.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-  return api.prefix(prefix) as unknown as HttpApi.HttpApi<
-    Id,
+  const api = definition.api as unknown as HttpApi.HttpApi<
+    string,
     HttpApiGroup.Constraint
   >;
-};
 
-export const toHttpApi = <
-  const Id extends string,
-  const Caps extends readonly [AnyCapability, ...AnyCapability[]],
-  const Hooks extends readonly AnyHttpProvide[] = readonly [],
->(
-  id: Id,
-  capabilities: Caps,
-  options?: HttpApiProjectionOptions<Hooks> & {
-    readonly provide?: CheckedHooks<Hooks> | undefined;
-  }
-): HttpApiProjection<Id, Caps, MiddlewareOf<Hooks>> => {
-  const hostErrors = options?.errors ?? [];
-
-  const endpoints = capabilities.map(({ contract }) => {
-    const error = [
-      HttpApiError.BadRequestNoContent,
-      ...httpFailure(contract),
-      ...hostErrors,
-    ];
-
-    return contract.http === undefined
-      ? post(contract.name, `/${contract.name}`, {
-          error,
-          payload: contract.input,
-          success: contract.output,
-        })
-      : routedEndpoint(contract, contract.http, error);
-  });
-
-  const [first, ...rest] = endpoints;
-
-  if (first === undefined) {
-    throw new Error("toHttpApi needs at least one capability");
+  if (
+    capabilities.length !== contracts.length ||
+    capabilities.some(({ contract }, index) => contract !== contracts[index])
+  ) {
+    throw new Error(
+      `implementHttpApi: ${api.identifier} defines ${contracts.map(({ name }) => name).join(", ")}, but the capabilities implement ${capabilities.map(({ contract }) => contract.name).join(", ")}`
+    );
   }
 
-  const middleware = [
-    ...(options?.provide ?? []).map((hook, index) =>
-      provideMiddleware(id, hook, index)
-    ),
-    ...(options?.decodeRefusal === undefined
-      ? []
-      : [refusalMiddleware(id, options.decodeRefusal)]),
-  ];
-
-  const projectedApi = withPrefix(
-    apiFor(id, withMiddleware(groupFor(first, ...rest), middleware)),
-    options?.prefix
-  );
-
-  // SAFETY: prefixing changes endpoint paths but not the API id, group id, schemas, or handler service. Keep the stable public type while preserving that runtime path transformation for HttpApiBuilder and OpenAPI.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-  const api = projectedApi as unknown as ApiOf<Id, Caps, MiddlewareOf<Hooks>>;
+  if (froms.length !== guards.length) {
+    throw new Error(
+      `implementHttpApi: ${api.identifier} declares ${String(guards.length)} guards, but ${String(froms.length)} provide functions were given`
+    );
+  }
 
   const implementations: Record<
     string,
@@ -568,16 +317,16 @@ export const toHttpApi = <
       readonly params?: RequestPart;
       readonly payload?: RequestPart;
       readonly query?: RequestPart;
-    }) => Effect.Effect<unknown, unknown, RequirementsOf<Caps>>
+    }) => Effect.Effect<unknown, unknown, unknown>
   > = {};
 
   for (const capability of capabilities) {
-    // SAFETY: `Any` erased this capability's requirements to `unknown`; they are a subset of `RequirementsOf<Caps>`. HttpApi decodes the payload.
+    // SAFETY: `Any` erased this capability's requirements to `unknown`; the projected layer type recovers them from the capability list. HttpApi decodes the payload.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const run = capability.handler as (
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       input: unknown
-    ) => Effect.Effect<unknown, unknown, RequirementsOf<Caps>>;
+    ) => Effect.Effect<unknown, unknown, unknown>;
 
     const failureGuard =
       capability.contract.http === undefined
@@ -591,41 +340,44 @@ export const toHttpApi = <
   }
 
   // SAFETY: `handleAll` wants a record keyed by the group's endpoint identifiers with each handler typed to its endpoint; that is what `implementations` is at runtime, but a loop cannot say so. `never` is accepted by every parameter type, so the call stays checked on its return side.
-  const built = HttpApiBuilder.group(projectedApi, GROUP, (handlers) =>
+  const built = HttpApiBuilder.group(api, GROUP, (handlers) =>
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     handlers.handleAll(implementations as never)
   );
 
-  const [firstMiddleware, ...otherMiddleware] = middleware;
+  const guardLayers = guards.map((guard, index) => {
+    const key = middleware.guards[index];
+    const from = froms[index];
 
-  const withHostMiddleware =
+    if (key === undefined || from === undefined) {
+      throw new Error(
+        `implementHttpApi: ${api.identifier} has no middleware for guard ${String(index)}`
+      );
+    }
+
+    return guardLayer(key, guard, from);
+  });
+
+  const middlewareLayers =
+    middleware.refusal === undefined || decodeRefusal === undefined
+      ? guardLayers
+      : [...guardLayers, refusalLayer(middleware.refusal, decodeRefusal)];
+
+  const [firstMiddleware, ...otherMiddleware] = middlewareLayers;
+
+  const layer =
     firstMiddleware === undefined
       ? built
       : Layer.provideMerge(
           built,
-          Layer.mergeAll(
-            firstMiddleware.layer,
-            ...otherMiddleware.map(
-              ({ layer: middlewareLayer }) => middlewareLayer
-            )
-          )
+          Layer.mergeAll(firstMiddleware, ...otherMiddleware)
         );
-
-  // SAFETY: `withHostMiddleware` is the layer for exactly the group `api` names, plus the middleware services the hooks build, which is what `HttpApiProjection["layer"]` spells out.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
-  const layer = withHostMiddleware as unknown as HttpApiProjection<
-    Id,
-    Caps,
-    MiddlewareOf<Hooks>
-  >["layer"];
 
   const emptyInputsByOperationId: ReadonlyMap<string, JsonSchema.JsonSchema> =
     new Map(
-      capabilities
-        .filter(
-          ({ contract }) => Object.keys(contract.input.fields).length === 0
-        )
-        .map(({ contract }) => [
+      contracts
+        .filter((contract) => Object.keys(contract.input.fields).length === 0)
+        .map((contract) => [
           `${GROUP}.${contract.name}`,
           inputJsonSchemaOf(contract.input),
         ])
@@ -681,5 +433,83 @@ export const toHttpApi = <
     return { ...document, paths };
   };
 
-  return { api, layer, openApi };
+  return { api: definition.api, layer, openApi };
+};
+
+export const implementHttpApi = <
+  const Id extends string,
+  const Contracts extends readonly AnyContract[],
+  const Guards extends readonly AnyHttpGuard[],
+  const Caps extends readonly AnyCapability[],
+  const Requests extends readonly GuardRequest[] = readonly [],
+>(
+  definition: HttpApiDefinition<Id, Contracts, Guards>,
+  capabilities: Caps & ImplementationsOf<Contracts>,
+  options?: {
+    readonly provide?: (Requests & GuardRequestsFor<Guards>) | undefined;
+  }
+): ImplementedHttpApi<
+  Id,
+  Contracts,
+  Guards,
+  Caps,
+  GuardRequirementsOf<Requests[number]>
+> => {
+  const implemented = implementDefinition(
+    // SAFETY: `HttpApiDefinition` is the precise form of `AnyHttpApiDefinition`; only its type parameters differ.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
+    definition as unknown as AnyHttpApiDefinition,
+    capabilities,
+    options?.provide ?? []
+  );
+
+  // SAFETY: `implementDefinition` builds the group layer for exactly the definition's API, plus one middleware service per guard, which is what `ImplementedHttpApi["layer"]` spells out.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
+  return implemented as unknown as ImplementedHttpApi<
+    Id,
+    Contracts,
+    Guards,
+    Caps,
+    GuardRequirementsOf<Requests[number]>
+  >;
+};
+
+export const toHttpApi = <
+  const Id extends string,
+  const Caps extends readonly [AnyCapability, ...AnyCapability[]],
+  const Hooks extends readonly AnyHttpProvide[] = readonly [],
+>(
+  id: Id,
+  capabilities: Caps,
+  options?: HttpApiProjectionOptions<Hooks> & {
+    readonly provide?: CheckedHooks<Hooks> | undefined;
+  }
+): HttpApiProjection<Id, Caps, MiddlewareOf<Hooks>> => {
+  const hooks: readonly AnyHttpProvide[] = options?.provide ?? [];
+
+  const definition = projectHttpApiDefinition(
+    id,
+    capabilities.map(({ contract }) => contract),
+    {
+      errors: options?.errors,
+      guards: hooks.map(({ failure, tag }) => ({ failure, tag })),
+      prefix: options?.prefix,
+    },
+    options?.decodeRefusal !== undefined
+  );
+
+  const implemented = implementDefinition(
+    definition,
+    capabilities,
+    hooks.map(({ from }) => from),
+    options?.decodeRefusal
+  );
+
+  // SAFETY: the API and layer come from exactly these capabilities and hooks; `HttpApiProjection` names them precisely for callers.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions
+  return implemented as unknown as HttpApiProjection<
+    Id,
+    Caps,
+    MiddlewareOf<Hooks>
+  >;
 };

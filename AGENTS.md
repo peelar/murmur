@@ -26,7 +26,7 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 
 | Package | Path | Role |
 | --- | --- | --- |
-| `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream) |
+| `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
 | `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
 | `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |

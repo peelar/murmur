@@ -46,7 +46,18 @@ export { toCommand, type ToCommandOptions } from "./to-command.js";
 
 export {
   GROUP as HTTP_API_GROUP,
+  defineHttpApi,
+  implementHttpApi,
   toHttpApi,
+  type AnyHttpApiDefinition,
+  type AnyHttpGuard,
+  type GuardMiddlewareOf,
+  type GuardRequestsFor,
+  type HttpApiDefinition,
+  type HttpApiDefinitionOptions,
+  type HttpGuard,
+  type ImplementationsOf,
+  type ImplementedHttpApi,
   type HttpApiProjection,
   type HttpApiProjectionOptions,
   type AnyHttpProvide,

@@ -48,6 +48,11 @@
       "types": "./src/http-api.ts",
       "import": "./dist/http-api.js",
       "default": "./dist/http-api.js"
+    },
+    "./http-api-definition": {
+      "types": "./src/http-api-definition.ts",
+      "import": "./dist/http-api-definition.js",
+      "default": "./dist/http-api-definition.js"
     }
   },
   "scripts": {

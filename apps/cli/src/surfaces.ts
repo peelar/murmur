@@ -2,12 +2,19 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import { Approval, toHttpApi, toToolkit } from "@murmur/capability";
 import {
+  Approval,
+  implementHttpApi,
+  toHttpApi,
+  toToolkit,
+} from "@murmur/capability";
+import {
+  adminApi,
   authenticateBearer,
+  browserApi,
   browserCapabilities,
   CurrentWorkspace,
-  ForbiddenResponse,
+  invitationApi,
   invitationCapabilities,
   noteCapabilities,
   workspaceAdminCapabilities,
@@ -43,41 +50,20 @@ export const http = toHttpApi("Murmur", noteCapabilities, {
   provide: [deviceAuth],
 });
 
-export const browserHttp = toHttpApi("MurmurBrowser", browserCapabilities, {
-  prefix: "/browser",
-  provide: [
-    {
-      failure: UnauthenticatedResponse,
-      from: authenticateBrowser,
-      tag: CurrentWorkspace,
-    },
-  ],
+export const browserHttp = implementHttpApi(browserApi, browserCapabilities, {
+  provide: [authenticateBrowser],
 });
 
-export const adminHttp = toHttpApi("MurmurAdmin", workspaceAdminCapabilities, {
-  prefix: "/browser/admin",
-  provide: [
-    {
-      failure: ForbiddenResponse,
-      from: authenticateAdmin,
-      tag: CurrentWorkspace,
-    },
-  ],
-});
+export const adminHttp = implementHttpApi(
+  adminApi,
+  workspaceAdminCapabilities,
+  { provide: [authenticateAdmin] }
+);
 
-export const invitationHttp = toHttpApi(
-  "MurmurInvitations",
+export const invitationHttp = implementHttpApi(
+  invitationApi,
   invitationCapabilities,
-  {
-    prefix: "/browser/welcome",
-    provide: [
-      {
-        failure: UnauthenticatedResponse,
-        from: invitationGuest,
-        tag: CurrentWorkspace,
-      },
-    ],
-  }
+  { provide: [invitationGuest] }
 );
 
 export const tools = toToolkit(noteCapabilities);

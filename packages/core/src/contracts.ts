@@ -1,4 +1,5 @@
 import { defineContract } from "@murmur/capability/contract";
+import { defineHttpApi } from "@murmur/capability/http-api-definition";
 import { Schema } from "effect";
 
 import { ArchiveUnavailable } from "./archive-unavailable.js";
@@ -7,6 +8,7 @@ import { CannotRemoveYourself } from "./cannot-remove-yourself.js";
 import { DeviceIdSchema, DeviceNameSchema, DeviceSchema } from "./device.js";
 import { EmailTaken } from "./email-taken.js";
 import { EmptyAudio } from "./empty-audio.js";
+import { ForbiddenResponse } from "./forbidden.js";
 import { InvitationEmailMismatch } from "./invitation-email-mismatch.js";
 import { InvitationNotFound } from "./invitation-not-found.js";
 import { NoteNotFound } from "./note-not-found.js";
@@ -33,7 +35,9 @@ import {
 } from "./person.js";
 import { ProcessingFailed } from "./processing-failed.js";
 import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
+import { UnauthenticatedResponse } from "./unauthenticated.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
+import { CurrentWorkspace } from "./workspace.js";
 
 export const CaptureResult = Schema.Struct({
   duplicate: Schema.Boolean,
@@ -286,3 +290,48 @@ export const resetPasswordContract = defineContract("resetPassword", {
   }),
   output: PersonSchema,
 });
+
+export const browserApi = defineHttpApi(
+  "MurmurBrowser",
+  [
+    captureNoteContract,
+    getNoteContract,
+    getNoteAudioContract,
+    listNotesContract,
+    listTaxonomyContract,
+    searchNotesContract,
+    deleteNoteContract,
+    setNoteVisibilityContract,
+    issueDeviceTokenContract,
+    listDevicesContract,
+    revokeDeviceContract,
+  ],
+  {
+    guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
+    prefix: "/browser",
+  }
+);
+
+export const adminApi = defineHttpApi(
+  "MurmurAdmin",
+  [
+    invitePersonContract,
+    issuePasswordResetContract,
+    listPeopleContract,
+    removePersonContract,
+    setTaxonomyContract,
+  ],
+  {
+    guards: [{ failure: ForbiddenResponse, tag: CurrentWorkspace }],
+    prefix: "/browser/admin",
+  }
+);
+
+export const invitationApi = defineHttpApi(
+  "MurmurInvitations",
+  [acceptInvitationContract, resetPasswordContract],
+  {
+    guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
+    prefix: "/browser/welcome",
+  }
+);
