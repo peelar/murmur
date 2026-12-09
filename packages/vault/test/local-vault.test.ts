@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { NodeCrypto, NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import {
   DeviceIdSchema,
@@ -16,8 +16,9 @@ import type {
   PersonId,
   Visibility,
 } from "@murmur/core";
-import { Crypto, Effect, FileSystem, Option, Redacted, Schema } from "effect";
+import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
+import { SecureRandom } from "effect/crypto";
 
 import { localVaultLayer } from "../src/index.js";
 
@@ -43,15 +44,15 @@ const makeCapture = Effect.fn("makeCapture")(function* makeCapture(
   ownerId: PersonId | null = null,
   visibility: Visibility = "workspace"
 ) {
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
-  const id = yield* crypto.randomUUIDv7.pipe(
-    Effect.flatMap(Schema.decodeEffect(NoteIdSchema))
-  );
+  const id = yield* random
+    .uuidV7()
+    .pipe(Effect.flatMap(Schema.decodeEffect(NoteIdSchema)));
 
-  const idempotencyKey = yield* crypto.randomUUIDv4.pipe(
-    Effect.flatMap(Schema.decodeEffect(IdempotencyKeySchema))
-  );
+  const idempotencyKey = yield* random
+    .uuidV4()
+    .pipe(Effect.flatMap(Schema.decodeEffect(IdempotencyKeySchema)));
 
   return {
     audioKey: `audio/${id}.wav`,
@@ -131,7 +132,13 @@ interface Ordered {
 const newestFirst = (left: Ordered, right: Ordered) =>
   right.receivedAt - left.receivedAt || (right.id > left.id ? 1 : -1);
 
-it.layer(NodeServices.layer)("local SQLite vault", (test) => {
+it.layer(
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layerDigest,
+    NodeCrypto.layerSecureRandom
+  )
+)("local SQLite vault", (test) => {
   describe("captures", () => {
     test.effect("replaying an idempotency key writes nothing", () =>
       inTempVault((directory) =>
@@ -210,11 +217,11 @@ it.layer(NodeServices.layer)("local SQLite vault", (test) => {
         inTempVault((directory) =>
           Effect.gen(function* deviceAndDuration() {
             const vault = yield* Vault;
-            const crypto = yield* Crypto.Crypto;
+            const random = yield* SecureRandom.SecureRandom;
 
-            const deviceId = yield* crypto.randomUUIDv7.pipe(
-              Effect.flatMap(Schema.decodeEffect(DeviceIdSchema))
-            );
+            const deviceId = yield* random
+              .uuidV7()
+              .pipe(Effect.flatMap(Schema.decodeEffect(DeviceIdSchema)));
 
             yield* vault.registerDevice(primary, {
               createdAt: 500,

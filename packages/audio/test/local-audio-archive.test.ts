@@ -1,7 +1,7 @@
-import { NodeServices } from "@effect/platform-node";
+import { NodeCrypto, NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { AudioArchive, WorkspaceIdSchema, NoteIdSchema } from "@murmur/core";
-import { Effect, FileSystem, Schema } from "effect";
+import { Effect, FileSystem, Layer, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
 import { localAudioArchiveLayer } from "../src/index.js";
@@ -21,7 +21,13 @@ const Recording = Schema.Struct({
 const emptySha256 =
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-it.layer(NodeServices.layer)("local audio archive", (test) => {
+it.layer(
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layerDigest,
+    NodeCrypto.layerSecureRandom
+  )
+)("local audio archive", (test) => {
   test.effect.prop(
     "returns exactly the bytes it stored",
     { recording: Arbitrary.schema(Recording) },

@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { NodeCrypto, NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import {
   InvitationIdSchema,
@@ -7,7 +7,8 @@ import {
   WorkspaceIdSchema,
 } from "@murmur/core";
 import type { Role } from "@murmur/core";
-import { Crypto, Effect, FileSystem, Option, Redacted, Schema } from "effect";
+import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { localVaultLayer, WorkspaceAuth } from "../src/index.js";
 
@@ -46,13 +47,13 @@ const invite = Effect.fn("invite")(function* invite(
   options: { readonly email?: string; readonly expiresAt?: number } = {}
 ) {
   const people = yield* People;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
-  const id = yield* crypto.randomUUIDv7.pipe(
-    Effect.flatMap(Schema.decodeEffect(InvitationIdSchema))
-  );
+  const id = yield* random
+    .uuidV7()
+    .pipe(Effect.flatMap(Schema.decodeEffect(InvitationIdSchema)));
 
-  const token = (yield* crypto.randomUUIDv4).replaceAll("-", "").repeat(2);
+  const token = (yield* random.uuidV4()).replaceAll("-", "").repeat(2);
   const tokenSha256 = yield* sha256Hex(new TextEncoder().encode(token));
 
   yield* people.invite(workspace, {
@@ -101,7 +102,13 @@ const cookieOf = (response: Response) =>
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
 
-it.layer(NodeServices.layer)("workspace people", (test) => {
+it.layer(
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layerDigest,
+    NodeCrypto.layerSecureRandom
+  )
+)("workspace people", (test) => {
   describe("invitations", () => {
     test.effect("create one account and cannot be replayed", () =>
       inTempVault(
@@ -226,7 +233,7 @@ it.layer(NodeServices.layer)("workspace people", (test) => {
         inTempVault(
           Effect.gen(function* reset() {
             const people = yield* People;
-            const crypto = yield* Crypto.Crypto;
+            const random = yield* SecureRandom.SecureRandom;
 
             const person = yield* accept(
               yield* invite("member"),
@@ -244,9 +251,9 @@ it.layer(NodeServices.layer)("workspace people", (test) => {
             yield* people.issueReset(workspace, {
               createdAt: NOW - 1000,
               expiresAt: NOW + 60_000,
-              id: yield* crypto.randomUUIDv7.pipe(
-                Effect.flatMap(Schema.decodeEffect(InvitationIdSchema))
-              ),
+              id: yield* random
+                .uuidV7()
+                .pipe(Effect.flatMap(Schema.decodeEffect(InvitationIdSchema))),
               personId: person.id,
               tokenSha256,
             });

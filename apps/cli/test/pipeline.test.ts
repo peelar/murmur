@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { localAudioArchiveLayer } from "@murmur/audio";
 import { Approval } from "@murmur/capability";
@@ -36,6 +35,7 @@ import {
   Schema,
 } from "effect";
 
+import { nodePlatform } from "../src/node-platform.js";
 import { testAuth } from "./fixtures.js";
 
 const workspace = Schema.decodeSync(WorkspaceIdSchema)("pipeline");
@@ -109,7 +109,7 @@ const vaultFor = (
         Layer.provideMerge(Layer.succeed(CurrentWorkspace, operator(workspace)))
       );
     })
-  ).pipe(Layer.provideMerge(NodeServices.layer));
+  ).pipe(Layer.provideMerge(nodePlatform));
 
 const capture = captureNote.handler({
   audio: wav,

@@ -412,3 +412,12 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Decision: self-hosters for a household have no SMTP, so there is no "forgot password" email. An admin presses "Reset password" next to a person in Settings (or runs `murmur issuePasswordReset --personId <id>`), which stores the SHA-256 of a 256-bit secret in `password_resets` for 24 hours and returns `/#/reset/<secret>`. `resetPassword` claims the row, replaces the credential's hash, and deletes every session of that person in one transaction; a link works once. Same shape as Immich's admin reset and Nextcloud's `occ user:resetpassword`.
 - The admin can reset their own password the same way; a locked-out sole admin uses the CLI on the server.
 - Reverse when: SMTP becomes an optional setting, at which point add Better Auth's email reset beside this.
+
+## D-51 Move to Effect 4.2.1 and Alchemy 2.0.0-beta.88
+
+- Status: accepted, requested by owner (2026-12-09); needed for Effect UI, which ships in `effect` from 4.2.0.
+- Decision: pin `effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`, and `@effect/vitest` at `4.2.1`. Alchemy `2.0.0-beta.83` imports the removed `effect/Crypto`, so it moves to `2.0.0-beta.88`, which targets Effect `~4.2.0`; its Cloudflare module is now the separate `@alchemy.run/cloudflare` package at the same version. `@effect/tsgo`, XState, and `@xstate/effect` keep their pins: their ranges accept 4.2.
+- Effect 4.2 replaced the `Crypto` service with `effect/crypto`. Hashing uses `Digest` and ids and secrets use `SecureRandom`. Both now need a layer: `apps/cli/src/node-platform.ts` merges `NodeServices` with `NodeCrypto.layerDigest` and `NodeCrypto.layerSecureRandom` for the composition root and its tests.
+- Effect 4.2 marks `@effect/vitest`, `FileSystem`, `Path`, `Terminal`, the Node platform layers, and the SQLite client as unstable. Each package's `tsconfig.json` allows exactly the modules it uses; `tsconfig.base.json` is unchanged.
+- Not checked: `pnpm infra:plan` against a Cloudflare account. The Stack is still empty and typechecks.
+- Reverse when: never as a downgrade; later Effect bumps replace these pins.

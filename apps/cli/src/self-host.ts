@@ -18,7 +18,6 @@ import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
 import {
   Config,
-  Crypto,
   Effect,
   FileSystem,
   Layer,
@@ -27,6 +26,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 
 import { BrowserConfig } from "./browser-auth.js";
@@ -219,12 +219,11 @@ export const storedAuthSecret = Effect.fn("storedAuthSecret")(
       return Redacted.make((yield* fs.readFileString(file)).trim());
     }
 
-    const crypto = yield* Crypto.Crypto;
+    const random = yield* SecureRandom.SecureRandom;
 
-    const parts = yield* Effect.all([
-      crypto.randomUUIDv4,
-      crypto.randomUUIDv4,
-    ]).pipe(Effect.orDie);
+    const parts = yield* Effect.all([random.uuidV4(), random.uuidV4()]).pipe(
+      Effect.orDie
+    );
 
     const secret = parts.join("").replaceAll("-", "");
 

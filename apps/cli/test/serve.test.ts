@@ -1,4 +1,4 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Approval } from "@murmur/capability";
 import { DeviceIdSchema, issueDeviceToken, revokeDevice } from "@murmur/core";
@@ -10,6 +10,7 @@ import {
   HttpServer,
 } from "effect/http";
 
+import { nodePlatform } from "../src/node-platform.js";
 import { DEFAULT_WORKSPACE, selfHostLayer } from "../src/self-host.js";
 import { LOOPBACK_HOST, routes, serverLayer } from "../src/surfaces.js";
 import { testAuth } from "./fixtures.js";
@@ -61,7 +62,7 @@ const AppLayer = HttpRouter.serve(routes, {
 }).pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(tempSelfHost),
-  Layer.provideMerge(NodeServices.layer)
+  Layer.provideMerge(nodePlatform)
 );
 
 const mintToken = issueDeviceToken

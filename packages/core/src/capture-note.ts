@@ -1,5 +1,6 @@
 import { implement } from "@murmur/capability/implement";
-import { Clock, Crypto, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { AudioArchive } from "./audio-archive.js";
 import { wavDurationMs } from "./audio-duration.js";
@@ -39,12 +40,11 @@ const runCaptureNote = Effect.fn("captureNote")(function* captureNote(
     return { duplicate: true, note: existing.value };
   }
 
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
-  const id = yield* crypto.randomUUIDv7.pipe(
-    Effect.flatMap(Schema.decodeEffect(NoteIdSchema)),
-    Effect.orDie
-  );
+  const id = yield* random
+    .uuidV7()
+    .pipe(Effect.flatMap(Schema.decodeEffect(NoteIdSchema)), Effect.orDie);
 
   const archive = yield* AudioArchive;
 

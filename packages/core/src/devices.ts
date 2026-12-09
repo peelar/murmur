@@ -1,5 +1,6 @@
 import { implement } from "@murmur/capability/implement";
-import { Clock, Crypto, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import {
   issueDeviceTokenContract,
@@ -22,17 +23,15 @@ const runIssueDeviceToken = Effect.fn("issueDeviceToken")(
   function* issueDeviceToken({ name }: IssueInput) {
     const { id: workspace, person } = yield* CurrentWorkspace;
     const vault = yield* Vault;
-    const crypto = yield* Crypto.Crypto;
+    const random = yield* SecureRandom.SecureRandom;
 
-    const deviceId = yield* crypto.randomUUIDv7.pipe(
-      Effect.flatMap(Schema.decodeEffect(DeviceIdSchema)),
+    const deviceId = yield* random
+      .uuidV7()
+      .pipe(Effect.flatMap(Schema.decodeEffect(DeviceIdSchema)), Effect.orDie);
+
+    const halves = yield* Effect.all([random.uuidV4(), random.uuidV4()]).pipe(
       Effect.orDie
     );
-
-    const halves = yield* Effect.all([
-      crypto.randomUUIDv4,
-      crypto.randomUUIDv4,
-    ]).pipe(Effect.orDie);
 
     const secret = halves.join("").replaceAll("-", "");
     const createdAt = yield* Clock.currentTimeMillis;

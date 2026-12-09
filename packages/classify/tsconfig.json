@@ -5,12 +5,13 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/vitest",
           "effect/Arbitrary",
+          "effect/http/HttpBody",
           "effect/http/HttpClient",
-          "effect/http/HttpClientRequest",
-          "effect/http/HttpClientResponse",
           "effect/http/HttpClientError",
-          "effect/http/HttpBody"
+          "effect/http/HttpClientRequest",
+          "effect/http/HttpClientResponse"
         ]
       }
     ]

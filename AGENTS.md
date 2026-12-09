@@ -12,9 +12,9 @@ Workspace `package.json` files declare the pinned stack. Keep dependencies exact
 
 - pnpm workspaces + Turborepo (`apps/*`, `packages/*`)
 - Node `>=24.18.0` and pnpm `11.3.0`; do not replace pnpm with Bun or npm for installs
-- Effect `4.0.0` and `@effect/platform-node` `4.0.0`; SQL through `effect/sql` with `@effect/sql-sqlite-node` (self-host) and `@effect/sql-sqlite-do` (cloud)
+- Effect `4.2.1` and `@effect/platform-node` `4.2.1`; SQL through `effect/sql` with `@effect/sql-sqlite-node` (self-host) and `@effect/sql-sqlite-do` (cloud)
 - XState `6.0.0-alpha.65` + `@xstate/effect` `0.1.0-alpha.7` for lifecycles: `createEffectActor`, declared `fromEffect` actors
-- Alchemy `2.0.0-beta.83` for every cloud resource, declared in `apps/infra/alchemy.run.ts`, authenticated through Alchemy profiles, never env vars
+- Alchemy `2.0.0-beta.88` for every cloud resource, declared in `apps/infra/alchemy.run.ts`, authenticated through Alchemy profiles, never env vars
 - TypeScript `7.0.2` strict, patched by `@effect/tsgo` `0.51.1` in `prepare` so Effect diagnostics fail `tsc`. Escape hatch for a real boundary: `// @effect-diagnostics-next-line <rule>:off -- <reason>`
 - `@effect/vitest` for every Effect test: `it.effect`, `it.layer`, `it.prop`; `Effect.run*` and `ManagedRuntime.make` in tests are a lint error
 - Oxlint `1.88.0` + Ultracite + Oxfmt, the typed plugins in `scripts/oxlint-plugin-*.ts`, and the vendored anti-slop rules in `tools/oxlint/anti-slop/`

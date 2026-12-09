@@ -1,4 +1,4 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Approval } from "@murmur/capability";
 import {
@@ -25,6 +25,7 @@ import {
 } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
+import { nodePlatform } from "../src/node-platform.js";
 import { DEFAULT_WORKSPACE, selfHostLayer } from "../src/self-host.js";
 import { routes } from "../src/surfaces.js";
 import { testAuth } from "./fixtures.js";
@@ -53,7 +54,7 @@ const app = Layer.unwrap(
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
     );
   })
-).pipe(Layer.provideMerge(NodeServices.layer));
+).pipe(Layer.provideMerge(nodePlatform));
 
 const originOf = Effect.gen(function* originOf() {
   const server = yield* HttpServer.HttpServer;

@@ -15,7 +15,8 @@ import type {
 import { hashPassword } from "better-auth/crypto";
 import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
 import * as SQLiteNodeDrizzle from "drizzle-orm/effect-sqlite-node";
-import { Context, Crypto, DateTime, Effect, Option, Schema } from "effect";
+import { Context, DateTime, Effect, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 
 import { AuthFailed } from "./auth-failed.js";
@@ -63,7 +64,7 @@ const buildPeopleStore = Effect.fn("PeopleStore.build")(
     const auth = yield* WorkspaceAuthInstance;
     const sql = yield* SqlClient.SqlClient;
     const db = yield* SQLiteNodeDrizzle.makeWithDefaults();
-    const crypto = yield* Crypto.Crypto;
+    const random = yield* SecureRandom.SecureRandom;
 
     const countPeople = db
       .select({ total: count() })
@@ -131,8 +132,8 @@ const buildPeopleStore = Effect.fn("PeopleStore.build")(
 
     const accept = (acceptance: Acceptance) =>
       Effect.gen(function* acceptInTransaction() {
-        const id = yield* crypto.randomUUIDv7.pipe(Effect.orDie);
-        const accountId = yield* crypto.randomUUIDv7.pipe(Effect.orDie);
+        const id = yield* random.uuidV7().pipe(Effect.orDie);
+        const accountId = yield* random.uuidV7().pipe(Effect.orDie);
 
         const password = yield* Effect.promise(
           // oxlint-disable-next-line typescript/promise-function-async -- Better Auth's password hash returns a Promise.

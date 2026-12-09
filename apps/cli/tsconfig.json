@@ -5,10 +5,18 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-node-shared/NodeCrypto",
+          "@effect/platform-node/NodeHttpServer",
+          "@effect/platform-node/NodeRuntime",
+          "@effect/platform-node/NodeServices",
+          "@effect/vitest",
+          "effect/FileSystem",
+          "effect/Path",
           "effect/ai/McpProtocol",
           "effect/ai/McpServer",
           "effect/cli/Command",
           "effect/cli/Flag",
+          "effect/crypto/SecureRandom",
           "effect/http-api/HttpApiBuilder",
           "effect/http-api/HttpApiClient",
           "effect/http-api/HttpApiScalar",
@@ -17,9 +25,9 @@
           "effect/http/HttpClientRequest",
           "effect/http/HttpClientResponse",
           "effect/http/HttpRouter",
+          "effect/http/HttpServer",
           "effect/http/HttpServerRequest",
-          "effect/http/HttpServerResponse",
-          "effect/http/HttpServer"
+          "effect/http/HttpServerResponse"
         ]
       }
     ]

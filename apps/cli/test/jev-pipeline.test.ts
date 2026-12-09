@@ -1,4 +1,4 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
   captureNote,
@@ -23,6 +23,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
+import { nodePlatform } from "../src/node-platform.js";
 import { selfHostFromConfig } from "../src/self-host.js";
 
 const provider = HttpRouter.serve(
@@ -92,7 +93,7 @@ const app = Layer.unwrap(
       )
     );
   })
-).pipe(Layer.provide(provider), Layer.provideMerge(NodeServices.layer));
+).pipe(Layer.provide(provider), Layer.provideMerge(nodePlatform));
 
 const familyAndWork = setTaxonomy.handler({
   tags: [

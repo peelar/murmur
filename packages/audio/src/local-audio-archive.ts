@@ -1,6 +1,7 @@
 import { ArchiveUnavailable, AudioArchive } from "@murmur/core";
 import type { AudioContentType, NoteId, WorkspaceId } from "@murmur/core";
-import { Crypto, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Digest } from "effect/crypto";
 
 export interface LocalAudioArchiveOptions {
   readonly directory: string;
@@ -15,8 +16,6 @@ const unavailable =
   (cause: { readonly message: string }) =>
     new ArchiveUnavailable({ operation, reason: cause.message, workspace });
 
-const encodeHex = Schema.encodeEffect(Schema.Uint8ArrayFromHex);
-
 const AudioKey = Schema.String.check(
   Schema.isPattern(/^audio\/[0-9a-f-]{36}\.[a-z0-9]+$/u)
 );
@@ -27,7 +26,7 @@ export const localAudioArchiveLayer = (options: LocalAudioArchiveOptions) =>
     Effect.gen(function* makeLocalAudioArchive() {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const crypto = yield* Crypto.Crypto;
+      const digest = yield* Digest.Digest;
 
       const workspaceDirectory = (workspace: WorkspaceId) =>
         path.join(options.directory, "workspaces", workspace);
@@ -52,12 +51,7 @@ export const localAudioArchiveLayer = (options: LocalAudioArchiveOptions) =>
           .rename(staging, target)
           .pipe(Effect.mapError(unavailable(workspace, "commit audio")));
 
-        const sha256 = yield* crypto
-          .digest("SHA-256", bytes)
-          .pipe(
-            Effect.flatMap(encodeHex),
-            Effect.mapError(unavailable(workspace, "hash audio"))
-          );
+        const sha256 = yield* digest.digestHex(Digest.sha256, bytes);
 
         return { audioKey, byteLength: bytes.byteLength, sha256 };
       });

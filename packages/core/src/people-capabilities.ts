@@ -1,5 +1,6 @@
 import { implement } from "@murmur/capability/implement";
-import { Clock, Crypto, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { CannotRemoveYourself } from "./cannot-remove-yourself.js";
 import {
@@ -31,17 +32,18 @@ export const passwordResetPath = (token: string) => `/#/reset/${token}`;
 const RESET_TTL_MS = 24 * 60 * 60 * 1000;
 
 const mintSecret = Effect.gen(function* mintSecret() {
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
-  const id = yield* crypto.randomUUIDv7.pipe(
-    Effect.flatMap(Schema.decodeEffect(InvitationIdSchema)),
+  const id = yield* random
+    .uuidV7()
+    .pipe(
+      Effect.flatMap(Schema.decodeEffect(InvitationIdSchema)),
+      Effect.orDie
+    );
+
+  const halves = yield* Effect.all([random.uuidV4(), random.uuidV4()]).pipe(
     Effect.orDie
   );
-
-  const halves = yield* Effect.all([
-    crypto.randomUUIDv4,
-    crypto.randomUUIDv4,
-  ]).pipe(Effect.orDie);
 
   return { id, token: halves.join("").replaceAll("-", "") };
 });

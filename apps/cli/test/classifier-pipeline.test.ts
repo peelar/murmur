@@ -1,4 +1,4 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
   captureNote,
@@ -22,6 +22,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
+import { nodePlatform } from "../src/node-platform.js";
 import { selfHostFromConfig } from "../src/self-host.js";
 
 interface Calls {
@@ -122,10 +123,7 @@ const appFor = (modules: Modules, calls: Calls) =>
         )
       );
     })
-  ).pipe(
-    Layer.provide(provider(calls)),
-    Layer.provideMerge(NodeServices.layer)
-  );
+  ).pipe(Layer.provide(provider(calls)), Layer.provideMerge(nodePlatform));
 
 const taxonomy = setTaxonomy.handler({
   tags: [

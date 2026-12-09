@@ -10,7 +10,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/Arbitrary"]
+        "allowedUnstableApis": ["@effect/vitest", "effect/Arbitrary"]
       }
     ]
   },
