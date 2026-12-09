@@ -421,3 +421,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Effect 4.2 marks `@effect/vitest`, `FileSystem`, `Path`, `Terminal`, the Node platform layers, and the SQLite client as unstable. Each package's `tsconfig.json` allows exactly the modules it uses; `tsconfig.base.json` is unchanged.
 - Not checked: `pnpm infra:plan` against a Cloudflare account. The Stack is still empty and typechecks.
 - Reverse when: never as a downgrade; later Effect bumps replace these pins.
+
+## D-52 Rethink the browser experience and rebuild it on Effect UI
+
+- Status: accepted, requested by owner (2026-12-09); supersedes D-27's stack and the screens in `.brain/web-ui-plan.md`. Not yet built.
+- Decision: murmur is a self-hosted home for voice notes, private by default and shared by choice, for one person first and a household second. The experience is written in `.brain/experience.md`: one timeline with an All / Private / Shared switch, a note page led by the player, one audience control with three levels (only me, the workspace, anyone with the link), person-written titles and tags, a per-recorder default audience, and an "uploading…" row when a recorder starts sending.
+- Words: the thing is a "note" on every surface and in the interface. Two spaces only, private and shared; named collections wait until tags and two spaces prove too few.
+- Stack: the browser client moves to Effect UI (`effect/ui`, `effect/ui/html`, `effect/ui/kit`), which is experimental and ships inside `effect` from 4.2.0 (D-51). React, React Router, TanStack Query, and Base UI go. The design language, tokens, fonts, and pure view logic stay.
+- Why: the owner wants to learn Effect, and the browser was the one part of the repo that retyped the contracts by hand. The screens had grown one decision at a time (D-36, D-40, D-43, D-45 to D-50) without a shared picture of who records and who listens.
+- Cost: Effect UI's API may change in minor releases; each Effect bump is a deliberate step. The server changes the brief lists each get their own decision when built; the first reverses D-49's default.
+- Reverse when: Effect UI is withdrawn or a release breaks the client beyond a day's repair; the kit's Base UI lineage makes React with Base UI the way back.

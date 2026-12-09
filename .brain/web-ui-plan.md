@@ -1,6 +1,6 @@
 # Web client plan
 
-Status: accepted (2026-10-21) as D-27 and D-28. Phases 1–3 are built; server-side filters and `noteNeighbors` are deferred (D-27).
+Status: superseded by [experience.md](./experience.md) (D-52) for screens, stack, and phases. The design language below still holds.
 
 ## Who it is for
 
