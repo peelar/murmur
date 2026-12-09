@@ -28,7 +28,8 @@
           "effect/http/HttpServer",
           "effect/http/HttpServerRequest",
           "effect/http/HttpServerResponse"
-        ]
+        ],
+        "allowedExperimentalApis": ["effect/ui/Query"]
       }
     ]
   },
