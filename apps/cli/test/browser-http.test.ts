@@ -269,6 +269,86 @@ describe("browser sessions", () => {
       }).pipe(Effect.provide(app))
   );
 
+  it.effect(
+    "keep an ownerless device note visible to the admin who makes it private",
+    () =>
+      Effect.gen(function* claimUnownedNote() {
+        const origin = yield* originOf;
+        const admin = yield* join("admin", "ada@example.com");
+        const member = yield* join("member", "grace@example.com");
+
+        const { token } = yield* issueDeviceToken
+          .handler({ name: "esp32" })
+          .pipe(Effect.provide(Approval.allowAll));
+
+        const captured = yield* HttpClient.execute(
+          HttpClientRequest.post(
+            `/notes?idempotencyKey=${KEYS[0] ?? ""}&contentType=audio%2Fwav&recordedAt=1760000000000`
+          ).pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.bodyUint8Array(wav, "audio/wav")
+          )
+        );
+
+        const { note } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            note: Schema.Struct({
+              id: Schema.String,
+              ownerId: Schema.NullOr(Schema.String),
+              visibility: Schema.String,
+            }),
+          })
+        )(yield* captured.json);
+
+        expect(note.ownerId).toBeNull();
+        expect(note.visibility).toBe("workspace");
+
+        const privatized = yield* send(
+          HttpClientRequest.put(`/browser/notes/${note.id}/visibility`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ visibility: "private" })
+          ),
+          { cookie: admin.cookie, origin }
+        );
+
+        expect(privatized.status).toBe(200);
+
+        const updated = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            id: Schema.String,
+            ownerId: Schema.NullOr(Schema.String),
+            visibility: Schema.String,
+          })
+        )(yield* privatized.json);
+
+        expect(updated.ownerId).toBe(admin.id);
+        expect(updated.visibility).toBe("private");
+
+        expect(
+          (yield* send(HttpClientRequest.get(`/browser/notes/${note.id}`), {
+            cookie: admin.cookie,
+          })).status
+        ).toBe(200);
+        expect(yield* listOver(admin.cookie)).toEqual([note.id]);
+
+        expect(
+          (yield* send(HttpClientRequest.get(`/browser/notes/${note.id}`), {
+            cookie: member.cookie,
+          })).status
+        ).toBe(422);
+        expect(yield* listOver(member.cookie)).toEqual([]);
+
+        const reshared = yield* send(
+          HttpClientRequest.put(`/browser/notes/${note.id}/visibility`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ visibility: "workspace" })
+          ),
+          { cookie: admin.cookie, origin }
+        );
+
+        expect(reshared.status).toBe(200);
+        expect(yield* listOver(member.cookie)).toEqual([note.id]);
+      }).pipe(Effect.provide(app))
+  );
+
   it.effect("reset a forgotten password with an admin's one-time link", () =>
     Effect.gen(function* passwordReset() {
       const origin = yield* originOf;

@@ -204,9 +204,9 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "save the tags", (store) =>
             store.setTaxonomy(tags)
           ),
-        setVisibility: (workspace, id, visibility) =>
+        setVisibility: (workspace, id, visibility, owner) =>
           withStore(workspace, "change a note's visibility", (store) =>
-            store.setVisibility(id, visibility)
+            store.setVisibility(id, visibility, owner)
           ),
       });
 

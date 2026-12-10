@@ -5,6 +5,7 @@ import type { Show } from "../routes.js";
 
 export interface TimelineFilters {
   readonly by: string | undefined;
+  readonly keepId?: string | null;
   readonly show: Show;
   readonly tags: readonly string[];
 }
@@ -53,7 +54,7 @@ export const filterNotes = (
 ): readonly Note[] =>
   notes.filter(
     (note) =>
-      audienceMatches(note, filters.show) &&
+      (note.id === filters.keepId || audienceMatches(note, filters.show)) &&
       (filters.by === undefined || note.ownerId === filters.by) &&
       filters.tags.every((tag) => note.tags.includes(tag))
   );

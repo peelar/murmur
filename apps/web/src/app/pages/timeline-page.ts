@@ -4,6 +4,7 @@ import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 
+import { NoteIdSchema } from "../../client/domain/note.js";
 import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import { ListNotePages } from "../../client/murmur-browser/queries/list-note-pages.js";
@@ -49,6 +50,7 @@ export const ALL_TAGS = ":all";
 
 export const TimelinePageMessage = UiSchema.TaggedEnum({
   ChangedBottom: { visible: Schema.Boolean },
+  ChangedNoteVisibility: { noteId: NoteIdSchema },
   ClearedFilters: {},
   ClickedLoadMore: {},
   ClosedTags: {},
@@ -147,6 +149,18 @@ const nextTags = (
   return checked ? [...others, value] : others;
 };
 
+const keptNoteId = (
+  openId: string | null,
+  kept: { readonly noteId: string; readonly show: string } | null,
+  show: string
+) =>
+  openId !== null &&
+  kept !== null &&
+  kept.noteId === openId &&
+  kept.show === show
+    ? openId
+    : null;
+
 const SHOWS = [
   { label: "All", value: "all" as const },
   { label: "Private", value: "private" as const },
@@ -177,7 +191,12 @@ const quietWave = <M>(h: Html.H<M>) =>
 
 export const TimelinePageNoDeps = Html.component({
   message: TimelinePageMessage,
-  model: Schema.Struct({ tagsOpen: Schema.Boolean }),
+  model: Schema.Struct({
+    kept: Schema.NullOr(
+      Schema.Struct({ noteId: NoteIdSchema, show: ShowSchema })
+    ),
+    tagsOpen: Schema.Boolean,
+  }),
   name: "TimelinePage",
   props: Schema.Struct({ route: TimelineRoute, viewer: SessionSchema }),
   queries: {
@@ -204,7 +223,7 @@ export const TimelinePageNoDeps = Html.component({
   head: ({ props }) => [
     Head.title(searchText(props.route.search) === "" ? "Notes" : "Search"),
   ],
-  init: () => ({ tagsOpen: false }),
+  init: () => ({ kept: null, tagsOpen: false }),
   update: {
     ChangedBottom: ($, { visible }) => {
       const { pages } = $.queries;
@@ -215,8 +234,12 @@ export const TimelinePageNoDeps = Html.component({
         ? $.loadMore("pages")
         : $.model;
     },
+    ChangedNoteVisibility: ($, { noteId }) =>
+      $.evolve({
+        kept: () => ({ noteId, show: $.props.route.search.show }),
+      }),
     ClearedFilters: ($) =>
-      $.run(
+      $.evolve({ kept: null }).run(
         Router.patchSearch(AppRoute, $.props.route, {
           by: undefined,
           show: "all",
@@ -226,7 +249,7 @@ export const TimelinePageNoDeps = Html.component({
     ClickedLoadMore: ($) => $.loadMore("pages"),
     ClosedTags: ($) => $.evolve({ tagsOpen: false }),
     DeletedNote: ($) =>
-      $.run(
+      $.evolve({ kept: null }).run(
         AppNavigation.Home.replace({ search: $.props.route.search }).pipe(
           Command.asNoop
         )
@@ -240,19 +263,19 @@ export const TimelinePageNoDeps = Html.component({
       ),
     OpenedTags: ($) => $.evolve({ tagsOpen: true }),
     PickedRecorder: ($, { by }) =>
-      $.run(
+      $.evolve({ kept: null }).run(
         Router.patchSearch(AppRoute, $.props.route, {
           by: by === "" ? undefined : by,
         }).pipe(Command.asNoop)
       ),
     PickedShow: ($, { show }) =>
-      $.run(
+      $.evolve({ kept: null }).run(
         Router.patchSearch(AppRoute, $.props.route, { show }).pipe(
           Command.asNoop
         )
       ),
     PickedTag: ($, { checked, value }) =>
-      $.run(
+      $.evolve({ kept: null }).run(
         Router.patchSearch(AppRoute, $.props.route, {
           tag: nextTags($.props.route.search.tag, value, checked === true),
         }).pipe(Command.asNoop)
@@ -274,8 +297,13 @@ export const TimelinePageNoDeps = Html.component({
       h.queries.pages
     );
 
+    const openId = Predicate.isTagged(route, "Note")
+      ? route.params.noteId
+      : null;
+
     const notes = filterNotes(loaded, {
       by: search.by,
+      keepId: keptNoteId(openId, model.kept, search.show),
       show: search.show,
       tags: search.tag,
     });
@@ -291,10 +319,6 @@ export const TimelinePageNoDeps = Html.component({
 
     const filtered =
       search.show !== "all" || search.by !== undefined || search.tag.length > 0;
-
-    const openId = Predicate.isTagged(route, "Note")
-      ? route.params.noteId
-      : null;
 
     const recorder = pickedRecorderOf(search.by, recorders);
 
@@ -643,7 +667,11 @@ export const TimelinePageNoDeps = Html.component({
                   .class("note-missing")
                   .children("This note couldn't be shown."),
               key: route.params.noteId,
-              onEmit: { Deleted: () => TimelinePageMessage.DeletedNote() },
+              onEmit: {
+                ChangedVisibility: ({ noteId }) =>
+                  TimelinePageMessage.ChangedNoteVisibility({ noteId }),
+                Deleted: () => TimelinePageMessage.DeletedNote(),
+              },
               props: {
                 closeHref: AppRoute.Home.href({ search }),
                 noteId: route.params.noteId,

@@ -47,7 +47,10 @@ export const NotePaneMessage = UiSchema.TaggedEnum({
   SucceededVisibility: {},
 });
 
-export const NotePaneEvents = UiSchema.TaggedEnum({ Deleted: {} });
+export const NotePaneEvents = UiSchema.TaggedEnum({
+  ChangedVisibility: { noteId: NoteIdSchema },
+  Deleted: {},
+});
 
 const toneOf = (
   tag: string,
@@ -129,18 +132,20 @@ export const NotePaneNoDeps = Html.component({
         return $.evolve({ error: null, shareOpen: false });
       }
 
-      return $.evolve({ error: null, shareOpen: false }).run(
-        SetNoteVisibility.make({
-          params: { noteId: $.props.noteId },
-          payload: { visibility },
-        }).pipe(
-          Command.match({
-            onFailure: (error) =>
-              NotePaneMessage.FailedVisibility({ reason: error.message }),
-            onSuccess: () => NotePaneMessage.SucceededVisibility(),
-          })
-        )
-      );
+      return $.evolve({ error: null, shareOpen: false })
+        .emit(NotePaneEvents.ChangedVisibility({ noteId: $.props.noteId }))
+        .run(
+          SetNoteVisibility.make({
+            params: { noteId: $.props.noteId },
+            payload: { visibility },
+          }).pipe(
+            Command.match({
+              onFailure: (error) =>
+                NotePaneMessage.FailedVisibility({ reason: error.message }),
+              onSuccess: () => NotePaneMessage.SucceededVisibility(),
+            })
+          )
+        );
     },
     SucceededDelete: ($) =>
       $.evolve({ confirming: false, deleting: false }).emit(

@@ -286,10 +286,21 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* reindex(id);
     }).pipe(sql.withTransaction);
 
-  const setVisibility = (id: NoteId, visibility: Visibility) =>
-    sql`UPDATE notes SET visibility = ${visibility} WHERE id = ${id}`.pipe(
-      Effect.andThen(findById(id))
-    );
+  const setVisibility = (
+    id: NoteId,
+    visibility: Visibility,
+    owner: Option.Option<PersonId>
+  ) =>
+    Option.match(owner, {
+      onNone: () =>
+        sql`UPDATE notes SET visibility = ${visibility} WHERE id = ${id}`,
+      onSome: (ownerId) =>
+        sql`
+          UPDATE notes
+          SET visibility = ${visibility}, owner_id = COALESCE(owner_id, ${ownerId})
+          WHERE id = ${id}
+        `,
+    }).pipe(Effect.andThen(findById(id)));
 
   const deleteNote = (id: NoteId) =>
     Effect.gen(function* deleteNoteRows() {

@@ -19,7 +19,18 @@ const runSetNoteVisibility = Effect.fn("setNoteVisibility")(
     }
 
     const vault = yield* Vault;
-    const changed = yield* vault.setVisibility(caller.id, noteId, visibility);
+
+    const owner =
+      note.ownerId === null && visibility === "private"
+        ? Option.fromNullishOr(caller.person)
+        : Option.none();
+
+    const changed = yield* vault.setVisibility(
+      caller.id,
+      noteId,
+      visibility,
+      owner
+    );
 
     return yield* Option.match(changed, {
       onNone: () =>

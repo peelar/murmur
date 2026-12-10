@@ -3,9 +3,10 @@ import { Effect } from "effect";
 import { Router } from "effect/ui";
 import { HtmlMount } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Menu, MenuEvents } from "effect/ui/kit";
+import { Menu, MenuEvents, RadioGroup, RadioGroupEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 
+import { NotePane, NotePaneEvents } from "../src/app/note/note-pane.js";
 import {
   ALL_TAGS,
   TimelinePageNoDeps,
@@ -251,5 +252,52 @@ describe("the timeline", () => {
 
       s.resolve(Router.PatchSearch, "navigated");
     })
+  );
+
+  it.effect(
+    "keeps the open note in a filtered timeline after its sharing changes until the filter changes",
+    () =>
+      Effect.gen(function* keepsEditedNote() {
+        const openNote = noteAt(0);
+
+        const s = yield* HtmlScene.make(TimelinePageNoDeps, {
+          route: AppRoute.Note({
+            params: { noteId: openNote.id },
+            search: { show: "shared", tag: [] },
+          }),
+          viewer,
+        });
+
+        const updatedNotes = notes.map((note) =>
+          note.id === openNote.id
+            ? { ...note, visibility: "private" as const }
+            : note
+        );
+
+        s.loaded("marks", { opened: [], since: 0 })
+          .loaded("taxonomy", taxonomy)
+          .loaded("pages", [page(notes, true)])
+          .mounted(HtmlMount.OnScreen, false)
+          .expect(rowTitles)
+          .toHaveText("Note 1")
+          .childEmit(
+            NotePane,
+            openNote.id,
+            NotePaneEvents.ChangedVisibility({ noteId: openNote.id })
+          )
+          .loaded("pages", [page(updatedNotes, true)])
+          .expect(rowTitles)
+          .toHaveText("Note 1")
+          .childEmit(
+            RadioGroup,
+            "show",
+            RadioGroupEvents.Picked({ value: "shared" })
+          )
+          .expectExact(Router.PatchSearch)
+          .resolve(Router.PatchSearch, "navigated")
+          .mounted(HtmlMount.OnScreen, false)
+          .expect(rowTitles)
+          .toHaveCount(0);
+      })
   );
 });

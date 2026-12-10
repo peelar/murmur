@@ -79,7 +79,8 @@ export class Vault extends Context.Service<
     readonly setVisibility: (
       workspace: WorkspaceId,
       id: NoteId,
-      visibility: Visibility
+      visibility: Visibility,
+      owner: Option.Option<PersonId>
     ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
     readonly findAudioKey: (
       workspace: WorkspaceId,

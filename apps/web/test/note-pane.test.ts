@@ -121,6 +121,7 @@ describe("the note pane", () => {
             "share",
             MenuEvents.Picked({ checked: true, value: "workspace" })
           )
+          .emitted(NotePaneEvents.ChangedVisibility({ noteId: privateNote.id }))
           .expectExact(SetNoteVisibility);
 
         expect(s.pending[0]?.command.args).toEqual({
@@ -152,6 +153,7 @@ describe("the note pane", () => {
           "share",
           MenuEvents.Picked({ checked: true, value: "private" })
         )
+        .emitted(NotePaneEvents.ChangedVisibility({ noteId: sharedNote.id }))
         .expectExact(SetNoteVisibility);
 
       expect(s.pending[0]?.command.args).toEqual({

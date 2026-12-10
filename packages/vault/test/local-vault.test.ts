@@ -256,6 +256,49 @@ it.layer(
           }).pipe(Effect.provide(vaultAt(directory)))
         )
     );
+
+    test.effect(
+      "claims an ownerless note on visibility change without overwriting an existing owner",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* claimOwner() {
+            const vault = yield* Vault;
+            const [ada, grace] = owners;
+
+            if (ada === undefined || grace === undefined) {
+              throw new Error("Expected two test owners.");
+            }
+
+            const unowned = yield* makeCapture(1000, null, "workspace");
+            const owned = yield* makeCapture(2000, grace, "workspace");
+            yield* vault.recordCapture(primary, unowned);
+            yield* vault.recordCapture(primary, owned);
+
+            const claimed = Option.getOrUndefined(
+              yield* vault.setVisibility(
+                primary,
+                unowned.id,
+                "private",
+                Option.some(ada)
+              )
+            );
+
+            const unchangedOwner = Option.getOrUndefined(
+              yield* vault.setVisibility(
+                primary,
+                owned.id,
+                "private",
+                Option.some(ada)
+              )
+            );
+
+            expect(claimed?.visibility).toBe("private");
+            expect(claimed?.ownerId).toBe(ada);
+            expect(unchangedOwner?.visibility).toBe("private");
+            expect(unchangedOwner?.ownerId).toBe(grace);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
   });
 
   describe("deleting", () => {
