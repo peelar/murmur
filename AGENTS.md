@@ -78,7 +78,7 @@ Before writing Effect or XState code, read the installed `node_modules/effect/AG
 
 ## Source control
 
-Inspect status before editing. Stage only files changed for the task. Do not commit generated output, secrets, `data/`, or populated `.agent_sources/github.com/` trees. Never pass `--no-verify`.
+No pull requests: commit or merge straight to `main` (fast-forward where possible) and push `main` directly. Inspect status before editing. Stage only files changed for the task. Do not commit generated output, secrets, `data/`, or populated `.agent_sources/github.com/` trees. Never pass `--no-verify`.
 
 ## Project law
 

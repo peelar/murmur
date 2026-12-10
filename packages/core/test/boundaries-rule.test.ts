@@ -124,6 +124,7 @@ describe("architecture boundary rules", () => {
     );
 
     for (const glob of [
+      "apps/*/src/app/**",
       "apps/*/src/features/**",
       "apps/*/src/client/**",
       "apps/*/src/dev/features/**",
@@ -132,8 +133,8 @@ describe("architecture boundary rules", () => {
       expect(configSource).toContain(`"${glob}"`);
     }
 
-    expect(configSource).toContain(
-      'files: ["apps/*/src/features/**", "apps/*/src/dev/features/**"]'
+    expect(configSource).toMatch(
+      /files:\s*\[\s*"apps\/\*\/src\/app\/\*\*",\s*"apps\/\*\/src\/features\/\*\*",\s*"apps\/\*\/src\/dev\/features\/\*\*",?\s*\]/u
     );
     expect(configSource).toContain(
       '"rat-stack-boundaries/no-browser-server-imports": "error"'
