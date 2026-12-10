@@ -2,6 +2,7 @@ import { Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
+import { Menu } from "effect/ui/kit";
 
 import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
@@ -11,6 +12,7 @@ import { SearchNotes } from "../../client/murmur-browser/queries/search-notes.js
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { headingOf, progressLabel } from "../../features/lib/notes.js";
 import { buildTags, displayName } from "../../features/lib/tags.js";
+import type { TagInfo } from "../../features/lib/tags.js";
 import {
   currentTime,
   durationLabel,
@@ -43,14 +45,19 @@ const AppNavigation = Router.navigable(AppRoute);
 export const searchText = (search: TimelineSearch) =>
   (search.q ?? "").trim().slice(0, QUERY_LIMIT);
 
+export const ALL_TAGS = ":all";
+
 export const TimelinePageMessage = UiSchema.TaggedEnum({
   ChangedBottom: { visible: Schema.Boolean },
+  ClearedFilters: {},
   ClickedLoadMore: {},
+  ClosedTags: {},
   DeletedNote: {},
   JumpedToMonth: { key: Schema.String },
+  OpenedTags: {},
   PickedRecorder: { by: Schema.String },
   PickedShow: { show: ShowSchema },
-  ToggledTag: { tag: Schema.String },
+  PickedTag: { checked: Schema.optional(Schema.Boolean), value: Schema.String },
 });
 
 const successValue = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
@@ -86,13 +93,59 @@ const listOf = <E1, E2, M>(
   };
 };
 
-const recorderLabelOf = (
+const pickedRecorderOf = (
   by: string | undefined,
   recorders: readonly { readonly id: string; readonly name: string }[]
 ) =>
   by === undefined
-    ? "Recorded by anyone"
-    : `Recorded by ${recorders.find((recorder) => recorder.id === by)?.name ?? "someone"}`;
+    ? undefined
+    : (recorders.find((recorder) => recorder.id === by) ?? {
+        id: by,
+        name: "Someone",
+      });
+
+const firstName = (name: string) => name.trim().split(/\s+/u)[0] ?? name;
+
+const menuTagsOf = (tags: readonly TagInfo[], selected: readonly string[]) => [
+  ...tags,
+  ...selected.flatMap((tag): TagInfo[] =>
+    tags.some((info) => info.tag === tag)
+      ? []
+      : [
+          {
+            count: 0,
+            description: null,
+            name: displayName(tag),
+            tag,
+            tone: "none",
+          },
+        ]
+  ),
+];
+
+export const tagsLabelOf = (picked: readonly TagInfo[]) => {
+  const [only] = picked;
+
+  if (only === undefined) {
+    return "Tags";
+  }
+
+  return picked.length === 1 ? only.name : `${picked.length} tags`;
+};
+
+const nextTags = (
+  selected: readonly string[],
+  value: string,
+  checked: boolean
+) => {
+  if (value === ALL_TAGS) {
+    return [];
+  }
+
+  const others = selected.filter((tag) => tag !== value);
+
+  return checked ? [...others, value] : others;
+};
 
 const SHOWS = [
   { label: "All", value: "all" as const },
@@ -124,7 +177,7 @@ const quietWave = <M>(h: Html.H<M>) =>
 
 export const TimelinePageNoDeps = Html.component({
   message: TimelinePageMessage,
-  model: Schema.Struct({}),
+  model: Schema.Struct({ tagsOpen: Schema.Boolean }),
   name: "TimelinePage",
   props: Schema.Struct({ route: TimelineRoute, viewer: SessionSchema }),
   queries: {
@@ -151,7 +204,7 @@ export const TimelinePageNoDeps = Html.component({
   head: ({ props }) => [
     Head.title(searchText(props.route.search) === "" ? "Notes" : "Search"),
   ],
-  init: () => ({}),
+  init: () => ({ tagsOpen: false }),
   update: {
     ChangedBottom: ($, { visible }) => {
       const { pages } = $.queries;
@@ -162,7 +215,16 @@ export const TimelinePageNoDeps = Html.component({
         ? $.loadMore("pages")
         : $.model;
     },
+    ClearedFilters: ($) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, {
+          by: undefined,
+          show: "all",
+          tag: [],
+        }).pipe(Command.asNoop)
+      ),
     ClickedLoadMore: ($) => $.loadMore("pages"),
+    ClosedTags: ($) => $.evolve({ tagsOpen: false }),
     DeletedNote: ($) =>
       $.run(
         AppNavigation.Home.replace({ search: $.props.route.search }).pipe(
@@ -176,6 +238,7 @@ export const TimelinePageNoDeps = Html.component({
           ref: MonthHead.at(key),
         }).pipe(Command.asNoop)
       ),
+    OpenedTags: ($) => $.evolve({ tagsOpen: true }),
     PickedRecorder: ($, { by }) =>
       $.run(
         Router.patchSearch(AppRoute, $.props.route, {
@@ -188,19 +251,14 @@ export const TimelinePageNoDeps = Html.component({
           Command.asNoop
         )
       ),
-    ToggledTag: ($, { tag }) => {
-      const tags = $.props.route.search.tag;
-
-      return $.run(
+    PickedTag: ($, { checked, value }) =>
+      $.run(
         Router.patchSearch(AppRoute, $.props.route, {
-          tag: tags.includes(tag)
-            ? tags.filter((selected) => selected !== tag)
-            : [...tags, tag],
+          tag: nextTags($.props.route.search.tag, value, checked === true),
         }).pipe(Command.asNoop)
-      );
-    },
+      ),
   },
-  view: (h) => {
+  view: (h, model) => {
     const { route, viewer } = h.props;
     const { search } = route;
     const searching = searchText(search) !== "";
@@ -225,12 +283,20 @@ export const TimelinePageNoDeps = Html.component({
     const months = groupByMonth(notes, now);
     const recorders = recordersOf(loaded);
     const tags = buildTags(loaded, taxonomy);
+    const menuTags = menuTagsOf(tags, search.tag);
+
+    const pickedTags = search.tag.flatMap((tag) =>
+      menuTags.filter((info) => info.tag === tag)
+    );
+
+    const filtered =
+      search.show !== "all" || search.by !== undefined || search.tag.length > 0;
 
     const openId = Predicate.isTagged(route, "Note")
       ? route.params.noteId
       : null;
 
-    const recorderLabel = recorderLabelOf(search.by, recorders);
+    const recorder = pickedRecorderOf(search.by, recorders);
 
     const row = (note: Note) => {
       const opened = note.id === openId;
@@ -302,6 +368,19 @@ export const TimelinePageNoDeps = Html.component({
         return h.p.class("list-status").attr("aria-busy", "true").children("");
       }
 
+      if (notes.length === 0 && loaded.length > 0 && filtered) {
+        return h.p
+          .class("list-status")
+          .children(
+            "No notes match these filters. ",
+            h.button
+              .class("text-button")
+              .attr("type", "button")
+              .on("click", TimelinePageMessage.ClearedFilters())
+              .children("Clear filters")
+          );
+      }
+
       if (notes.length === 0) {
         return h.p
           .class("list-status")
@@ -341,7 +420,7 @@ export const TimelinePageNoDeps = Html.component({
       .attr("aria-label", "Notes")
       .children(
         h.div.class("list-head").children(
-          h.div.class("list-filters").children(
+          h.div.class("filters").children(
             segmented(h, {
               className: "show",
               key: "show",
@@ -350,51 +429,139 @@ export const TimelinePageNoDeps = Html.component({
               segments: SHOWS,
               value: search.show,
             }),
-            h.label.class("pill select-pill recorder").children(
-              h.span.class("pill-text").children(recorderLabel),
-              icon(h, "caret", 16),
-              h.select
-                .class("select-native")
-                .attr("aria-label", "Recorded by")
-                .value(search.by ?? "")
-                .on("change", ({ value }) =>
-                  TimelinePageMessage.PickedRecorder({ by: value })
-                )
-                .children(
-                  h.option.attr("value", "").children("Anyone"),
-                  recorders.map((recorder) =>
-                    h.option
-                      .key(recorder.id)
-                      .attr("value", recorder.id)
-                      .children(recorder.name)
+            h.label
+              .class("pill select-pill people")
+              .attr("data-active", recorder === undefined ? undefined : "")
+              .children(
+                h.span
+                  .class("pill-avatar")
+                  .children(
+                    recorder === undefined
+                      ? icon(h, "users", 16)
+                      : recorder.name.slice(0, 1).toUpperCase()
                   ),
-                  search.by !== undefined &&
-                    !recorders.some((recorder) => recorder.id === search.by)
-                    ? h.option.attr("value", search.by).children("Someone")
-                    : null
-                )
-            )
-          ),
-          h.div
-            .class("chips")
-            .attr("aria-label", "Tags")
-            .attr("role", "group")
-            .children(
-              tags.map((tag) =>
-                h.button
-                  .key(tag.tag)
-                  .class("tag chip")
-                  .attrs({
-                    "aria-pressed": search.tag.includes(tag.tag)
-                      ? "true"
-                      : "false",
-                    "data-tone": tag.tone,
-                    type: "button",
-                  })
-                  .on("click", TimelinePageMessage.ToggledTag({ tag: tag.tag }))
-                  .children(tag.name)
-              )
-            )
+                h.span
+                  .class("pill-text")
+                  .children(
+                    recorder === undefined ? "Anyone" : firstName(recorder.name)
+                  ),
+                icon(h, "caret", 16),
+                h.select
+                  .class("select-native")
+                  .attr("aria-label", "Recorded by")
+                  .value(search.by ?? "")
+                  .on("change", ({ value }) =>
+                    TimelinePageMessage.PickedRecorder({ by: value })
+                  )
+                  .children(
+                    h.option.attr("value", "").children("Anyone"),
+                    recorders.map((option) =>
+                      h.option
+                        .key(option.id)
+                        .attr("value", option.id)
+                        .children(option.name)
+                    ),
+                    recorder !== undefined &&
+                      !recorders.some((option) => option.id === recorder.id)
+                      ? h.option.attr("value", recorder.id).children("Someone")
+                      : null
+                  )
+              ),
+            Menu(h, {
+              key: "tags",
+              onEmit: (event) => {
+                if (Predicate.isTagged(event, "Picked")) {
+                  return TimelinePageMessage.PickedTag({
+                    checked: event.checked,
+                    value: event.value,
+                  });
+                }
+
+                if (Predicate.isTagged(event, "RequestedOpen")) {
+                  return TimelinePageMessage.OpenedTags();
+                }
+
+                return Predicate.isTagged(event, "RequestedClose")
+                  ? TimelinePageMessage.ClosedTags()
+                  : undefined;
+              },
+              props: {
+                align: "end",
+                items: [
+                  { label: "All tags", value: ALL_TAGS },
+                  ...menuTags.map((tag) => ({
+                    checked: search.tag.includes(tag.tag),
+                    label: tag.name,
+                    value: tag.tag,
+                  })),
+                ],
+                open: model.tagsOpen,
+              },
+              view: (menu) =>
+                h.div.class("tags-filter").children(
+                  menu
+                    .trigger({
+                      element: h.button.class("pill tags-pill").attrs({
+                        "aria-label":
+                          pickedTags.length === 0
+                            ? "Tags"
+                            : `Tags, ${pickedTags.length} selected`,
+                        "data-active": pickedTags.length === 0 ? undefined : "",
+                        type: "button",
+                      }),
+                    })
+                    .children(
+                      pickedTags.length === 0
+                        ? icon(h, "tag", 16)
+                        : h.span
+                            .class("tone-dots")
+                            .children(
+                              pickedTags
+                                .slice(0, 3)
+                                .map((tag) =>
+                                  h.span
+                                    .key(tag.tag)
+                                    .class("tone-dot")
+                                    .attr("data-tone", tag.tone)
+                                )
+                            ),
+                      h.span
+                        .class("pill-text")
+                        .children(tagsLabelOf(pickedTags)),
+                      icon(h, "caret", 16)
+                    ),
+                  menu.positioner(h.div.class("menu-positioner")).children(
+                    menu.popup(h.div.class("menu tags-menu")).children(
+                      menu
+                        .item({
+                          element: h.div.class("menu-item"),
+                          value: ALL_TAGS,
+                        })
+                        .children("All tags"),
+                      menuTags.map((tag) =>
+                        menu
+                          .checkboxItem({
+                            element: h.div.class("menu-item tag-item"),
+                            value: tag.tag,
+                          })
+                          .children(
+                            h.span
+                              .class("tone-dot")
+                              .attr("data-tone", tag.tone),
+                            h.span.class("tag-item-name").children(tag.name),
+                            menu
+                              .checkboxItemIndicator({
+                                element: h.span.class("tag-item-check"),
+                                value: tag.tag,
+                              })
+                              ?.children(icon(h, "check", 18))
+                          )
+                      )
+                    )
+                  )
+                ),
+            })
+          )
         ),
         h.div
           .class("list-scroll")

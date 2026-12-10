@@ -1,10 +1,15 @@
-import { describe, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Router } from "effect/ui";
 import { HtmlMount } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Menu, MenuEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 
-import { TimelinePageNoDeps } from "../src/app/pages/timeline-page.js";
+import {
+  ALL_TAGS,
+  TimelinePageNoDeps,
+} from "../src/app/pages/timeline-page.js";
 import { AppRoute } from "../src/app/routes.js";
 import type { Show } from "../src/app/routes.js";
 import type { Note } from "../src/client/domain/note.js";
@@ -53,7 +58,27 @@ const page = (items: readonly Note[], last: boolean) => ({
 
 const rowTitles = Locator.className("row-title-text");
 
-const start = (search: { readonly q?: string; readonly show?: Show } = {}) =>
+const taxonomy = {
+  tags: [
+    { description: "", name: "family", tag: "family", tone: "1" as const },
+    { description: "", name: "kids", tag: "kids", tone: "2" as const },
+    { description: "", name: "ideas", tag: "ideas", tone: "3" as const },
+  ],
+};
+
+const tagsPill = Locator.className("tags-pill");
+
+const tagItem = (name: string) =>
+  HtmlLocator.role("menuitemcheckbox", { name });
+
+const start = (
+  search: {
+    readonly by?: string;
+    readonly q?: string;
+    readonly show?: Show;
+    readonly tag?: readonly string[];
+  } = {}
+) =>
   HtmlScene.make(TimelinePageNoDeps, {
     route: AppRoute.Home({ search: { show: "all", tag: [], ...search } }),
     viewer,
@@ -120,6 +145,111 @@ describe("the timeline", () => {
         .mounted(HtmlMount.OnScreen, false)
         .expect(HtmlLocator.role("img", { name: "New" }))
         .toHaveCount(1);
+    })
+  );
+
+  it.effect("names a single picked tag and counts several", () =>
+    Effect.gen(function* summarisesTags() {
+      const one = yield* start({ tag: ["kids"] });
+
+      one
+        .loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", taxonomy)
+        .loaded("pages", [page(notes, true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .expect(tagsPill)
+        .toHaveText("kids")
+        .expect(tagsPill)
+        .toHaveAccessibleName("Tags, 1 selected");
+
+      const three = yield* start({ tag: ["kids", "family", "ideas"] });
+
+      three
+        .loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", taxonomy)
+        .loaded("pages", [page(notes, true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .expect(tagsPill)
+        .toHaveText("3 tags")
+        .expect(tagsPill)
+        .toHaveAccessibleName("Tags, 3 selected");
+    })
+  );
+
+  it.effect("toggles tags from the menu and keeps it open", () =>
+    Effect.gen(function* togglesTags() {
+      const s = yield* start({ tag: ["kids"] });
+
+      s.loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", taxonomy)
+        .loaded("pages", [page(notes, true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .childEmit(
+          Menu,
+          "tags",
+          MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null })
+        )
+        .expect(tagItem("kids"))
+        .toHaveAttribute("aria-checked", "true")
+        .expect(tagItem("family"))
+        .toHaveAttribute("aria-checked", "false")
+        .childEmit(
+          Menu,
+          "tags",
+          MenuEvents.Picked({ checked: true, value: "family" })
+        )
+        .expectExact(Router.PatchSearch);
+
+      expect(s.pending[0]?.command.args).toMatchObject({
+        patch: {
+          tag: ["kids", "family"],
+        },
+      });
+
+      s.resolve(Router.PatchSearch, "navigated")
+        .expect(HtmlLocator.role("menu"))
+        .toExist()
+        .childEmit(
+          Menu,
+          "tags",
+          MenuEvents.Picked({ checked: false, value: "kids" })
+        )
+        .expectExact(Router.PatchSearch);
+
+      expect(s.pending[0]?.command.args).toMatchObject({ patch: { tag: [] } });
+
+      s.resolve(Router.PatchSearch, "navigated")
+        .childEmit(Menu, "tags", MenuEvents.Picked({ value: ALL_TAGS }))
+        .expectExact(Router.PatchSearch);
+
+      expect(s.pending[0]?.command.args).toMatchObject({ patch: { tag: [] } });
+
+      s.resolve(Router.PatchSearch, "navigated");
+    })
+  );
+
+  it.effect("offers to clear the filters when they hide every note", () =>
+    Effect.gen(function* clearsFilters() {
+      const s = yield* start({ by: "sam", show: "shared" });
+
+      s.loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", taxonomy)
+        .loaded("pages", [page(notes, true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .expect(rowTitles)
+        .toHaveCount(0)
+        .click(HtmlLocator.role("button", { name: "Clear filters" }))
+        .expectExact(Router.PatchSearch);
+
+      expect(s.pending[0]?.command.args).toMatchObject({
+        patch: {
+          by: undefined,
+          show: "all",
+          tag: [],
+        },
+      });
+
+      s.resolve(Router.PatchSearch, "navigated");
     })
   );
 });
