@@ -45,6 +45,7 @@ export default defineConfig({
     },
     {
       files: [
+        "apps/*/src/app/**",
         "apps/*/src/features/**",
         "apps/*/src/client/**",
         "apps/*/src/dev/features/**",
@@ -55,7 +56,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/*/src/features/**", "apps/*/src/dev/features/**"],
+      files: [
+        "apps/*/src/app/**",
+        "apps/*/src/features/**",
+        "apps/*/src/dev/features/**",
+      ],
       rules: {
         "rat-stack-boundaries/no-feature-transport": "error",
       },

@@ -77,7 +77,7 @@ const isCapabilityPackage = (filename: string) =>
 const isInfraApp = (filename: string) => isWithin(filename, "apps/infra");
 
 const isFeature = (filename: string) =>
-  /^apps\/[^/]+\/src\/(?:dev\/)?features\/.+/u.test(filename);
+  /^apps\/[^/]+\/src\/(?:dev\/)?(?:app|features)\/.+/u.test(filename);
 
 const isBrowserZone = (filename: string) =>
   isFeature(filename) ||
