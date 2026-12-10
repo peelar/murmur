@@ -80,7 +80,7 @@ Murmur has accounts. Nobody can sign up on their own: the first account is creat
 3. Start the server. While the workspace has no accounts, it prints a one-time link to the server log (valid for 24 hours, replaced on restart). Open it and choose your name, email, and password; that account is the admin. On a headless machine, `node murmur/dist/cli.js invitePerson --role admin` prints a link too.
 4. Invite others from **Settings → People**. Each invitation is a link that works once for seven days, optionally only for one email address. Send it yourself; Murmur sends no email.
 
-Notes are shared with everyone who has an account. Tick **Only me** before keeping a recording, or use the lock on a note's page, to make it private: only you can read it then, admins included. Everyone registers their own recorders under **Settings → Devices**; a device uploads as the person who registered it. Admins edit the workspace tags.
+Notes captured by a person are private by default: only you can read them, admins included. Untick **Only me** before keeping a recording, or open **Share** on a note's page and choose **Share to family**, to share it with everyone who has an account. Everyone registers their own recorders under **Settings → Devices**; a device uploads as the person who registered it. Admins edit the workspace tags.
 
 When someone forgets their password, an admin chooses **Reset password** next to them in **Settings → People** and sends them the one-time link (valid for 24 hours; it signs them out everywhere). If you are the only admin and locked out, run `node murmur/dist/cli.js listPeople` and `node murmur/dist/cli.js issuePasswordReset --personId <id>` on the server.
 
