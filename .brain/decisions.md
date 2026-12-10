@@ -453,3 +453,10 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Why: one entry per framework keeps React and Base UI out of the new app's bundle and needs no server routing beyond static pages, and porting the remaining screens one at a time only moves routes from one page to the other.
 - Rejected: porting only sign-in and linking to the old timeline (two timelines in use at once); both apps on one page (two routers fighting over the hash); path routes for the new app (needs a server fallback route now, and the invitation links are hash links anyway).
 - Reverse when: the last React screen is ported; then delete `legacy.html`, the redirect routes, and React from `apps/web`.
+
+## D-55 Person captures default to private; sharing is a Notion-style dropdown
+
+- Status: accepted, requested by owner (2026-12-10); delivers Rule 1 of D-52 and revises D-49's default.
+- Decision: `captureNote` defaults `visibility` to `"private"` whenever `CurrentWorkspace.person` is non-null (browser sessions and person-owned devices); owner-less captures (`person === null`, such as shared/unowned recorders or operator CLI) keep `"workspace"` so they remain readable until devices gain per-device default audiences. The legacy record sheet (`apps/web/src/features/record/record-sheet.tsx`) starts with "Only me" checked.
+- On the Effect UI note pane (`apps/web/src/app/note/note-pane.ts`), sharing moves out of the segmented button group under the player into a Notion-style `Share` dropdown (`effect/ui/kit` `Menu` with radio items) in the note header. Clicking `Share` offers "Only me", "Share to family", and a disabled "Share to anyone with a link" ("Coming soon") until share-link capabilities land.
+- Reverse when: per-device default audiences land (devices then supply their own default), or share links land (enable "Share to anyone with a link" with copy/revoke controls inside the same dropdown).

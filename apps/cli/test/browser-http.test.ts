@@ -154,9 +154,11 @@ const join = Effect.fn("join")(function* join(role: Role, email: string) {
   return { cookie: yield* signIn(email), id: person.id };
 });
 
-const browserUpload = (key: string, visibility = "workspace") =>
+const browserUpload = (key: string, visibility?: string) =>
   HttpClientRequest.post(
-    `/browser/notes?idempotencyKey=${key}&contentType=audio%2Fwav&recordedAt=1760000000000&visibility=${visibility}`
+    `/browser/notes?idempotencyKey=${key}&contentType=audio%2Fwav&recordedAt=1760000000000${
+      visibility === undefined ? "" : `&visibility=${visibility}`
+    }`
   ).pipe(HttpClientRequest.bodyUint8Array(wav, "audio/wav"));
 
 const listOver = (cookie: string) =>
@@ -191,7 +193,7 @@ const capturedId = (response: HttpClientResponse.HttpClientResponse) =>
 
 describe("browser sessions", () => {
   it.effect(
-    "share notes with everyone by default and keep private ones to their author",
+    "keep person captures private by default and share them on choice",
     () =>
       Effect.gen(function* sharing() {
         const origin = yield* originOf;
@@ -199,14 +201,14 @@ describe("browser sessions", () => {
         const member = yield* join("member", "grace@example.com");
 
         const shared = yield* capturedId(
-          yield* send(browserUpload(KEYS[0] ?? ""), {
+          yield* send(browserUpload(KEYS[0] ?? "", "workspace"), {
             cookie: member.cookie,
             origin,
           })
         );
 
         const secret = yield* capturedId(
-          yield* send(browserUpload(KEYS[1] ?? "", "private"), {
+          yield* send(browserUpload(KEYS[1] ?? ""), {
             cookie: member.cookie,
             origin,
           })
@@ -361,7 +363,7 @@ describe("browser sessions", () => {
 
         const captured = yield* HttpClient.execute(
           HttpClientRequest.post(
-            `/notes?idempotencyKey=${KEYS[0] ?? ""}&contentType=audio%2Fwav&recordedAt=1760000000000`
+            `/notes?idempotencyKey=${KEYS[0] ?? ""}&contentType=audio%2Fwav&recordedAt=1760000000000&visibility=workspace`
           ).pipe(
             HttpClientRequest.bearerToken(token),
             HttpClientRequest.bodyUint8Array(wav, "audio/wav")

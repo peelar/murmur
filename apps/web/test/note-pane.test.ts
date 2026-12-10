@@ -2,12 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import {
-  Dialog,
-  DialogEvents,
-  RadioGroup,
-  RadioGroupEvents,
-} from "effect/ui/kit";
+import { Dialog, DialogEvents, Menu, MenuEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 
 import { MarkNoteOpened } from "../src/app/note-marks/mark-note-opened.js";
@@ -32,27 +27,32 @@ const sam: Session = {
   role: "member",
 };
 
-const note = makeNote(1, {
+const privateNote = makeNote(1, {
   ownerId: "alex",
   ownerName: "Alex",
   recordedAt: 1_765_000_000_000,
   tags: ["kids"],
   title: "Leo's first full sentence",
   transcript: "More blueberries please.",
+  visibility: "private",
 });
 
-const audience = HtmlLocator.role("radiogroup", {
-  name: "Who can hear this note",
+const sharedNote = makeNote(1, {
+  ...privateNote,
+  visibility: "workspace",
 });
+
+const shareButton = Locator.className("share-button");
 
 const samsNote = makeNote(2, {
   ownerId: "sam",
   ownerName: "Sam",
   recordedAt: 1_765_000_000_000,
   title: "Bedtime story",
+  visibility: "workspace",
 });
 
-const open = (viewer: Session, shown = note) =>
+const open = (viewer: Session, shown = privateNote) =>
   Effect.gen(function* openPane() {
     const s = yield* HtmlScene.make(NotePaneNoDeps, {
       closeHref: "#/",
@@ -68,37 +68,106 @@ const open = (viewer: Session, shown = note) =>
   });
 
 describe("the note pane", () => {
-  it.effect("lets the author choose who can hear the note", () =>
-    Effect.gen(function* authorAudience() {
-      const s = yield* open(alex);
+  it.effect(
+    "shares a private note through the Share dropdown and keeps link sharing disabled",
+    () =>
+      Effect.gen(function* authorShares() {
+        const s = yield* open(alex, privateNote);
 
-      s.expect(
-        HtmlLocator.role("heading", { name: "Leo's first full sentence" })
-      )
-        .toExist()
-        .expect(HtmlLocator.role("radio", { name: "Anyone with the link" }))
-        .toBeDisabled()
+        s.expect(
+          HtmlLocator.role("heading", { name: "Leo's first full sentence" })
+        )
+          .toExist()
+          .expect(shareButton)
+          .toHaveText("Share")
+          .expect(HtmlLocator.role("radiogroup"))
+          .toBeAbsent()
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.RequestedOpen({
+              reason: "trigger-press",
+              triggerId: null,
+            })
+          )
+          .expect(HtmlLocator.role("menuitemradio", { name: /Only me/u }))
+          .toHaveAttribute("aria-checked", "true")
+          .expect(
+            HtmlLocator.role("menuitemradio", { name: /Share to family/u })
+          )
+          .toHaveAttribute("aria-checked", "false")
+          .expect(
+            HtmlLocator.role("menuitemradio", {
+              name: /Share to anyone with a link/u,
+            })
+          )
+          .toHaveAttribute("aria-disabled", "true")
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.Picked({ checked: true, value: "private" })
+          )
+          .expectNone()
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.RequestedOpen({
+              reason: "trigger-press",
+              triggerId: null,
+            })
+          )
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.Picked({ checked: true, value: "workspace" })
+          )
+          .expectExact(SetNoteVisibility);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: privateNote.id },
+          payload: { visibility: "workspace" },
+        });
+
+        s.resolve(SetNoteVisibility, sharedNote)
+          .expect(HtmlLocator.role("menu"))
+          .toBeAbsent();
+      })
+  );
+
+  it.effect("shows a shared note's audience and lets the author unshare", () =>
+    Effect.gen(function* authorUnshares() {
+      const s = yield* open(alex, sharedNote);
+
+      s.expect(shareButton)
+        .toHaveText("Family")
         .childEmit(
-          RadioGroup,
-          "audience",
-          RadioGroupEvents.Picked({ value: "private" })
+          Menu,
+          "share",
+          MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null })
+        )
+        .expect(HtmlLocator.role("menuitemradio", { name: /Share to family/u }))
+        .toHaveAttribute("aria-checked", "true")
+        .childEmit(
+          Menu,
+          "share",
+          MenuEvents.Picked({ checked: true, value: "private" })
         )
         .expectExact(SetNoteVisibility);
 
       expect(s.pending[0]?.command.args).toEqual({
-        params: { noteId: note.id },
+        params: { noteId: sharedNote.id },
         payload: { visibility: "private" },
       });
 
-      s.resolve(SetNoteVisibility, { ...note, visibility: "private" });
+      s.resolve(SetNoteVisibility, privateNote);
     })
   );
 
-  it.effect("shows someone else's note's audience without a control", () =>
+  it.effect("shows someone else's note's audience without a share button", () =>
     Effect.gen(function* readerAudience() {
-      const s = yield* open(sam);
+      const s = yield* open(sam, sharedNote);
 
-      s.expect(audience)
+      s.expect(shareButton)
         .toBeAbsent()
         .expect(Locator.text("Family"))
         .toExist()
@@ -108,12 +177,12 @@ describe("the note pane", () => {
   );
 
   it.effect(
-    "lets an admin delete a shared note but not choose its audience",
+    "lets an admin delete a shared note but not change its sharing",
     () =>
       Effect.gen(function* adminOnSamsNote() {
         const s = yield* open(alex, samsNote);
 
-        s.expect(audience)
+        s.expect(shareButton)
           .toBeAbsent()
           .expect(HtmlLocator.role("button", { name: "Delete note" }))
           .toExist();
@@ -122,7 +191,7 @@ describe("the note pane", () => {
 
   it.effect("deletes only after the confirmation, then tells the page", () =>
     Effect.gen(function* deleteNote() {
-      const s = yield* open(alex);
+      const s = yield* open(alex, sharedNote);
 
       s.expect(HtmlLocator.role("button", { name: "Delete note" }))
         .toExist()

@@ -69,7 +69,7 @@ const runCaptureNote = Effect.fn("captureNote")(function* captureNote(
     receivedAt,
     recordedAt: input.recordedAt,
     sha256: stored.sha256,
-    visibility: input.visibility ?? "workspace",
+    visibility: input.visibility ?? (person === null ? "workspace" : "private"),
   });
 
   const processor = yield* NoteProcessor;

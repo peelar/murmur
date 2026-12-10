@@ -2,7 +2,7 @@ import { Layer, Option, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { AlertDialog } from "effect/ui/kit";
+import { AlertDialog, Menu } from "effect/ui/kit";
 
 import { NoteIdSchema } from "../../client/domain/note.js";
 import type { Note } from "../../client/domain/note.js";
@@ -21,7 +21,6 @@ import {
 import { displayName } from "../../features/lib/tags.js";
 import { currentTime, momentLabel } from "../../features/lib/time.js";
 import { icon } from "../components/icon.js";
-import { segmented } from "../components/segmented.js";
 import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
 import { recorderName } from "../timeline/timeline-view.js";
@@ -37,11 +36,13 @@ const VisibilitySchema = Schema.Literals(["private", "workspace"]);
 
 export const NotePaneMessage = UiSchema.TaggedEnum({
   ClosedDeleteDialog: {},
+  ClosedShare: {},
   ConfirmedDelete: {},
   FailedDelete: { reason: Schema.String },
   FailedVisibility: { reason: Schema.String },
   OpenedDeleteDialog: {},
-  PickedAudience: { visibility: VisibilitySchema },
+  OpenedShare: {},
+  PickedShare: { visibility: VisibilitySchema },
   SucceededDelete: {},
   SucceededVisibility: {},
 });
@@ -60,6 +61,7 @@ export const NotePaneNoDeps = Html.component({
     confirming: Schema.Boolean,
     deleting: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
+    shareOpen: Schema.Boolean,
   }),
   name: "NotePane",
   props: Schema.Struct({
@@ -83,12 +85,16 @@ export const NotePaneNoDeps = Html.component({
     ),
   ],
   init: ($) =>
-    $.set({ confirming: false, deleting: false, error: null }).run(
-      MarkNoteOpened.make({ noteId: $.props.noteId })
-    ),
+    $.set({
+      confirming: false,
+      deleting: false,
+      error: null,
+      shareOpen: false,
+    }).run(MarkNoteOpened.make({ noteId: $.props.noteId })),
   update: {
     ClosedDeleteDialog: ($) =>
       $.model.deleting ? $.model : $.evolve({ confirming: false }),
+    ClosedShare: ($) => $.evolve({ shareOpen: false }),
     ConfirmedDelete: ($) =>
       $.model.deleting
         ? $.model
@@ -113,8 +119,17 @@ export const NotePaneNoDeps = Html.component({
     FailedVisibility: ($, { reason }) =>
       $.evolve({ error: `Who can hear this note didn't change: ${reason}` }),
     OpenedDeleteDialog: ($) => $.evolve({ confirming: true, error: null }),
-    PickedAudience: ($, { visibility }) =>
-      $.evolve({ error: null }).run(
+    OpenedShare: ($) => $.evolve({ error: null, shareOpen: true }),
+    PickedShare: ($, { visibility }) => {
+      const current = AsyncResult.isSuccess($.queries.note)
+        ? $.queries.note.value.visibility
+        : null;
+
+      if (current === visibility) {
+        return $.evolve({ error: null, shareOpen: false });
+      }
+
+      return $.evolve({ error: null, shareOpen: false }).run(
         SetNoteVisibility.make({
           params: { noteId: $.props.noteId },
           payload: { visibility },
@@ -125,7 +140,8 @@ export const NotePaneNoDeps = Html.component({
             onSuccess: () => NotePaneMessage.SucceededVisibility(),
           })
         )
-      ),
+      );
+    },
     SucceededDelete: ($) =>
       $.evolve({ confirming: false, deleting: false }).emit(
         NotePaneEvents.Deleted()
@@ -194,7 +210,102 @@ export const NotePaneNoDeps = Html.component({
           ),
       });
 
-    const closeLinks = (meta: string, deletable: boolean) =>
+    const shareControl = (note: Note) => {
+      if (!canChangeAudience(note, viewer)) {
+        return h.span
+          .class("audience-label")
+          .children(icon(h, audienceOf(note).icon, 16), audienceOf(note).label);
+      }
+
+      const shared = note.visibility === "workspace";
+
+      const items = AUDIENCES.map((option) => ({
+        checked: option.value === note.visibility,
+        disabled: option.value === "link",
+        label: option.menuLabel,
+        value: option.value,
+      }));
+
+      return Menu(h, {
+        key: "share",
+        onEmit: (event) => {
+          if (Predicate.isTagged(event, "Picked")) {
+            return event.value === "private" || event.value === "workspace"
+              ? NotePaneMessage.PickedShare({ visibility: event.value })
+              : NotePaneMessage.ClosedShare();
+          }
+
+          if (Predicate.isTagged(event, "RequestedOpen")) {
+            return NotePaneMessage.OpenedShare();
+          }
+
+          return Predicate.isTagged(event, "RequestedClose")
+            ? NotePaneMessage.ClosedShare()
+            : undefined;
+        },
+        props: {
+          align: "end",
+          disabled: h.isRunning(SetNoteVisibility),
+          items,
+          open: model.shareOpen,
+        },
+        view: (menu) =>
+          h.div.class("share-anchor").children(
+            menu
+              .trigger({
+                element: h.button.class("pill share-button").attrs({
+                  "aria-label": shared ? "Share, shared to family" : "Share",
+                  "data-active": shared ? "" : undefined,
+                  type: "button",
+                }),
+              })
+              .children(
+                icon(h, shared ? "users" : "lock", 16),
+                h.span.class("pill-text").children(shared ? "Family" : "Share"),
+                icon(h, "caret", 15)
+              ),
+            menu.positioner(h.div.class("menu-positioner")).children(
+              menu.popup(h.div.class("menu share-menu")).children(
+                h.div
+                  .class("share-menu-head")
+                  .children(shared ? "Shared to family" : "Private note"),
+                menu.radioGroup(h.div.class("share-menu-group")).children(
+                  AUDIENCES.map((option) =>
+                    menu
+                      .radioItem({
+                        element: h.div.class("menu-item share-item"),
+                        value: option.value,
+                      })
+                      .children(
+                        h.span
+                          .class("share-item-icon")
+                          .children(icon(h, option.icon, 18)),
+                        h.span
+                          .class("share-item-copy")
+                          .children(
+                            h.span
+                              .class("share-item-title")
+                              .children(option.menuLabel),
+                            h.span
+                              .class("share-item-desc")
+                              .children(option.description)
+                          ),
+                        menu
+                          .radioItemIndicator({
+                            element: h.span.class("share-item-check"),
+                            value: option.value,
+                          })
+                          ?.children(icon(h, "check", 18))
+                      )
+                  )
+                )
+              )
+            )
+          ),
+      });
+    };
+
+    const noteHead = (meta: string, note: Note | null) =>
       h.header.class("note-head").children(
         h.a
           .class("icon-button back")
@@ -202,39 +313,13 @@ export const NotePaneNoDeps = Html.component({
           .children(icon(h, "back", 22)),
         h.span.class("note-meta").children(meta),
         h.span.class("spacer"),
-        deletable ? deleteDialog() : null,
+        note === null ? null : shareControl(note),
+        note !== null && canDelete(note, viewer) ? deleteDialog() : null,
         h.a
           .class("icon-button close")
           .attrs({ "aria-label": "Close note", href: h.props.closeHref })
           .children(icon(h, "close", 22))
       );
-
-    const audience = (note: Note) =>
-      canChangeAudience(note, viewer)
-        ? segmented(h, {
-            className: "audience",
-            disabled: h.isRunning(SetNoteVisibility),
-            key: "audience",
-            label: "Who can hear this note",
-            onPick: (value) =>
-              value === "link"
-                ? NotePaneMessage.SucceededVisibility()
-                : NotePaneMessage.PickedAudience({ visibility: value }),
-            segments: AUDIENCES.map((option) => ({
-              disabled: option.value === "link",
-              icon: option.icon,
-              label: option.label,
-              short: option.short,
-              value: option.value,
-            })),
-            value: note.visibility,
-          })
-        : h.span
-            .class("audience-label")
-            .children(
-              icon(h, audienceOf(note).icon, 18),
-              audienceOf(note).label
-            );
 
     const transcript = (note: Note) => {
       const progress = progressLabel(note);
@@ -255,7 +340,7 @@ export const NotePaneNoDeps = Html.component({
     return AsyncResult.match(h.queries.note, {
       onFailure: (failure) =>
         h.article.class("note").children(
-          closeLinks("", false),
+          noteHead("", null),
           h.p
             .class("note-missing")
             .attr("role", "alert")
@@ -273,15 +358,15 @@ export const NotePaneNoDeps = Html.component({
           .class("note loading")
           .attr("aria-busy", "true")
           .children(
-            closeLinks("", false),
+            noteHead("", null),
             h.div.class("note-title-skeleton"),
             h.div.class("player-skeleton")
           ),
       onSuccess: ({ value: note }) =>
         h.article.class("note").children(
-          closeLinks(
+          noteHead(
             `${momentLabel(note.recordedAt, currentTime())} · ${recorderName(note)}`,
-            canDelete(note, viewer)
+            note
           ),
           model.error === null
             ? null
@@ -294,21 +379,22 @@ export const NotePaneNoDeps = Html.component({
             key: note.id,
             props: { durationMs: note.durationMs, noteId: note.id },
           }),
-          h.div.class("note-under").children(
-            h.ul
-              .class("note-tags")
-              .attr("aria-label", "Tags")
-              .children(
-                note.tags.map((tag) =>
-                  h.li
-                    .key(tag)
-                    .class("tag")
-                    .attr("data-tone", toneOf(tag, taxonomy))
-                    .children(displayName(tag))
-                )
+          note.tags.length === 0
+            ? null
+            : h.div.class("note-under").children(
+                h.ul
+                  .class("note-tags")
+                  .attr("aria-label", "Tags")
+                  .children(
+                    note.tags.map((tag) =>
+                      h.li
+                        .key(tag)
+                        .class("tag")
+                        .attr("data-tone", toneOf(tag, taxonomy))
+                        .children(displayName(tag))
+                    )
+                  )
               ),
-            audience(note)
-          ),
           transcript(note)
         ),
     });

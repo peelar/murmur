@@ -62,7 +62,7 @@ export const RecordSheet = ({
 }: RecordSheetProps) => {
   const capture = useCapture();
   const navigate = useNavigate();
-  const [privately, setPrivately] = useState(false);
+  const [privately, setPrivately] = useState(true);
   const { state } = recorder;
 
   const holding =
@@ -72,7 +72,7 @@ export const RecordSheet = ({
     capture.isPending;
 
   const close = () => {
-    setPrivately(false);
+    setPrivately(true);
     capture.reset();
     recorder.reset();
     onOpenChange(false);

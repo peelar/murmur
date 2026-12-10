@@ -83,7 +83,7 @@ No pull requests: commit or merge straight to `main` (fast-forward where possibl
 ## Project law
 
 - One contract, every surface. No route, tool, or command bypasses a capability; the exception is Better Auth's own `/api/auth/*` protocol (sign-in, sign-out, session), mounted by `surfaces.ts` (D-45). Admin capabilities are approval-gated. They run on the CLI and on the browser projections, where the signed-in person's click is the approval: note and device management for everyone on `/browser`, people and tags for admins on `/browser/admin` (D-33, D-47). Devices and MCP never get them.
-- People and roles: every account belongs to one workspace and lives in its database. Notes are shared with everyone by default; a private note is readable only by its author, admins included (D-49). Admins manage people, tags, and every device; members manage their own devices (D-46). Visibility and ownership are checked in core, never only in the client.
+- People and roles: every account belongs to one workspace and lives in its database. Notes captured by a person are private by default and shared by choice (D-55); a private note is readable only by its author, admins included (D-49). Admins manage people, tags, and every device; members manage their own devices (D-46). Visibility and ownership are checked in core, never only in the client.
 - Schemas are the contract. Input, output, and failure are Effect `Schema`; OpenAPI and MCP schemas are derived.
 - Capture first. Persist audio and device metadata before any processing. Never reject a capture because a derivation failed.
 - Source facts and derived data stay apart. Derived rows carry their model and version. Write each fact once (`no-dual-writes`).
