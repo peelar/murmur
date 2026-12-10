@@ -58,30 +58,3 @@ export const buildTags = (
 
 export const hasEveryTag = (note: Note, selected: readonly string[]) =>
   selected.every((tag) => note.tags.includes(tag));
-
-export interface Relation {
-  readonly note: Note;
-  readonly shared: readonly string[];
-}
-
-export const relatedNotes = (
-  note: Note,
-  notes: readonly Note[],
-  limit: number
-): readonly Relation[] =>
-  notes
-    .flatMap((other): readonly Relation[] => {
-      const shared = note.tags.filter((tag) => other.tags.includes(tag));
-
-      return other.id === note.id || shared.length === 0
-        ? []
-        : [{ note: other, shared }];
-    })
-    .toSorted(
-      (left, right) =>
-        right.shared.length - left.shared.length ||
-        Math.abs(left.note.recordedAt - note.recordedAt) -
-          Math.abs(right.note.recordedAt - note.recordedAt) ||
-        left.note.id.localeCompare(right.note.id)
-    )
-    .slice(0, limit);

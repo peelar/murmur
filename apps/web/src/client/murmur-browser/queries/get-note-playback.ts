@@ -1,0 +1,65 @@
+import { browserApi } from "@murmur/core/contracts";
+import { Effect, Schema } from "effect";
+import { HttpApiClientError } from "effect/http-api";
+import { Query, UiHttpApi } from "effect/ui";
+
+import { decodePeaks } from "../../audio.js";
+import { NoteIdSchema } from "../../domain/note.js";
+import { MurmurBrowser } from "../services/murmur-browser.js";
+
+const PEAK_RESOLUTION = 240;
+
+const getNoteAudio = UiHttpApi.schemas({
+  api: browserApi.api,
+  endpoint: "getNoteAudio",
+  group: "capabilities",
+});
+
+export const PlaybackSchema = Schema.Struct({
+  durationMs: Schema.NullOr(Schema.Finite),
+  peaks: Schema.Array(Schema.Finite),
+  url: Schema.String,
+});
+
+export type Playback = typeof PlaybackSchema.Type;
+
+export class GetNotePlayback extends Query.Service<GetNotePlayback>()(
+  "murmur-browser/get-note-playback",
+  {
+    args: { noteId: NoteIdSchema },
+    error: getNoteAudio.error,
+    idleTimeToLive: "10 minutes",
+    server: false,
+    staleTime: Infinity,
+    success: PlaybackSchema,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* getNotePlayback() {
+      const client = yield* MurmurBrowser;
+
+      return ({ noteId }) =>
+        HttpApiClientError.wrap(
+          client.capabilities.getNoteAudio({ params: { noteId }, query: {} })
+        ).pipe(
+          Effect.flatMap((bytes) => {
+            const blob = new Blob([new Uint8Array(bytes)], {
+              type: "audio/wav",
+            });
+
+            return Effect.tryPromise(
+              // @effect-diagnostics-next-line asyncFunction:off -- Web Audio decoding is a native browser promise.
+              async () => await decodePeaks(blob, PEAK_RESOLUTION)
+            ).pipe(
+              Effect.orElseSucceed(() => ({ durationMs: null, peaks: [] })),
+              Effect.map((decoded): Playback => ({
+                durationMs: decoded.durationMs,
+                peaks: decoded.peaks,
+                url: URL.createObjectURL(blob),
+              }))
+            );
+          })
+        );
+    })
+  );
+}

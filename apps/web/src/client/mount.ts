@@ -1,0 +1,35 @@
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "../features/design/tokens.css";
+import "../features/design/base.css";
+import "../app/styles/app.css";
+import { Effect, Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
+import { Query, Router } from "effect/ui";
+import { BrowserHost, BrowserRouter } from "effect/ui/html";
+
+import { App } from "../app/app.js";
+import { AppRoute } from "../app/routes.js";
+
+const Main = Layer.suspend(() => {
+  const root = document.querySelector("#root");
+
+  if (root === null) {
+    throw new Error(
+      "murmur's page is missing its root element. Reload the page."
+    );
+  }
+
+  return BrowserHost.mount(App, Router.props(AppRoute), root);
+}).pipe(
+  Layer.provide([
+    BrowserRouter.layerHash({ routes: AppRoute }),
+    FetchHttpClient.layer,
+    KeyValueStore.layerStorage(() => localStorage),
+    Query.layer(),
+  ])
+);
+
+Layer.launch(Main).pipe(Effect.runFork);

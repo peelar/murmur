@@ -1,9 +1,3 @@
-import { useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router";
-
-import type { Note } from "../../client/api.js";
-import { hasEveryTag } from "../lib/tags.js";
-
 export interface Filters {
   readonly from: number | null;
   readonly query: string;
@@ -43,34 +37,4 @@ export const filtersToParams = (filters: Filters) => {
   }
 
   return params;
-};
-
-export const isFiltering = (filters: Filters) =>
-  filters.query !== "" || filters.tags.length > 0 || filters.from !== null;
-
-export const applyFilters = (
-  notes: readonly Note[],
-  filters: Filters,
-  matches: ReadonlySet<string> | undefined
-) =>
-  notes.filter(
-    (note) =>
-      hasEveryTag(note, filters.tags) &&
-      (filters.from === null || note.recordedAt >= filters.from) &&
-      (filters.to === null || note.recordedAt <= filters.to) &&
-      (filters.query === "" || matches?.has(note.id) === true)
-  );
-
-export const useFilters = () => {
-  const [params, setParams] = useSearchParams();
-  const filters = useMemo(() => parseFilters(params), [params]);
-
-  const update = useCallback(
-    (patch: Partial<Filters>) => {
-      setParams(filtersToParams({ ...filters, ...patch }), { replace: true });
-    },
-    [filters, setParams]
-  );
-
-  return [filters, update] as const;
 };

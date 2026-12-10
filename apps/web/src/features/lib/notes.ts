@@ -61,27 +61,6 @@ export const headingOf = (note: Note): NoteHeading => {
     : { fromTranscript: true, title: firstSentence(transcript) };
 };
 
-export const previewOf = (note: Note) => {
-  const summary = clean(note.summary);
-
-  if (summary !== "") {
-    return summary;
-  }
-
-  const transcript = clean(note.transcript);
-  const heading = headingOf(note);
-
-  if (!heading.fromTranscript) {
-    return transcript === "" ? null : transcript;
-  }
-
-  const rest = heading.title.endsWith("…")
-    ? `…${transcript.slice(heading.title.length - 1).trimStart()}`
-    : transcript.slice(heading.title.length).trim();
-
-  return rest === "" ? null : rest;
-};
-
 const PROGRESS: Readonly<Record<Note["state"], string | null>> = {
   captured: "Waiting to transcribe",
   classifying: "Adding details",

@@ -103,6 +103,11 @@ describe("serve", () => {
           );
         }
 
+        const legacy = yield* HttpClient.get("/legacy.html");
+        expect(legacy.status).toBe(200);
+        expect(legacy.headers["content-type"]).toContain("text/html");
+        expect(legacy.headers["cache-control"]).toBe("no-store");
+
         const missing = yield* HttpClient.get("/assets/missing.js");
         expect(missing.status).toBe(404);
 

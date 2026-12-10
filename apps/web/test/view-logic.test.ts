@@ -5,7 +5,6 @@ import * as Arbitrary from "effect/Arbitrary";
 import type { TaxonomyEntry } from "../src/client/api.js";
 import { computePeaks, resamplePeaks } from "../src/client/peaks.js";
 import {
-  applyFilters,
   filtersToParams,
   parseFilters,
 } from "../src/features/field/filters.js";
@@ -13,11 +12,9 @@ import {
   firstSentence,
   headingOf,
   paragraphsOf,
-  previewOf,
 } from "../src/features/lib/notes.js";
-import { buildTags, relatedNotes } from "../src/features/lib/tags.js";
-import { dayKey, durationLabel, groupByDay } from "../src/features/lib/time.js";
-import { weekBins } from "../src/features/lib/week-bins.js";
+import { buildTags } from "../src/features/lib/tags.js";
+import { durationLabel } from "../src/features/lib/time.js";
 import { makeNote } from "./fixtures.js";
 
 const Tag = Schema.Literals(["family", "kids", "walks", "garden", "work"]);
@@ -84,22 +81,6 @@ describe("note headings", () => {
       })
   );
 
-  it.effect(
-    "does not repeat the title in the preview when both come from the transcript",
-    () =>
-      Effect.sync(() => {
-        const note = makeNote(4, {
-          recordedAt: 0,
-          transcript: "She walked today. All the way to the gate.",
-        });
-
-        expect(previewOf(note)).toBe("All the way to the gate.");
-        expect(previewOf({ ...note, summary: "A first walk." })).toBe(
-          "A first walk."
-        );
-      })
-  );
-
   it.effect.prop(
     "paragraphs keep every word of the transcript in order",
     { text: Schema.String.check(Schema.isMaxLength(600)) },
@@ -111,30 +92,6 @@ describe("note headings", () => {
 });
 
 describe("days and durations", () => {
-  it.effect.prop(
-    "groups sorted notes into consecutive calendar days without losing any",
-    { moments: Arbitrary.schema(Moments) },
-    ({ moments }) =>
-      Effect.sync(() => {
-        const notes = toNotes(moments).toSorted(
-          (left, right) => right.recordedAt - left.recordedAt
-        );
-
-        const groups = groupByDay(notes, 1_750_000_000_000);
-
-        expect(groups.flatMap((group) => group.items)).toEqual(notes);
-        expect(new Set(groups.map((group) => group.key)).size).toBe(
-          groups.length
-        );
-
-        for (const group of groups) {
-          for (const item of group.items) {
-            expect(dayKey(item.recordedAt)).toBe(group.key);
-          }
-        }
-      })
-  );
-
   it.effect("reads durations like a clock", () =>
     Effect.sync(() => {
       expect(durationLabel(0)).toBe("0:00");
@@ -177,143 +134,61 @@ describe("tags", () => {
       })
   );
 
-  it.effect.prop(
-    "related notes share a tag, exclude the note itself, and rank by tags in common",
-    { moments: Arbitrary.schema(Moments) },
-    ({ moments }) =>
-      Effect.sync(() => {
-        const notes = toNotes(moments);
-        const [subject] = notes;
+  describe("waveform", () => {
+    it.effect.prop(
+      "peaks fill the requested bars, normalised to the loudest",
+      {
+        bars: Schema.Int.check(Schema.isBetween({ maximum: 64, minimum: 1 })),
+        samples: Schema.Array(
+          Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: -1 }))
+        ).check(Schema.isMaxLength(500)),
+      },
+      ({ bars, samples }) =>
+        Effect.sync(() => {
+          const peaks = computePeaks(Float32Array.from(samples), bars);
 
-        if (subject === undefined) {
-          return;
-        }
+          expect(peaks).toHaveLength(bars);
+          expect(peaks.every((peak) => peak >= 0 && peak <= 1)).toBe(true);
 
-        const related = relatedNotes(subject, notes, 5);
+          if (samples.some((sample) => Math.fround(sample) !== 0)) {
+            expect(Math.max(...peaks)).toBeCloseTo(1);
+          }
 
-        expect(related.length).toBeLessThanOrEqual(5);
-
-        for (const relation of related) {
-          expect(relation.note.id).not.toBe(subject.id);
-          expect(relation.shared.length).toBeGreaterThan(0);
-          expect(
-            relation.shared.every(
-              (tag) =>
-                subject.tags.includes(tag) && relation.note.tags.includes(tag)
-            )
-          ).toBe(true);
-        }
-
-        expect(related.map((relation) => relation.shared.length)).toEqual(
-          related
-            .map((relation) => relation.shared.length)
-            .toSorted((left, right) => right - left)
-        );
-      })
-  );
-});
-
-describe("weekly counts", () => {
-  it.effect.prop(
-    "week bins count every moment inside the range exactly once",
-    { moments: Arbitrary.schema(Moments) },
-    ({ moments }) =>
-      Effect.sync(() => {
-        const times = moments.map((moment) => moment.recordedAt);
-        const from = 1_740_000_000_000;
-        const to = 1_760_000_000_000;
-        const bins = weekBins(times, from, to);
-
-        expect(bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(
-          times.filter((time) => time >= from && time <= to).length
-        );
-      })
-  );
-});
-
-describe("waveform", () => {
-  it.effect.prop(
-    "peaks fill the requested bars, normalised to the loudest",
-    {
-      bars: Schema.Int.check(Schema.isBetween({ maximum: 64, minimum: 1 })),
-      samples: Schema.Array(
-        Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: -1 }))
-      ).check(Schema.isMaxLength(500)),
-    },
-    ({ bars, samples }) =>
-      Effect.sync(() => {
-        const peaks = computePeaks(Float32Array.from(samples), bars);
-
-        expect(peaks).toHaveLength(bars);
-        expect(peaks.every((peak) => peak >= 0 && peak <= 1)).toBe(true);
-
-        if (samples.some((sample) => Math.fround(sample) !== 0)) {
-          expect(Math.max(...peaks)).toBeCloseTo(1);
-        }
-
-        expect(resamplePeaks(peaks, 7)).toHaveLength(7);
-      })
-  );
-});
-
-describe("filters", () => {
-  const FilterInput = Schema.Struct({
-    from: Schema.NullOr(
-      Schema.Int.check(
-        Schema.isBetween({ maximum: 1_800_000_000_000, minimum: 0 })
-      )
-    ),
-    query: Schema.String.check(
-      Schema.isMaxLength(40),
-      Schema.makeFilter((text) =>
-        /\p{Cs}/u.test(text) ? "Typed text has no lone surrogates" : undefined
-      )
-    ),
-    tags: Schema.Array(Tag).check(Schema.isMaxLength(3)),
+          expect(resamplePeaks(peaks, 7)).toHaveLength(7);
+        })
+    );
   });
 
-  it.effect.prop(
-    "survive the round trip through the address bar",
-    { input: Arbitrary.schema(FilterInput) },
-    ({ input }) =>
-      Effect.sync(() => {
-        const filters = {
-          from: input.from,
-          query: input.query.trim(),
-          tags: [...new Set(input.tags)],
-          to: input.from === null ? null : input.from + 1000,
-        };
+  describe("filters", () => {
+    const FilterInput = Schema.Struct({
+      from: Schema.NullOr(
+        Schema.Int.check(
+          Schema.isBetween({ maximum: 1_800_000_000_000, minimum: 0 })
+        )
+      ),
+      query: Schema.String.check(
+        Schema.isMaxLength(40),
+        Schema.makeFilter((text) =>
+          /\p{Cs}/u.test(text) ? "Typed text has no lone surrogates" : undefined
+        )
+      ),
+      tags: Schema.Array(Tag).check(Schema.isMaxLength(3)),
+    });
 
-        expect(parseFilters(filtersToParams(filters))).toEqual(filters);
-      })
-  );
+    it.effect.prop(
+      "survive the round trip through the address bar",
+      { input: Arbitrary.schema(FilterInput) },
+      ({ input }) =>
+        Effect.sync(() => {
+          const filters = {
+            from: input.from,
+            query: input.query.trim(),
+            tags: [...new Set(input.tags)],
+            to: input.from === null ? null : input.from + 1000,
+          };
 
-  it.effect(
-    "needs every selected tag, the date range, and a search match",
-    () =>
-      Effect.sync(() => {
-        const notes = [
-          makeNote(1, { recordedAt: 100, tags: ["family", "kids"] }),
-          makeNote(2, { recordedAt: 200, tags: ["family"] }),
-          makeNote(3, { recordedAt: 300, tags: ["family", "kids"] }),
-        ];
-
-        const matches = new Set(notes.map((note) => note.id));
-
-        const selected = applyFilters(
-          notes,
-          { from: 150, query: "", tags: ["family", "kids"], to: 400 },
-          matches
-        );
-
-        expect(selected.map((note) => note.recordedAt)).toEqual([300]);
-        expect(
-          applyFilters(
-            notes,
-            { from: null, query: "walk", tags: [], to: null },
-            new Set([notes[1]?.id ?? ""])
-          )
-        ).toEqual([notes[1]]);
-      })
-  );
+          expect(parseFilters(filtersToParams(filters))).toEqual(filters);
+        })
+    );
+  });
 });

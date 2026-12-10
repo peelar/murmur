@@ -24,15 +24,25 @@ export const loadWebAssets = Effect.gen(function* loadWebAssets() {
     new URL(import.meta.resolve("@murmur/web/dist/index.html"))
   );
 
-  const directory = path.join(path.dirname(index), "assets");
+  const root = path.dirname(index);
+  const directory = path.join(root, "assets");
   const files = yield* fs.readDirectory(directory);
 
-  const page: WebAsset = {
-    body: yield* fs.readFile(index),
-    cacheControl: "no-store",
-    contentType: "text/html; charset=utf-8",
-    route: "/",
-  };
+  // oxlint-disable-next-line unicorn/no-array-method-this-argument -- Effect.forEach takes an effectful callback as its second argument.
+  const pages = yield* Effect.forEach(
+    (yield* fs.readDirectory(root)).filter(
+      (file) => path.extname(file) === ".html"
+    ),
+    (file) =>
+      fs.readFile(path.join(root, file)).pipe(
+        Effect.map((body): WebAsset => ({
+          body,
+          cacheControl: "no-store",
+          contentType: "text/html; charset=utf-8",
+          route: file === "index.html" ? "/" : `/${file}`,
+        }))
+      )
+  );
 
   // oxlint-disable-next-line unicorn/no-array-method-this-argument -- Effect.forEach takes an effectful callback as its second argument.
   const assets = yield* Effect.forEach(
@@ -52,5 +62,5 @@ export const loadWebAssets = Effect.gen(function* loadWebAssets() {
       )
   );
 
-  return [page, ...assets];
+  return [...pages, ...assets];
 });

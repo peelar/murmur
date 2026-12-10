@@ -9,14 +9,14 @@ import { useMemo } from "react";
 import { createHashRouter, RouterProvider } from "react-router";
 
 import { Broken, NotFound } from "../features/app/lost.js";
+import { RecordPage, ToNote, ToTimeline } from "../features/app/new-app.js";
 import { SessionGate } from "../features/app/session-gate.js";
 import { Shell } from "../features/app/shell.js";
 import { ResetPassword } from "../features/auth/reset-password.js";
 import { Welcome } from "../features/auth/welcome.js";
-import { FieldView } from "../features/field/field-view.js";
-import { NoteView } from "../features/note/note-view.js";
 import { SettingsView } from "../features/settings/settings-view.js";
 import { TagsView } from "../features/tags/tags-view.js";
+import { Toaster } from "../features/ui/toasts.js";
 import { SESSION_KEY } from "./account.js";
 import { ApiError } from "./api.js";
 
@@ -25,9 +25,18 @@ const makeRouter = () =>
     { element: <Welcome />, path: "/invite/:token" },
     { element: <ResetPassword />, path: "/reset/:token" },
     {
+      element: (
+        <SessionGate>
+          <RecordPage />
+          <Toaster />
+        </SessionGate>
+      ),
+      path: "/record",
+    },
+    {
       children: [
-        { element: <FieldView />, index: true },
-        { element: <NoteView />, path: "n/:id" },
+        { element: <ToTimeline />, index: true },
+        { element: <ToNote />, path: "n/:id" },
         { element: <TagsView />, path: "tags" },
         { element: <SettingsView />, path: "settings" },
         { element: <NotFound />, path: "*" },

@@ -13,7 +13,6 @@ import type {
   removePersonContract,
   revokeDeviceContract,
   searchNotesContract,
-  setNoteVisibilityContract,
 } from "@murmur/core/contracts";
 import { Predicate } from "effect";
 
@@ -207,70 +206,6 @@ const json = async <A>(response: Response): Promise<A> =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The browser consumes schema-encoded responses from its own server.
   (await response.json()) as A;
 
-const known = (note: Note): Note => ({
-  ...note,
-  deviceName: note.deviceName ?? null,
-  durationMs: note.durationMs ?? null,
-  ownerId: note.ownerId ?? null,
-  ownerName: note.ownerName ?? null,
-});
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const listNotes = async (
-  after: NoteCursor | null,
-  signal?: AbortSignal
-): Promise<NotePage> => {
-  const page = await json<NotePage>(
-    await request(
-      "/listNotes",
-      {
-        body: JSON.stringify(
-          after === null ? { limit: PAGE_SIZE } : { after, limit: PAGE_SIZE }
-        ),
-        method: "POST",
-      },
-      signal
-    )
-  );
-
-  return { ...page, notes: page.notes.map(known) };
-};
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const searchNotes = async (
-  query: string,
-  signal?: AbortSignal
-): Promise<SearchResult> => {
-  const result = await json<SearchResult>(
-    await request(
-      `/search?${new URLSearchParams({ limit: String(PAGE_SIZE), query })}`,
-      {},
-      signal
-    )
-  );
-
-  return { notes: result.notes.map(known) };
-};
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const getNote = async (id: string, signal?: AbortSignal) =>
-  known(
-    await json<Note>(
-      await request(`/notes/${encodeURIComponent(id)}`, {}, signal)
-    )
-  );
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const getNoteAudio = async (id: string, signal?: AbortSignal) => {
-  const response = await request(
-    `/notes/${encodeURIComponent(id)}/audio`,
-    {},
-    signal
-  );
-
-  return await response.blob();
-};
-
 // @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
 export const listTaxonomy = async (signal?: AbortSignal) =>
   await json<Taxonomy>(await request("/taxonomy", {}, signal));
@@ -287,12 +222,6 @@ export const captureNote = async (draft: Draft, visibility: Visibility) =>
       })}`,
       { body: draft.audio, method: "POST" }
     )
-  );
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const deleteNote = async (id: string) =>
-  await json<Removal>(
-    await request(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" })
   );
 
 // @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
@@ -402,20 +331,6 @@ export const invitePerson = async (invitation: {
 export const removePerson = async (id: string) =>
   await json<typeof removePersonContract.output.Type>(
     await request(`/admin/people/${encodeURIComponent(id)}`, REMOVE)
-  );
-
-// @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
-export const setNoteVisibility = async (change: {
-  readonly id: string;
-  readonly visibility: Visibility;
-}) =>
-  known(
-    await json<typeof setNoteVisibilityContract.output.Type>(
-      await request(`/notes/${encodeURIComponent(change.id)}/visibility`, {
-        body: JSON.stringify({ visibility: change.visibility }),
-        method: "PUT",
-      })
-    )
   );
 
 // @effect-diagnostics-next-line asyncFunction:off -- Browser capability call over native fetch.
