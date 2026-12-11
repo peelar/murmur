@@ -34,6 +34,7 @@
           "effect/ui/UiHttpApi",
           "effect/ui/UiSchema",
           "effect/ui/testing/Locator",
+          "effect/ui/testing/Scene",
           "effect/ui/html/BrowserHost",
           "effect/ui/html/BrowserRouter",
           "effect/ui/html/Html",

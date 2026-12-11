@@ -13,8 +13,10 @@ import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
 import { LEGACY_PAGE, legacyHref, OpenLegacy } from "./legacy.js";
 import { DictionaryPage } from "./pages/dictionary-page.js";
+import { ResetPasswordPage } from "./pages/reset-password-page.js";
 import { SignInPage } from "./pages/sign-in.js";
 import { TimelinePage } from "./pages/timeline-page.js";
+import { WelcomePage } from "./pages/welcome-page.js";
 import type { TimelineRoute } from "./routes.js";
 import { AppRoute } from "./routes.js";
 
@@ -22,11 +24,11 @@ const legacyPath = (route: typeof AppRoute.Type) =>
   AppRoute.match(route, {
     Dictionary: () => null,
     Home: () => null,
-    Invite: ({ params }) => `/invite/${params.token}`,
+    Invite: () => null,
     NotFound: () => null,
     Note: () => null,
     Record: () => "/record",
-    Reset: ({ params }) => `/reset/${params.token}`,
+    Reset: () => null,
     Settings: () => "/settings",
     Tags: () => "/tags",
   });
@@ -262,6 +264,20 @@ export const AppNoDeps = Html.component({
               h.a.attr("href", AppRoute.Home.href()).children(t.app.goToNotes)
             )
         );
+    }
+
+    if (Predicate.isTagged(model.route, "Invite")) {
+      return WelcomePage(h, {
+        key: "welcome",
+        props: { token: model.route.params.token },
+      });
+    }
+
+    if (Predicate.isTagged(model.route, "Reset")) {
+      return ResetPasswordPage(h, {
+        key: "reset-password",
+        props: { token: model.route.params.token },
+      });
     }
 
     return AsyncResult.match(h.queries.session, {
