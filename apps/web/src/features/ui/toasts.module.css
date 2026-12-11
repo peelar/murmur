@@ -25,7 +25,7 @@
   bottom: 0;
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-surface);
   background: var(--paper-raised);
   box-shadow: var(--shadow-float);
   color: var(--ink);

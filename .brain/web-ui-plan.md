@@ -49,7 +49,7 @@ Fonts are self-hosted from `@fontsource-variable/*` packages (CSP stays `'self'`
 
 ### Shape, space, motion
 
-- Radius: 14 px surfaces, full pill for tags and the record button. Soft, not bubbly.
+- Radius: 8 px for boxes that hold content (`--radius-surface`: note rows, the player, menus, dialogs, toasts, sheets); full pill for controls such as tags, filters, and the record button (D-63).
 - Spacing on a 4 px grid with generous gaps; one column of reading at a time.
 - Motion tokens: `--ease-calm` (`cubic-bezier(0.25, 0.1, 0.25, 1)`), 200 ms for state, 320 ms for sheets and route changes. Opacity and small translate only. Reduced motion disables translation.
 - Icons: Phosphor, `light` weight, never alone where a word is clearer.
