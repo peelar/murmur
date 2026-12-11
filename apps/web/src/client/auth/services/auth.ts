@@ -9,10 +9,22 @@ import { t } from "../../i18n/messages.js";
 
 const SessionBody = Schema.NullOr(Schema.Struct({ user: SessionSchema }));
 
+const failureReason = (status: number) => {
+  if (status === 403) {
+    return t.errors.wrongAddress;
+  }
+
+  if (status === 429) {
+    return t.errors.tooManyAttempts;
+  }
+
+  return t.errors.httpStatus(status);
+};
+
 const unavailable = (status?: number) =>
   status === undefined
     ? new AuthUnavailable({ reason: t.errors.serverUnavailable })
-    : new AuthUnavailable({ reason: t.errors.serverUnavailable, status });
+    : new AuthUnavailable({ reason: failureReason(status), status });
 
 export class Auth extends Context.Service<
   Auth,

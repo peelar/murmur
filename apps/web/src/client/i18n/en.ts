@@ -108,6 +108,8 @@ export const en = {
     signInRefused: "That email and password don't match.",
     tooManyAttempts: "Too many attempts. Wait a few seconds and try again.",
     vaultUnavailable: "Murmur's notes aren't answering. Try again in a moment.",
+    wrongAddress:
+      "murmur refused this address. Open murmur at the address your admin shared.",
   },
   note: {
     add: "Add",

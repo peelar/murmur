@@ -123,6 +123,8 @@ export const pl: Messages = {
       "Zbyt wiele prób. Odczekaj kilka sekund i spróbuj ponownie.",
     vaultUnavailable:
       "Notatki Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
+    wrongAddress:
+      "murmur odrzucił ten adres. Otwórz murmur pod adresem udostępnionym przez administratora.",
   },
   note: {
     add: "Dodaj",

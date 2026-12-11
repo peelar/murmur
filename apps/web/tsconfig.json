@@ -17,6 +17,7 @@
           "effect/http-api/HttpApiClientError",
           "effect/http/FetchHttpClient",
           "effect/http/HttpClient",
+          "effect/http/HttpClientError",
           "effect/http/HttpClientRequest",
           "effect/http/HttpClientResponse",
           "effect/persistence/KeyValueStore",
