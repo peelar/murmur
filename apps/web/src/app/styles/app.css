@@ -1029,12 +1029,14 @@ body {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 5;
   background: var(--backdrop);
 }
 
 .dialog-viewport {
   position: fixed;
   inset: 0;
+  z-index: 5;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -1170,8 +1172,18 @@ body {
   }
 
   .record {
-    width: var(--tap);
+    position: fixed;
+    right: calc(20px + env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 4;
+    width: 64px;
+    height: 64px;
     padding: 0;
+    box-shadow: var(--shadow-float);
+  }
+
+  .app:has(.panes[data-open] .player, .tags-footer) .record {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 
   .record-dot,
@@ -1181,6 +1193,12 @@ body {
 
   .record .icon-mic {
     display: block;
+    width: 28px;
+    height: 28px;
+  }
+
+  .list-end {
+    min-height: calc(104px + env(safe-area-inset-bottom, 0px));
   }
 
   .avatar {
@@ -1218,7 +1236,7 @@ body {
   }
 
   .note {
-    padding: 8px 20px calc(120px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 20px calc(200px + env(safe-area-inset-bottom, 0px));
   }
 
   .note-head {

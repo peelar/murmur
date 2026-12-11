@@ -5,6 +5,7 @@
 .record-sheet-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 5;
   min-height: 100dvh;
   background: var(--backdrop);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
@@ -23,6 +24,7 @@
 .record-sheet-viewport {
   position: fixed;
   inset: 0;
+  z-index: 5;
   display: flex;
   align-items: flex-end;
   justify-content: center;
