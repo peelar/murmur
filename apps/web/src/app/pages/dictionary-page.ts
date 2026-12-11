@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { describeFailure, t } from "../../client/i18n/messages.js";
 import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
 import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
@@ -32,13 +33,13 @@ export const DictionaryPageNoDeps = Html.component({
     dictionary: { args: () => ({ query: {} }), query: ListDictionary },
   },
 }).make({
-  head: () => [Head.title("Dictionary")],
+  head: () => [Head.title(t.dictionary.title)],
   init: () => ({ changed: false, draft: null, error: null, saved: false }),
   update: {
     ChangedText: ($, { value }) =>
       $.evolve({ changed: true, draft: value, error: null, saved: false }),
     FailedSave: ($, { reason }) =>
-      $.evolve({ error: `The dictionary wasn't saved: ${reason}` }),
+      $.evolve({ error: t.dictionary.saveFailed(reason) }),
     SubmittedForm: ($) => {
       if ($.model.draft === null || !$.model.changed) {
         return $.model;
@@ -52,7 +53,9 @@ export const DictionaryPageNoDeps = Html.component({
             SetDictionary.make({ payload: { terms } }).pipe(
               Command.match({
                 onFailure: (error) =>
-                  DictionaryPageMessage.FailedSave({ reason: error.message }),
+                  DictionaryPageMessage.FailedSave({
+                    reason: describeFailure(error),
+                  }),
                 onSuccess: (result) =>
                   DictionaryPageMessage.SucceededSave({ terms: result.terms }),
               })
@@ -74,10 +77,9 @@ export const DictionaryPageNoDeps = Html.component({
           h.p
             .class("dictionary-note")
             .attr("role", "alert")
-            .children(
-              "Only admins can see the dictionary. If you are one, reload the page."
-            ),
-        onInitial: () => h.p.class("dictionary-note").children("Loading…"),
+            .children(t.dictionary.adminOnly),
+        onInitial: () =>
+          h.p.class("dictionary-note").children(t.dictionary.loading),
         onSuccess: ({ value: saved }) => {
           const text = model.draft ?? textFromTerms(saved.terms);
           const pending = h.isRunning(SetDictionary);
@@ -87,24 +89,22 @@ export const DictionaryPageNoDeps = Html.component({
             .on("submit", DictionaryPageMessage.SubmittedForm())
             .children(
               h.header.class("dictionary-head").children(
-                h.h1.class("dictionary-title").children("Dictionary"),
+                h.h1.class("dictionary-title").children(t.dictionary.title),
                 h.button
                   .class("button primary")
                   .attr("type", "submit")
                   .disabled(!model.changed || pending)
-                  .children(pending ? "Saving" : "Save")
+                  .children(pending ? t.common.saving : t.common.save)
               ),
               h.p
                 .class("dictionary-note")
                 .attr("id", "dictionary-hint")
-                .children(
-                  "Names and words transcripts should spell exactly as written, one per line. Reprocess a note to apply them to it."
-                ),
+                .children(t.dictionary.hint),
               h.textarea
                 .class("dictionary-input")
                 .attrs({
                   "aria-describedby": "dictionary-hint",
-                  "aria-label": "Dictionary terms",
+                  "aria-label": t.dictionary.terms,
                   autocapitalize: "off",
                   autocomplete: "off",
                   placeholder: "Ignaś\nPilarczyk",
@@ -120,7 +120,7 @@ export const DictionaryPageNoDeps = Html.component({
                 .children(model.error ?? ""),
               h.output
                 .class("dictionary-status")
-                .children(model.saved ? "Saved." : "")
+                .children(model.saved ? t.dictionary.saved : "")
             );
         },
       })

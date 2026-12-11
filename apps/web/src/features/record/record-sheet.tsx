@@ -3,6 +3,7 @@ import { LockSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
+import { t } from "../../client/i18n/messages.js";
 import { useCapture } from "../../client/queries.js";
 import type { useRecorder } from "../../client/recorder.js";
 import { durationLabel } from "../lib/time.js";
@@ -31,7 +32,7 @@ const Recording = ({ recorder }: { readonly recorder: Recorder }) => {
         {durationLabel(seconds * 1000)}
       </p>
       <button
-        aria-label="Stop recording"
+        aria-label={t.record.stopRecording}
         className={styles.stop}
         onClick={() => {
           stop();
@@ -115,16 +116,18 @@ export const RecordSheet = ({
             <div aria-hidden="true" className={styles.handle} />
             <Drawer.Content className={styles.content}>
               <Drawer.Title className={styles.title}>
-                {state.phase === "ready" ? "Keep this note?" : "New note"}
+                {state.phase === "ready"
+                  ? t.record.keepThisNote
+                  : t.record.newNote}
               </Drawer.Title>
               {state.phase === "recording" ? (
                 <Recording recorder={recorder} />
               ) : null}
               {state.phase === "requesting" ? (
-                <Resting status="Waiting for the microphone" />
+                <Resting status={t.record.waitingForMicrophone} />
               ) : null}
               {state.phase === "preparing" ? (
-                <Resting status="Preparing" />
+                <Resting status={t.record.preparing} />
               ) : null}
               {state.phase === "idle" ? (
                 <>
@@ -136,7 +139,7 @@ export const RecordSheet = ({
                       }}
                       tone="primary"
                     >
-                      Start recording
+                      {t.record.startRecording}
                     </Button>
                   </div>
                 </>
@@ -145,7 +148,7 @@ export const RecordSheet = ({
                 <>
                   {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- The transcript is produced after the note is kept. */}
                   <audio
-                    aria-label="Listen back"
+                    aria-label={t.record.listenBack}
                     className={styles.preview}
                     controls
                     preload="metadata"
@@ -161,12 +164,11 @@ export const RecordSheet = ({
                       type="checkbox"
                     />
                     <LockSimpleIcon size={14} />
-                    Only me
+                    {t.record.onlyMe}
                   </label>
                   {capture.error === null ? null : (
                     <p className={styles.error} role="alert">
-                      {capture.error.message} Your recording is still here; keep
-                      it again to retry.
+                      {t.record.captureFailed(capture.error.message)}
                     </p>
                   )}
                   <div className={styles.actions}>
@@ -175,14 +177,14 @@ export const RecordSheet = ({
                       onClick={close}
                       tone="outline"
                     >
-                      Discard
+                      {t.common.discard}
                     </Button>
                     <Button
                       disabled={capture.isPending}
                       onClick={keep}
                       tone="primary"
                     >
-                      {capture.isPending ? "Saving" : "Keep"}
+                      {capture.isPending ? t.common.saving : t.record.keep}
                     </Button>
                   </div>
                 </>
@@ -198,12 +200,12 @@ export const RecordSheet = ({
                       download="murmur-recording"
                       href={state.rescue}
                     >
-                      Download the original audio
+                      {t.record.downloadOriginal}
                     </a>
                   )}
                   <div className={styles.actions}>
                     <Button onClick={close} tone="outline">
-                      Close
+                      {t.common.close}
                     </Button>
                     <Button
                       onClick={() => {
@@ -211,7 +213,7 @@ export const RecordSheet = ({
                       }}
                       tone="primary"
                     >
-                      Try again
+                      {t.common.tryAgain}
                     </Button>
                   </div>
                 </>

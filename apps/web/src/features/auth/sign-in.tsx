@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useSignIn } from "../../client/account.js";
+import { t } from "../../client/i18n/messages.js";
 import { Button } from "../ui/button.js";
 import { Field, FormError } from "../ui/field.js";
 
@@ -15,7 +16,7 @@ export const SignIn = () => {
     <div className={styles.page}>
       <div className={styles.card}>
         <h1 className={styles.wordmark}>murmur</h1>
-        <p className={styles.lede}>Sign in to your notes.</p>
+        <p className={styles.lede}>{t.auth.signInLede}</p>
         <form
           className={styles.form}
           onSubmit={(event) => {
@@ -25,7 +26,7 @@ export const SignIn = () => {
         >
           <Field
             autoComplete="email"
-            label="Email"
+            label={t.auth.email}
             onChange={(event) => {
               setEmail(event.target.value);
             }}
@@ -35,7 +36,7 @@ export const SignIn = () => {
           />
           <Field
             autoComplete="current-password"
-            label="Password"
+            label={t.auth.password}
             onChange={(event) => {
               setPassword(event.target.value);
             }}
@@ -50,12 +51,10 @@ export const SignIn = () => {
             tone="primary"
             type="submit"
           >
-            {login.isPending ? "Signing in" : "Sign in"}
+            {login.isPending ? t.auth.signingIn : t.auth.signIn}
           </Button>
         </form>
-        <p className={styles.lede}>
-          No account? Ask whoever runs this Murmur for an invitation link.
-        </p>
+        <p className={styles.lede}>{t.auth.noAccount}</p>
       </div>
     </div>
   );

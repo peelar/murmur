@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useRemovePerson } from "../../client/account.js";
 import type { Person } from "../../client/api.js";
+import { t } from "../../client/i18n/messages.js";
 import { Button } from "../ui/button.js";
 
 import styles from "../ui/dialog.module.css";
@@ -24,7 +25,7 @@ export const RemovePerson = ({ person }: { readonly person: Person }) => {
       <AlertDialog.Trigger
         render={
           <Button size="small" tone="danger">
-            Remove
+            {t.settings.remove}
           </Button>
         }
       />
@@ -33,11 +34,10 @@ export const RemovePerson = ({ person }: { readonly person: Person }) => {
         <AlertDialog.Viewport className={styles.viewport}>
           <AlertDialog.Popup className={styles.popup}>
             <AlertDialog.Title className={styles.title}>
-              Remove {person.name}?
+              {t.settings.removeTitle(person.name)}
             </AlertDialog.Title>
             <AlertDialog.Description className={styles.description}>
-              They are signed out everywhere and their devices stop working.
-              Their notes stay, visible to admins.
+              {t.settings.removeConsequences}
             </AlertDialog.Description>
             {remove.error === null ? null : (
               <p className={styles.error} role="alert">
@@ -48,7 +48,7 @@ export const RemovePerson = ({ person }: { readonly person: Person }) => {
               <AlertDialog.Close
                 render={<Button disabled={remove.isPending} tone="outline" />}
               >
-                Cancel
+                {t.common.cancel}
               </AlertDialog.Close>
               <Button
                 disabled={remove.isPending}
@@ -61,7 +61,7 @@ export const RemovePerson = ({ person }: { readonly person: Person }) => {
                 }}
                 tone="danger"
               >
-                {remove.isPending ? "Removing" : "Remove"}
+                {remove.isPending ? t.settings.removing : t.settings.remove}
               </Button>
             </div>
           </AlertDialog.Popup>

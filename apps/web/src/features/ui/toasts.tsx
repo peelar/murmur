@@ -1,6 +1,7 @@
 import { Toast } from "@base-ui/react/toast";
 import { XIcon } from "@phosphor-icons/react";
 
+import { t } from "../../client/i18n/messages.js";
 import { Button } from "./button.js";
 
 import styles from "./toasts.module.css";
@@ -16,7 +17,7 @@ const ToastList = () => {
           <Toast.Description className={styles.description} />
         </div>
         <Toast.Close
-          aria-label="Dismiss"
+          aria-label={t.common.dismiss}
           render={<Button size="small" tone="quiet" />}
         >
           <XIcon size={16} />

@@ -16,6 +16,8 @@ import type {
 } from "@murmur/core/contracts";
 import { Predicate } from "effect";
 
+import { namedFailure, t } from "./i18n/messages.js";
+
 export type Note = typeof getNoteContract.output.Type;
 
 export type NotePage = typeof listNotesContract.output.Type;
@@ -69,38 +71,6 @@ export interface Draft {
 
 export const PAGE_SIZE = 100;
 
-const NAMED_FAILURES = new Map([
-  [
-    "ArchiveUnavailable",
-    "Murmur's recordings aren't answering. Try again in a moment.",
-  ],
-  ["AudioTooLarge", "This recording is larger than Murmur accepts (32 MiB)."],
-  ["EmptyAudio", "No sound was recorded. Try again."],
-  ["NoteNotFound", "This note is no longer in the vault."],
-  [
-    "CannotRemoveYourself",
-    "You can't remove your own account. Ask another admin.",
-  ],
-  ["EmailTaken", "That email already has an account. Sign in instead."],
-  [
-    "InvitationEmailMismatch",
-    "This invitation is for a different email address.",
-  ],
-  [
-    "PasswordResetNotFound",
-    "This reset link is unknown, already used, or expired. Ask an admin for a new one.",
-  ],
-  [
-    "InvitationNotFound",
-    "This invitation link is unknown, already used, or expired. Ask an admin for a new one.",
-  ],
-  ["Forbidden", "Only an admin can do that."],
-  [
-    "VaultUnavailable",
-    "Murmur's notes aren't answering. Try again in a moment.",
-  ],
-]);
-
 export class ApiError extends Error {
   readonly status: number;
 
@@ -126,30 +96,30 @@ const failureTag = async (response: Response) => {
 
 const failureMessage = (status: number) => {
   if (status === 400) {
-    return "Murmur couldn't accept that. Check the tag names and descriptions.";
+    return t.errors.badRequest;
   }
 
   if (status === 401) {
-    return "Your session has ended. Sign in again.";
+    return t.errors.sessionEnded;
   }
 
   if (status === 403) {
-    return "Only an admin can do that.";
+    return t.errors.adminOnly;
   }
 
   if (status === 429) {
-    return "Too many attempts. Wait a few seconds and try again.";
+    return t.errors.tooManyAttempts;
   }
 
   if (status === 404) {
-    return "This note is no longer in the vault.";
+    return t.errors.noteNotFound;
   }
 
   if (status === 413) {
-    return "This recording is larger than Murmur accepts (32 MiB).";
+    return t.errors.audioTooLarge;
   }
 
-  return `Murmur couldn't answer just now (HTTP ${status}). Try again in a moment.`;
+  return t.errors.httpStatus(status);
 };
 
 // @effect-diagnostics-next-line asyncFunction:off -- The browser calls its own server's capability projections without shipping an Effect runtime.
@@ -170,12 +140,7 @@ const send = async (path: string, init: RequestInit, signal?: AbortSignal) => {
       throw error;
     }
 
-    throw new Error(
-      "Murmur is out of reach. Check your connection and try again.",
-      {
-        cause: error,
-      }
-    );
+    throw new Error(t.errors.outOfReach, { cause: error });
   }
 };
 
@@ -191,7 +156,7 @@ const request = async (
     const tag = response.status === 401 ? null : await failureTag(response);
 
     throw new ApiError(
-      (tag === null ? undefined : NAMED_FAILURES.get(tag)) ??
+      (tag === null ? undefined : namedFailure(tag)) ??
         failureMessage(response.status),
       response.status
     );
@@ -266,7 +231,7 @@ export const signIn = async (credentials: {
   });
 
   if (response.status === 401) {
-    throw new ApiError("That email and password don't match.", 401);
+    throw new ApiError(t.errors.signInRefused, 401);
   }
 
   if (!response.ok) {

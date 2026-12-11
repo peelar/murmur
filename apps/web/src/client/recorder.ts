@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Draft } from "./api.js";
 import { toWav } from "./audio.js";
+import { t } from "./i18n/messages.js";
 import { MAX_RECORDING_SECONDS } from "./wav.js";
 
 export type RecorderState =
@@ -41,21 +42,15 @@ const now = () => Math.floor(performance.timeOrigin + performance.now());
 
 const unavailableReason = () => {
   if (!window.isSecureContext || navigator.mediaDevices === undefined) {
-    return "Recording needs Murmur's HTTPS address. Open it from there to record.";
+    return t.record.needsHttps;
   }
 
   if (!("MediaRecorder" in window)) {
-    return "This browser can't record audio. An up-to-date Safari, Firefox, or Chrome can.";
+    return t.record.noRecorder;
   }
 
   return null;
 };
-
-const DENIED =
-  "Murmur needs the microphone. Allow it in your browser's site settings, then try again.";
-
-const UNAVAILABLE =
-  "The microphone didn't start. Check it's connected and not in use, then try again.";
 
 const levelOf = (analyser: AnalyserNode, buffer: Float32Array<ArrayBuffer>) => {
   analyser.getFloatTimeDomainData(buffer);
@@ -157,9 +152,7 @@ export const useRecorder = () => {
         if (alive.current) {
           setState({
             message:
-              error instanceof Error
-                ? error.message
-                : "Murmur couldn't prepare this recording.",
+              error instanceof Error ? error.message : t.record.couldntPrepare,
             phase: "failed",
             rescue: keepUrl(source),
           });
@@ -287,8 +280,8 @@ export const useRecorder = () => {
         setState({
           message:
             error instanceof DOMException && error.name === "NotAllowedError"
-              ? DENIED
-              : UNAVAILABLE,
+              ? t.record.micDenied
+              : t.record.micUnavailable,
           phase: "failed",
           rescue: null,
         });

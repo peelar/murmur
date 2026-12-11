@@ -4,6 +4,7 @@ import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { NoteIdSchema } from "../../client/domain/note.js";
+import { t } from "../../client/i18n/messages.js";
 import { GetNotePlayback } from "../../client/murmur-browser/queries/get-note-playback.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { resamplePeaks } from "../../client/peaks.js";
@@ -143,7 +144,7 @@ export const PlayerNoDeps = Html.component({
         h.button
           .class("play")
           .attrs({
-            "aria-label": model.playing ? "Pause" : "Play",
+            "aria-label": model.playing ? t.player.pause : t.player.play,
             type: "button",
           })
           .disabled(playback === null)
@@ -180,7 +181,7 @@ export const PlayerNoDeps = Html.component({
           h.input
             .class("scrub")
             .attrs({
-              "aria-label": "Position",
+              "aria-label": t.player.position,
               "aria-valuetext": durationLabel(model.positionMs),
               max: String(durationMs ?? 0),
               min: "0",
@@ -194,7 +195,10 @@ export const PlayerNoDeps = Html.component({
             )
         ),
         failed
-          ? h.span.class("time").attr("role", "alert").children("Didn't load")
+          ? h.span
+              .class("time")
+              .attr("role", "alert")
+              .children(t.player.didntLoad)
           : h.span
               .class("time")
               .children(
@@ -204,7 +208,7 @@ export const PlayerNoDeps = Html.component({
         segmented(h, {
           className: "speed",
           key: "speed",
-          label: "Speed",
+          label: t.player.speed,
           onPick: (speed) => PlayerMessage.PickedSpeed({ speed }),
           segments: SPEEDS.map((speed) => ({
             label: `${speed}×`,

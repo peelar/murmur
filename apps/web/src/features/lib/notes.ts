@@ -1,4 +1,5 @@
 import type { Note } from "../../client/api.js";
+import { t } from "../../client/i18n/messages.js";
 
 const TITLE_LIMIT = 80;
 
@@ -57,18 +58,18 @@ export const headingOf = (note: Note): NoteHeading => {
   const transcript = clean(note.transcript);
 
   return transcript === ""
-    ? { fromTranscript: false, title: "Recording" }
+    ? { fromTranscript: false, title: t.note.untitled }
     : { fromTranscript: true, title: firstSentence(transcript) };
 };
 
 const PROGRESS: Readonly<Record<Note["state"], string | null>> = {
-  captured: "Waiting to transcribe",
-  classifying: "Adding details",
-  failed: "Couldn’t process",
-  linking: "Finishing up",
+  captured: t.progress.captured,
+  classifying: t.progress.classifying,
+  failed: t.progress.failed,
+  linking: t.progress.linking,
   ready: null,
-  retrying: "Trying again",
-  transcribing: "Transcribing",
+  retrying: t.progress.retrying,
+  transcribing: t.progress.transcribing,
 };
 
 export const progressLabel = (note: Note) => PROGRESS[note.state];

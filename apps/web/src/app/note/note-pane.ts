@@ -8,6 +8,7 @@ import { NoteIdSchema } from "../../client/domain/note.js";
 import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import type { Session } from "../../client/domain/session.js";
+import { describeFailure, t } from "../../client/i18n/messages.js";
 import { DeleteNote } from "../../client/murmur-browser/commands/delete-note.js";
 import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note-visibility.js";
 import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
@@ -84,7 +85,7 @@ export const NotePaneNoDeps = Html.component({
     Head.title(
       AsyncResult.isSuccess(queries.note)
         ? headingOf(queries.note.value).title
-        : "Note"
+        : t.note.title
     ),
   ],
   init: ($) =>
@@ -108,7 +109,9 @@ export const NotePaneNoDeps = Html.component({
             }).pipe(
               Command.match({
                 onFailure: (error) =>
-                  NotePaneMessage.FailedDelete({ reason: error.message }),
+                  NotePaneMessage.FailedDelete({
+                    reason: describeFailure(error),
+                  }),
                 onSuccess: () => NotePaneMessage.SucceededDelete(),
               })
             )
@@ -117,10 +120,10 @@ export const NotePaneNoDeps = Html.component({
       $.evolve({
         confirming: false,
         deleting: false,
-        error: `The note wasn't deleted: ${reason}`,
+        error: t.note.deleteFailed(reason),
       }),
     FailedVisibility: ($, { reason }) =>
-      $.evolve({ error: `Who can hear this note didn't change: ${reason}` }),
+      $.evolve({ error: t.note.visibilityFailed(reason) }),
     OpenedDeleteDialog: ($) => $.evolve({ confirming: true, error: null }),
     OpenedShare: ($) => $.evolve({ error: null, shareOpen: true }),
     PickedShare: ($, { visibility }) => {
@@ -141,7 +144,9 @@ export const NotePaneNoDeps = Html.component({
           }).pipe(
             Command.match({
               onFailure: (error) =>
-                NotePaneMessage.FailedVisibility({ reason: error.message }),
+                NotePaneMessage.FailedVisibility({
+                  reason: describeFailure(error),
+                }),
               onSuccess: () => NotePaneMessage.SucceededVisibility(),
             })
           )
@@ -179,7 +184,7 @@ export const NotePaneNoDeps = Html.component({
               .trigger(
                 h.button
                   .class("icon-button danger")
-                  .attrs({ "aria-label": "Delete note", type: "button" })
+                  .attrs({ "aria-label": t.note.deleteNote, type: "button" })
               )
               .children(icon(h, "trash", 22)),
             dialog.portal(h.div)?.children(
@@ -188,12 +193,10 @@ export const NotePaneNoDeps = Html.component({
                 dialog.popup(h.div.class("dialog")).children(
                   dialog
                     .title(h.h2.class("dialog-title"))
-                    .children("Delete this note?"),
+                    .children(t.note.deleteTitle),
                   dialog
                     .description(h.p.class("dialog-text"))
-                    .children(
-                      "The recording and its transcript are removed for everyone. This can't be undone."
-                    ),
+                    .children(t.note.deleteText),
                   h.div.class("dialog-actions").children(
                     dialog
                       .initialFocus(
@@ -201,13 +204,15 @@ export const NotePaneNoDeps = Html.component({
                           h.button.class("button").attr("type", "button")
                         )
                       )
-                      .children("Cancel"),
+                      .children(t.common.cancel),
                     h.button
                       .class("button danger")
                       .attr("type", "button")
                       .disabled(model.deleting)
                       .on("click", NotePaneMessage.ConfirmedDelete())
-                      .children(model.deleting ? "Deleting" : "Delete")
+                      .children(
+                        model.deleting ? t.note.deleting : t.note.delete
+                      )
                   )
                 )
               )
@@ -259,21 +264,27 @@ export const NotePaneNoDeps = Html.component({
             menu
               .trigger({
                 element: h.button.class("pill share-button").attrs({
-                  "aria-label": shared ? "Share, shared to family" : "Share",
+                  "aria-label": shared
+                    ? t.note.shareSharedToFamily
+                    : t.note.share,
                   "data-active": shared ? "" : undefined,
                   type: "button",
                 }),
               })
               .children(
                 icon(h, shared ? "users" : "lock", 16),
-                h.span.class("pill-text").children(shared ? "Family" : "Share"),
+                h.span
+                  .class("pill-text")
+                  .children(shared ? t.note.family : t.note.share),
                 icon(h, "caret", 15)
               ),
             menu.positioner(h.div.class("menu-positioner")).children(
               menu.popup(h.div.class("menu share-menu")).children(
                 h.div
                   .class("share-menu-head")
-                  .children(shared ? "Shared to family" : "Private note"),
+                  .children(
+                    shared ? t.note.sharedToFamily : t.note.privateNote
+                  ),
                 menu.radioGroup(h.div.class("share-menu-group")).children(
                   AUDIENCES.map((option) =>
                     menu
@@ -314,7 +325,7 @@ export const NotePaneNoDeps = Html.component({
       h.header.class("note-head").children(
         h.a
           .class("icon-button back")
-          .attrs({ "aria-label": "Back to notes", href: h.props.closeHref })
+          .attrs({ "aria-label": t.note.backToNotes, href: h.props.closeHref })
           .children(icon(h, "back", 22)),
         h.span.class("note-meta").children(meta),
         h.span.class("spacer"),
@@ -322,7 +333,7 @@ export const NotePaneNoDeps = Html.component({
         note !== null && canDelete(note, viewer) ? deleteDialog() : null,
         h.a
           .class("icon-button close")
-          .attrs({ "aria-label": "Close note", href: h.props.closeHref })
+          .attrs({ "aria-label": t.note.close, href: h.props.closeHref })
           .children(icon(h, "close", 22))
       );
 
@@ -336,7 +347,7 @@ export const NotePaneNoDeps = Html.component({
       const paragraphs = paragraphsOf(note.transcript ?? "");
 
       return paragraphs.length === 0
-        ? h.p.class("transcript-quiet").children("No words in this recording.")
+        ? h.p.class("transcript-quiet").children(t.note.noWords)
         : h.div
             .class("transcript")
             .children(paragraphs.map((text) => h.p(text)));
@@ -354,8 +365,8 @@ export const NotePaneNoDeps = Html.component({
                 AsyncResult.error(failure),
                 Predicate.isTagged("NoteNotFound")
               )
-                ? "This note isn't here. It may have been deleted."
-                : "The note didn't load. Check the connection and try again."
+                ? t.note.gone
+                : t.note.didntLoad
             )
         ),
       onInitial: () =>
@@ -389,7 +400,7 @@ export const NotePaneNoDeps = Html.component({
             : h.div.class("note-under").children(
                 h.ul
                   .class("note-tags")
-                  .attr("aria-label", "Tags")
+                  .attr("aria-label", t.note.tags)
                   .children(
                     note.tags.map((tag) =>
                       h.li

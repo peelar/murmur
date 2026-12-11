@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { useAcceptInvitation } from "../../client/account.js";
+import { t } from "../../client/i18n/messages.js";
 import { Button } from "../ui/button.js";
 import { Field, FormError } from "../ui/field.js";
 
@@ -21,9 +22,7 @@ export const Welcome = () => {
     <div className={styles.page}>
       <div className={styles.card}>
         <h1 className={styles.wordmark}>murmur</h1>
-        <p className={styles.lede}>
-          You’ve been invited. Choose how you’ll sign in.
-        </p>
+        <p className={styles.lede}>{t.auth.invited}</p>
         <form
           className={styles.form}
           onSubmit={(event) => {
@@ -40,7 +39,7 @@ export const Welcome = () => {
         >
           <Field
             autoComplete="name"
-            label="Name"
+            label={t.auth.name}
             maxLength={80}
             onChange={(event) => {
               setName(event.target.value);
@@ -50,7 +49,7 @@ export const Welcome = () => {
           />
           <Field
             autoComplete="email"
-            label="Email"
+            label={t.auth.email}
             onChange={(event) => {
               setEmail(event.target.value);
             }}
@@ -60,8 +59,8 @@ export const Welcome = () => {
           />
           <Field
             autoComplete="new-password"
-            hint={`At least ${MIN_PASSWORD} characters.`}
-            label="Password"
+            hint={t.auth.passwordHint(MIN_PASSWORD)}
+            label={t.auth.password}
             maxLength={128}
             minLength={MIN_PASSWORD}
             onChange={(event) => {
@@ -78,7 +77,7 @@ export const Welcome = () => {
             tone="primary"
             type="submit"
           >
-            {accept.isPending ? "Creating your account" : "Create account"}
+            {accept.isPending ? t.auth.creatingAccount : t.auth.createAccount}
           </Button>
         </form>
       </div>

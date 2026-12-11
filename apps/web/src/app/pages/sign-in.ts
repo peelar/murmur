@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 
 import { SignIn } from "../../client/auth/commands/sign-in.js";
 import { Auth } from "../../client/auth/services/auth.js";
+import { t } from "../../client/i18n/messages.js";
 
 const Secret = Schema.Redacted(Schema.String);
 
@@ -25,7 +26,7 @@ export const SignInPageNoDeps = Html.component({
   }),
   name: "SignInPage",
 }).make({
-  head: () => [Head.title("Sign in")],
+  head: () => [Head.title(t.auth.signIn)],
   init: () => ({
     email: "",
     error: null,
@@ -63,7 +64,7 @@ export const SignInPageNoDeps = Html.component({
           .on("submit", SignInPageMessage.SubmittedForm())
           .children(
             h.label.class("field").children(
-              h.span.class("field-label").children("Email"),
+              h.span.class("field-label").children(t.auth.email),
               h.input
                 .class("field-input")
                 .attrs({
@@ -78,7 +79,7 @@ export const SignInPageNoDeps = Html.component({
                 )
             ),
             h.label.class("field").children(
-              h.span.class("field-label").children("Password"),
+              h.span.class("field-label").children(t.auth.password),
               h.input
                 .class("field-input")
                 .attrs({
@@ -102,13 +103,9 @@ export const SignInPageNoDeps = Html.component({
               .class("button primary")
               .attr("type", "submit")
               .disabled(model.pending)
-              .children(model.pending ? "Signing in" : "Sign in")
+              .children(model.pending ? t.auth.signingIn : t.auth.signIn)
           ),
-        h.p
-          .class("auth-note")
-          .children(
-            "No account? Ask whoever runs this murmur for an invitation link."
-          )
+        h.p.class("auth-note").children(t.auth.noAccount)
       )
     ),
 });

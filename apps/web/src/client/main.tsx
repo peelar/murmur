@@ -7,7 +7,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./app.js";
+import { locale } from "./i18n/locale.js";
 import { registerServiceWorker } from "./register-service-worker.js";
+
+document.documentElement.lang = locale;
 
 const root = document.querySelector("#root");
 

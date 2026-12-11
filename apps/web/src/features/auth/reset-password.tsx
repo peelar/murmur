@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { useResetPassword } from "../../client/account.js";
+import { t } from "../../client/i18n/messages.js";
 import { Button } from "../ui/button.js";
 import { Field, FormError } from "../ui/field.js";
 
@@ -19,9 +20,7 @@ export const ResetPassword = () => {
     <div className={styles.page}>
       <div className={styles.card}>
         <h1 className={styles.wordmark}>murmur</h1>
-        <p className={styles.lede}>
-          Choose a new password. You’ll be signed out everywhere else.
-        </p>
+        <p className={styles.lede}>{t.auth.resetLede}</p>
         <form
           className={styles.form}
           onSubmit={(event) => {
@@ -38,8 +37,8 @@ export const ResetPassword = () => {
         >
           <Field
             autoComplete="new-password"
-            hint={`At least ${MIN_PASSWORD} characters.`}
-            label="New password"
+            hint={t.auth.passwordHint(MIN_PASSWORD)}
+            label={t.auth.newPassword}
             maxLength={128}
             minLength={MIN_PASSWORD}
             onChange={(event) => {
@@ -56,7 +55,7 @@ export const ResetPassword = () => {
             tone="primary"
             type="submit"
           >
-            {reset.isPending ? "Saving" : "Set password"}
+            {reset.isPending ? t.auth.saving : t.auth.setPassword}
           </Button>
         </form>
       </div>

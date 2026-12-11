@@ -7,6 +7,7 @@ import { Menu } from "effect/ui/kit";
 import { NoteIdSchema } from "../../client/domain/note.js";
 import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
+import { t } from "../../client/i18n/messages.js";
 import { ListNotePages } from "../../client/murmur-browser/queries/list-note-pages.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
 import { SearchNotes } from "../../client/murmur-browser/queries/search-notes.js";
@@ -103,7 +104,7 @@ const pickedRecorderOf = (
     ? undefined
     : (recorders.find((recorder) => recorder.id === by) ?? {
         id: by,
-        name: "Someone",
+        name: t.timeline.someone,
       });
 
 const firstName = (name: string) => name.trim().split(/\s+/u)[0] ?? name;
@@ -129,10 +130,10 @@ export const tagsLabelOf = (picked: readonly TagInfo[]) => {
   const [only] = picked;
 
   if (only === undefined) {
-    return "Tags";
+    return t.timeline.tags;
   }
 
-  return picked.length === 1 ? only.name : `${picked.length} tags`;
+  return picked.length === 1 ? only.name : t.timeline.tagsCount(picked.length);
 };
 
 const nextTags = (
@@ -162,9 +163,9 @@ const keptNoteId = (
     : null;
 
 const SHOWS = [
-  { label: "All", value: "all" as const },
-  { label: "Private", value: "private" as const },
-  { label: "Shared", value: "shared" as const },
+  { label: t.timeline.showAll, value: "all" as const },
+  { label: t.timeline.showPrivate, value: "private" as const },
+  { label: t.timeline.showShared, value: "shared" as const },
 ];
 
 const quietWave = <M>(h: Html.H<M>) =>
@@ -221,7 +222,11 @@ export const TimelinePageNoDeps = Html.component({
   },
 }).make({
   head: ({ props }) => [
-    Head.title(searchText(props.route.search) === "" ? "Notes" : "Search"),
+    Head.title(
+      searchText(props.route.search) === ""
+        ? t.timeline.notes
+        : t.timeline.search
+    ),
   ],
   init: () => ({ kept: null, tagsOpen: false }),
   update: {
@@ -342,7 +347,7 @@ export const TimelinePageNoDeps = Html.component({
                   !opened && isNew(note, marks)
                     ? h.span
                         .class("new-mark")
-                        .attrs({ "aria-label": "New", role: "img" })
+                        .attrs({ "aria-label": t.timeline.new, role: "img" })
                     : null,
                   h.span.class("row-title-text").children(headingOf(note).title)
                 ),
@@ -383,9 +388,7 @@ export const TimelinePageNoDeps = Html.component({
         return h.p
           .class("list-status")
           .attr("role", "alert")
-          .children(
-            "The notes didn't load. Check the connection; murmur tries again on its own."
-          );
+          .children(t.timeline.notesFailed);
       }
 
       if (source.initial) {
@@ -396,12 +399,12 @@ export const TimelinePageNoDeps = Html.component({
         return h.p
           .class("list-status")
           .children(
-            "No notes match these filters. ",
+            t.timeline.noMatchFilters,
             h.button
               .class("text-button")
               .attr("type", "button")
               .on("click", TimelinePageMessage.ClearedFilters())
-              .children("Clear filters")
+              .children(t.timeline.clearFilters)
           );
       }
 
@@ -410,8 +413,8 @@ export const TimelinePageNoDeps = Html.component({
           .class("list-status")
           .children(
             loaded.length === 0 && !searching
-              ? "No notes yet. Press Record to make the first one."
-              : "No notes match."
+              ? t.timeline.noNotesYet
+              : t.timeline.noMatch
           );
       }
 
@@ -419,12 +422,12 @@ export const TimelinePageNoDeps = Html.component({
         return h.p
           .class("list-status")
           .children(
-            "Older notes didn't load. ",
+            t.timeline.olderFailed,
             h.button
               .class("text-button")
               .attr("type", "button")
               .on("click", TimelinePageMessage.ClickedLoadMore())
-              .children("Try again")
+              .children(t.common.tryAgain)
           );
       }
 
@@ -434,21 +437,21 @@ export const TimelinePageNoDeps = Html.component({
           !searching &&
             more !== undefined &&
             Predicate.isTagged(more, "Loading")
-            ? "Loading older notes…"
+            ? t.timeline.loadingOlder
             : ""
         );
     };
 
     const list = h.section
       .class("list")
-      .attr("aria-label", "Notes")
+      .attr("aria-label", t.timeline.notes)
       .children(
         h.div.class("list-head").children(
           h.div.class("filters").children(
             segmented(h, {
               className: "show",
               key: "show",
-              label: "Show",
+              label: t.timeline.show,
               onPick: (show) => TimelinePageMessage.PickedShow({ show }),
               segments: SHOWS,
               value: search.show,
@@ -467,18 +470,20 @@ export const TimelinePageNoDeps = Html.component({
                 h.span
                   .class("pill-text")
                   .children(
-                    recorder === undefined ? "Anyone" : firstName(recorder.name)
+                    recorder === undefined
+                      ? t.timeline.anyone
+                      : firstName(recorder.name)
                   ),
                 icon(h, "caret", 16),
                 h.select
                   .class("select-native")
-                  .attr("aria-label", "Recorded by")
+                  .attr("aria-label", t.timeline.recordedBy)
                   .value(search.by ?? "")
                   .on("change", ({ value }) =>
                     TimelinePageMessage.PickedRecorder({ by: value })
                   )
                   .children(
-                    h.option.attr("value", "").children("Anyone"),
+                    h.option.attr("value", "").children(t.timeline.anyone),
                     recorders.map((option) =>
                       h.option
                         .key(option.id)
@@ -487,7 +492,9 @@ export const TimelinePageNoDeps = Html.component({
                     ),
                     recorder !== undefined &&
                       !recorders.some((option) => option.id === recorder.id)
-                      ? h.option.attr("value", recorder.id).children("Someone")
+                      ? h.option
+                          .attr("value", recorder.id)
+                          .children(t.timeline.someone)
                       : null
                   )
               ),
@@ -512,7 +519,7 @@ export const TimelinePageNoDeps = Html.component({
               props: {
                 align: "end",
                 items: [
-                  { label: "All tags", value: ALL_TAGS },
+                  { label: t.timeline.allTags, value: ALL_TAGS },
                   ...menuTags.map((tag) => ({
                     checked: search.tag.includes(tag.tag),
                     label: tag.name,
@@ -528,8 +535,8 @@ export const TimelinePageNoDeps = Html.component({
                       element: h.button.class("pill tags-pill").attrs({
                         "aria-label":
                           pickedTags.length === 0
-                            ? "Tags"
-                            : `Tags, ${pickedTags.length} selected`,
+                            ? t.timeline.tags
+                            : t.timeline.tagsSelected(pickedTags.length),
                         "data-active": pickedTags.length === 0 ? undefined : "",
                         type: "button",
                       }),
@@ -561,7 +568,7 @@ export const TimelinePageNoDeps = Html.component({
                           element: h.div.class("menu-item"),
                           value: ALL_TAGS,
                         })
-                        .children("All tags"),
+                        .children(t.timeline.allTags),
                       menuTags.map((tag) =>
                         menu
                           .checkboxItem({
@@ -609,7 +616,7 @@ export const TimelinePageNoDeps = Html.component({
                         icon(h, "caret", 16),
                         h.select
                           .class("select-native")
-                          .attr("aria-label", "Jump to month")
+                          .attr("aria-label", t.timeline.jumpToMonth)
                           .value(month.key)
                           .on("change", ({ value }) =>
                             TimelinePageMessage.JumpedToMonth({ key: value })
@@ -659,13 +666,11 @@ export const TimelinePageNoDeps = Html.component({
     const pane = Predicate.isTagged(route, "Note")
       ? h.section
           .class("read")
-          .attr("aria-label", "Note")
+          .attr("aria-label", t.timeline.note)
           .children(
             NotePane(h, {
               fallback: () =>
-                h.p
-                  .class("note-missing")
-                  .children("This note couldn't be shown."),
+                h.p.class("note-missing").children(t.timeline.noteCouldntShow),
               key: route.params.noteId,
               onEmit: {
                 ChangedVisibility: ({ noteId }) =>
@@ -684,7 +689,7 @@ export const TimelinePageNoDeps = Html.component({
           .children(
             h.div
               .class("empty-prompt")
-              .children(quietWave(h), h.p.children("Choose a note to listen."))
+              .children(quietWave(h), h.p.children(t.timeline.chooseNote))
           );
 
     return h.div

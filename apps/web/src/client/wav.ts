@@ -1,3 +1,5 @@
+import { t } from "./i18n/messages.js";
+
 export const WAV_SAMPLE_RATE = 16_000;
 
 export const MAX_WAV_BYTES = 32 * 1024 * 1024;
@@ -15,11 +17,11 @@ export const encodeWav = (samples: Float32Array): ArrayBuffer => {
   const byteLength = samples.length * 2;
 
   if (byteLength === 0) {
-    throw new Error("No audio was recorded. Try recording again.");
+    throw new Error(t.record.noAudio);
   }
 
   if (byteLength + 44 > MAX_WAV_BYTES) {
-    throw new Error("This recording exceeds Murmur's 32 MiB upload limit.");
+    throw new Error(t.record.overUploadLimit);
   }
 
   const buffer = new ArrayBuffer(44 + byteLength);

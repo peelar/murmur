@@ -7,6 +7,7 @@ import {
 import { useRef, useState } from "react";
 
 import type { TaxonomyEntry } from "../../client/api.js";
+import { t } from "../../client/i18n/messages.js";
 import { useSaveTaxonomy } from "../../client/queries.js";
 import { Button, IconButton } from "../ui/button.js";
 import { useNotify } from "../ui/toasts.js";
@@ -59,10 +60,7 @@ export const TagEditor = ({
   return (
     <>
       {draft.length === 0 ? (
-        <p className={styles.empty}>
-          No tags yet. Without tags, notes keep their transcript and are not
-          filed.
-        </p>
+        <p className={styles.empty}>{t.tags.empty}</p>
       ) : (
         <ul className={styles.list}>
           {draft.map((tag, index) => (
@@ -78,21 +76,18 @@ export const TagEditor = ({
                     aria-invalid={
                       problems[index]?.name === null ? undefined : true
                     }
-                    aria-label={`Name of tag ${index + 1}`}
+                    aria-label={t.tags.nameOf(index + 1)}
                     className={`${styles.field} ${styles.name}`}
                     disabled={save.isPending}
                     maxLength={MAX_NAME + 8}
                     onChange={(event) => {
                       change(tag.key, { name: event.target.value });
                     }}
-                    placeholder="Name"
+                    placeholder={t.tags.namePlaceholder}
                     value={tag.name}
                   />
                 ) : (
-                  <span
-                    className={styles.fixed}
-                    title="A tag's name can't change. Remove it and add a new one."
-                  >
+                  <span className={styles.fixed} title={t.tags.nameFixed}>
                     {tag.name}
                   </span>
                 )}
@@ -105,14 +100,18 @@ export const TagEditor = ({
                   aria-invalid={
                     problems[index]?.description === null ? undefined : true
                   }
-                  aria-label={`What belongs in ${tag.name.trim() === "" ? `tag ${index + 1}` : tag.name.trim()}`}
+                  aria-label={t.tags.describe(
+                    tag.name.trim() === ""
+                      ? t.tags.tagAt(index + 1)
+                      : tag.name.trim()
+                  )}
                   className={styles.field}
                   disabled={save.isPending}
                   maxLength={MAX_DESCRIPTION + 40}
                   onChange={(event) => {
                     change(tag.key, { description: event.target.value });
                   }}
-                  placeholder="What belongs in this tag"
+                  placeholder={t.tags.describePlaceholder}
                   value={tag.description}
                 />
                 {problems[index]?.description === null ? null : (
@@ -125,7 +124,9 @@ export const TagEditor = ({
                 <IconButton
                   disabled={index === 0 || save.isPending}
                   icon={<ArrowUpIcon size={18} />}
-                  label={`Move ${tag.name.trim() === "" ? "tag" : tag.name.trim()} up`}
+                  label={t.tags.moveUp(
+                    tag.name.trim() === "" ? t.tags.tag : tag.name.trim()
+                  )}
                   onClick={() => {
                     setDraft((current) => move(current, index, -1));
                   }}
@@ -134,7 +135,9 @@ export const TagEditor = ({
                 <IconButton
                   disabled={index === draft.length - 1 || save.isPending}
                   icon={<ArrowDownIcon size={18} />}
-                  label={`Move ${tag.name.trim() === "" ? "tag" : tag.name.trim()} down`}
+                  label={t.tags.moveDown(
+                    tag.name.trim() === "" ? t.tags.tag : tag.name.trim()
+                  )}
                   onClick={() => {
                     setDraft((current) => move(current, index, 1));
                   }}
@@ -143,7 +146,9 @@ export const TagEditor = ({
                 <IconButton
                   disabled={save.isPending}
                   icon={<TrashIcon size={18} />}
-                  label={`Remove ${tag.name.trim() === "" ? "tag" : tag.name.trim()}`}
+                  label={t.tags.remove(
+                    tag.name.trim() === "" ? t.tags.tag : tag.name.trim()
+                  )}
                   onClick={() => {
                     setDraft((current) =>
                       current.filter((other) => other.key !== tag.key)
@@ -163,9 +168,9 @@ export const TagEditor = ({
           tone="outline"
         >
           <PlusIcon size={18} />
-          Add tag
+          {t.tags.addTag}
         </Button>
-        <span className={styles.status}>{dirty ? "Unsaved changes" : ""}</span>
+        <span className={styles.status}>{dirty ? t.tags.unsaved : ""}</span>
         {save.error === null ? null : (
           <span className={styles.failure} role="alert">
             {save.error.message}
@@ -178,20 +183,20 @@ export const TagEditor = ({
             save.reset();
           }}
         >
-          Discard
+          {t.common.discard}
         </Button>
         <Button
           disabled={!dirty || blocked || save.isPending}
           onClick={() => {
             save.mutate(toDefinitions(draft), {
               onSuccess: () => {
-                notify({ title: "Tags saved" });
+                notify({ title: t.tags.saved });
               },
             });
           }}
           tone="primary"
         >
-          {save.isPending ? "Saving" : "Save"}
+          {save.isPending ? t.common.saving : t.common.save}
         </Button>
       </div>
     </>

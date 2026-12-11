@@ -11,6 +11,14 @@ import {
   useSignOut,
 } from "../../client/account.js";
 import type { Role, Session } from "../../client/api.js";
+import {
+  chooseLocale,
+  chosenLocale,
+  isLocale,
+  LOCALE_NAMES,
+  LOCALES,
+} from "../../client/i18n/locale.js";
+import { t } from "../../client/i18n/messages.js";
 import { currentTime, dayLabel } from "../lib/time.js";
 import { Button } from "../ui/button.js";
 import { Field, FormError } from "../ui/field.js";
@@ -23,10 +31,10 @@ const AccountSection = ({ session }: { readonly session: Session }) => {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>Account</h2>
+      <h2 className={styles.heading}>{t.settings.account}</h2>
       <p>
         {session.name} · {session.email}
-        <span className={styles.badge}>{session.role}</span>
+        <span className={styles.badge}>{t.roles[session.role]}</span>
       </p>
       <Button
         className={styles.action}
@@ -36,11 +44,37 @@ const AccountSection = ({ session }: { readonly session: Session }) => {
         }}
         tone="outline"
       >
-        Sign out
+        {t.settings.signOut}
       </Button>
     </section>
   );
 };
+
+const LanguageSection = () => (
+  <section className={styles.section}>
+    <h2 className={styles.heading}>{t.settings.language}</h2>
+    <label className={styles.select}>
+      <span className="visually-hidden">{t.settings.language}</span>
+      <select
+        onChange={(event) => {
+          const { value } = event.target;
+
+          chooseLocale(isLocale(value) ? value : null);
+          window.location.reload();
+        }}
+        value={chosenLocale() ?? ""}
+      >
+        <option value="">{t.settings.languageAutomatic}</option>
+        {LOCALES.map((option) => (
+          <option key={option} lang={option} value={option}>
+            {LOCALE_NAMES[option]}
+          </option>
+        ))}
+      </select>
+    </label>
+    <p className={styles.note}>{t.settings.languageNote}</p>
+  </section>
+);
 
 const DevicesSection = ({ session }: { readonly session: Session }) => {
   const devices = useDevices();
@@ -50,10 +84,10 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>Devices</h2>
+      <h2 className={styles.heading}>{t.settings.devices}</h2>
       <p className={styles.note}>
-        A device token lets a recorder upload notes as you.
-        {session.role === "admin" ? " You see everyone’s devices." : ""}
+        {t.settings.devicesNote}
+        {session.role === "admin" ? t.settings.devicesAdminNote : ""}
       </p>
       <form
         className={styles.inline}
@@ -67,23 +101,23 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
         }}
       >
         <Field
-          label="New device name"
+          label={t.settings.newDeviceName}
           maxLength={64}
           onChange={(event) => {
             setName(event.target.value);
           }}
-          placeholder="Kitchen dictaphone"
+          placeholder={t.settings.deviceNamePlaceholder}
           required
           value={name}
         />
         <Button disabled={issue.isPending} tone="primary" type="submit">
-          Add device
+          {t.settings.addDevice}
         </Button>
       </form>
       <FormError message={issue.error?.message ?? null} />
       {issue.data === undefined ? null : (
         <div className={styles.secret}>
-          <p>Token for this device. Copy it now; Murmur can’t show it again.</p>
+          <p>{t.settings.deviceToken}</p>
           <code className={styles.code}>{issue.data.token}</code>
         </div>
       )}
@@ -96,8 +130,8 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
             <span className={styles.grow}>
               {device.name}
               <span className={styles.meta}>
-                Added {dayLabel(device.createdAt, currentTime())}
-                {device.revokedAt === null ? "" : " · revoked"}
+                {t.settings.added(dayLabel(device.createdAt, currentTime()))}
+                {device.revokedAt === null ? "" : ` · ${t.settings.revoked}`}
               </span>
             </span>
             {device.revokedAt === null ? (
@@ -109,7 +143,7 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
                 size="small"
                 tone="outline"
               >
-                Revoke
+                {t.settings.revoke}
               </Button>
             ) : null}
           </li>
@@ -128,11 +162,8 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>People</h2>
-      <p className={styles.note}>
-        Everyone sees shared notes; a private note is only for whoever recorded
-        it. Admins invite and remove people and reset passwords.
-      </p>
+      <h2 className={styles.heading}>{t.settings.people}</h2>
+      <p className={styles.note}>{t.settings.peopleNote}</p>
       <form
         className={styles.inline}
         onSubmit={(event) => {
@@ -143,8 +174,8 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
         }}
       >
         <Field
-          hint="Optional. Only this address can accept."
-          label="Email"
+          hint={t.settings.inviteEmailHint}
+          label={t.settings.email}
           onChange={(event) => {
             setEmail(event.target.value);
           }}
@@ -152,25 +183,25 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
           value={email}
         />
         <label className={styles.select}>
-          <span>Role</span>
+          <span>{t.settings.role}</span>
           <select
             onChange={(event) => {
               setRole(event.target.value === "admin" ? "admin" : "member");
             }}
             value={role}
           >
-            <option value="member">Member</option>
-            <option value="admin">Admin</option>
+            <option value="member">{t.settings.member}</option>
+            <option value="admin">{t.settings.admin}</option>
           </select>
         </label>
         <Button disabled={invite.isPending} tone="primary" type="submit">
-          Create invitation
+          {t.settings.createInvitation}
         </Button>
       </form>
       <FormError message={invite.error?.message ?? null} />
       {invite.data === undefined ? null : (
         <div className={styles.secret}>
-          <p>Send this link. It works once, for seven days.</p>
+          <p>{t.settings.inviteLink}</p>
           <code className={styles.code}>
             {`${window.location.origin}${invite.data.path}`}
           </code>
@@ -181,10 +212,7 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
       />
       {reset.data === undefined ? null : (
         <div className={styles.secret}>
-          <p>
-            Send this password reset link. It works once, for 24 hours, and
-            signs that person out everywhere.
-          </p>
+          <p>{t.settings.resetLink}</p>
           <code className={styles.code}>
             {`${window.location.origin}${reset.data.path}`}
           </code>
@@ -196,7 +224,7 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
             <span className={styles.grow}>
               {person.name}
               <span className={styles.meta}>
-                {person.email} · {person.role}
+                {person.email} · {t.roles[person.role]}
               </span>
             </span>
             <Button
@@ -207,7 +235,7 @@ const PeopleSection = ({ session }: { readonly session: Session }) => {
               size="small"
               tone="outline"
             >
-              Reset password
+              {t.settings.resetPassword}
             </Button>
             {person.id === session.id ? null : <RemovePerson person={person} />}
           </li>
@@ -226,8 +254,9 @@ export const SettingsView = () => {
 
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Settings</h1>
+      <h1 className={styles.title}>{t.settings.title}</h1>
       <AccountSection session={session.data} />
+      <LanguageSection />
       <DevicesSection session={session.data} />
       {session.data.role === "admin" ? (
         <PeopleSection session={session.data} />

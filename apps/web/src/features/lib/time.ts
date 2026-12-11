@@ -1,6 +1,9 @@
+import { localeTag } from "../../client/i18n/locale.js";
+import { t } from "../../client/i18n/messages.js";
+
 const DAY_MS = 86_400_000;
 
-export const LOCALE = "en-GB";
+export const LOCALE = localeTag;
 
 const dayParts = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
@@ -33,11 +36,11 @@ export const dayLabel = (ms: number, now: number) => {
   const key = dayKey(ms);
 
   if (key === dayKey(now)) {
-    return "Today";
+    return t.time.today;
   }
 
   if (key === dayKey(now - DAY_MS)) {
-    return "Yesterday";
+    return t.time.yesterday;
   }
 
   return yearOf(ms) === yearOf(now)

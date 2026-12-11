@@ -1,0 +1,308 @@
+import type { Messages } from "./en.js";
+import { pluralOf } from "./plural.js";
+
+const plural = pluralOf("pl-PL");
+
+const characters = (count: number) =>
+  plural(count, {
+    few: "{n} znaki",
+    many: "{n} znaków",
+    one: "{n} znak",
+    other: "{n} znaku",
+  });
+
+export const pl: Messages = {
+  app: {
+    account: (name: string) => `Konto: ${name}`,
+    dictionary: "Słownik",
+    goToNotes: "Przejdź do swoich notatek",
+    notFound: "Ta strona nie istnieje.",
+    record: "Nagraj",
+    recordNote: "Nagraj notatkę",
+    search: "Szukaj",
+    searchNotes: "Szukaj w notatkach",
+    serverDown:
+      "Serwer murmur nie odpowiedział. Sprawdź połączenie i odśwież stronę.",
+    settings: "Ustawienia",
+    signOut: "Wyloguj się",
+    somethingWentWrong: "Coś poszło nie tak przy wyświetlaniu tej strony.",
+    tags: "Tagi",
+  },
+  audience: {
+    family: {
+      description: "Wszyscy w tej przestrzeni",
+      label: "Rodzina",
+      menuLabel: "Udostępnij rodzinie",
+      short: "Rodzina",
+    },
+    link: {
+      description: "Już wkrótce",
+      label: "Każdy, kto ma link",
+      menuLabel: "Udostępnij każdemu, kto ma link",
+      short: "Link",
+    },
+    onlyMe: {
+      description: "Tylko ty możesz odsłuchać tę notatkę",
+      label: "Tylko ja",
+      menuLabel: "Tylko ja",
+      short: "Tylko ja",
+    },
+  },
+  auth: {
+    createAccount: "Utwórz konto",
+    creatingAccount: "Tworzenie konta",
+    email: "E-mail",
+    invited: "Masz zaproszenie. Wybierz, jak będziesz się logować.",
+    name: "Imię",
+    newPassword: "Nowe hasło",
+    noAccount:
+      "Nie masz konta? Poproś osobę, która prowadzi ten murmur, o link z zaproszeniem.",
+    password: "Hasło",
+    passwordHint: (min: number) => `Co najmniej ${characters(min)}.`,
+    resetLede: "Wybierz nowe hasło. Pozostałe urządzenia zostaną wylogowane.",
+    saving: "Zapisywanie",
+    setPassword: "Ustaw hasło",
+    signIn: "Zaloguj się",
+    signInLede: "Zaloguj się do swoich notatek.",
+    signingIn: "Logowanie",
+  },
+  common: {
+    backToNotes: "Wróć do notatek",
+    cancel: "Anuluj",
+    close: "Zamknij",
+    discard: "Odrzuć",
+    dismiss: "Zamknij",
+    save: "Zapisz",
+    saving: "Zapisywanie",
+    tryAgain: "Spróbuj ponownie",
+  },
+  dictionary: {
+    adminOnly:
+      "Tylko administratorzy widzą słownik. Jeśli nim jesteś, odśwież stronę.",
+    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj, po jednym w wierszu. Przetwórz notatkę ponownie, aby je do niej zastosować.",
+    loading: "Wczytywanie…",
+    saveFailed: (reason: string) => `Nie zapisano słownika: ${reason}`,
+    saved: "Zapisano.",
+    terms: "Hasła słownika",
+    title: "Słownik",
+    tooLong: (term: string, max: number) =>
+      `Skróć „${term}…” do ${characters(max)} lub mniej.`,
+    tooMany: (max: number, extra: number) =>
+      `Słownik mieści najwyżej ${plural(max, {
+        few: "{n} hasła",
+        many: "{n} haseł",
+        one: "{n} hasło",
+        other: "{n} hasła",
+      })}. Usuń ${extra}.`,
+  },
+  errors: {
+    adminOnly: "Tylko administrator może to zrobić.",
+    archiveUnavailable:
+      "Nagrania Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
+    audioTooLarge: "To nagranie jest większe, niż Murmur przyjmuje (32 MiB).",
+    badRequest: "Murmur nie mógł tego przyjąć. Sprawdź nazwy i opisy tagów.",
+    cannotRemoveYourself:
+      "Nie możesz usunąć własnego konta. Poproś innego administratora.",
+    emailTaken: "Ten adres e-mail ma już konto. Zaloguj się.",
+    emptyAudio: "Nic nie zostało nagrane. Spróbuj ponownie.",
+    httpStatus: (status: number) =>
+      `Murmur nie mógł teraz odpowiedzieć (HTTP ${status}). Spróbuj ponownie za chwilę.`,
+    invitationEmailMismatch: "To zaproszenie jest dla innego adresu e-mail.",
+    invitationNotFound:
+      "Ten link z zaproszeniem jest nieznany, już użyty lub wygasł. Poproś administratora o nowy.",
+    noteNotFound: "Tej notatki już nie ma.",
+    outOfReach:
+      "Murmur jest poza zasięgiem. Sprawdź połączenie i spróbuj ponownie.",
+    passwordResetNotFound:
+      "Ten link do zmiany hasła jest nieznany, już użyty lub wygasł. Poproś administratora o nowy.",
+    serverUnavailable:
+      "Serwer murmur nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
+    sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie.",
+    signInRefused: "Nieprawidłowy e-mail lub hasło.",
+    tooManyAttempts:
+      "Zbyt wiele prób. Odczekaj kilka sekund i spróbuj ponownie.",
+    vaultUnavailable:
+      "Notatki Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
+  },
+  note: {
+    backToNotes: "Wróć do notatek",
+    close: "Zamknij notatkę",
+    delete: "Usuń",
+    deleteFailed: (reason: string) => `Nie usunięto notatki: ${reason}`,
+    deleteNote: "Usuń notatkę",
+    deleteText:
+      "Nagranie i jego transkrypcja zostaną usunięte dla wszystkich. Tego nie można cofnąć.",
+    deleteTitle: "Usunąć tę notatkę?",
+    deleting: "Usuwanie",
+    didntLoad:
+      "Notatka się nie wczytała. Sprawdź połączenie i spróbuj ponownie.",
+    family: "Rodzina",
+    gone: "Tej notatki tu nie ma. Mogła zostać usunięta.",
+    noWords: "W tym nagraniu nie ma słów.",
+    privateNote: "Prywatna notatka",
+    share: "Udostępnij",
+    shareSharedToFamily: "Udostępnij, udostępniona rodzinie",
+    sharedToFamily: "Udostępniona rodzinie",
+    tags: "Tagi",
+    title: "Notatka",
+    untitled: "Nagranie",
+    visibilityFailed: (reason: string) =>
+      `Nie zmieniono, kto może odsłuchać tę notatkę: ${reason}`,
+  },
+  player: {
+    didntLoad: "Nie wczytano",
+    pause: "Pauza",
+    play: "Odtwórz",
+    position: "Pozycja",
+    speed: "Prędkość",
+  },
+  progress: {
+    captured: "Czeka na transkrypcję",
+    classifying: "Dodawanie szczegółów",
+    failed: "Nie udało się przetworzyć",
+    linking: "Kończenie",
+    retrying: "Ponowna próba",
+    transcribing: "Transkrypcja",
+  },
+  record: {
+    captureFailed: (reason: string) =>
+      `${reason} Nagranie wciąż tu jest; zachowaj je ponownie, aby spróbować jeszcze raz.`,
+    couldntPrepare: "Murmur nie mógł przygotować tego nagrania.",
+    downloadOriginal: "Pobierz oryginalne nagranie",
+    keep: "Zachowaj",
+    keepThisNote: "Zachować tę notatkę?",
+    listenBack: "Odsłuchaj",
+    micDenied:
+      "Murmur potrzebuje mikrofonu. Zezwól na niego w ustawieniach witryny w przeglądarce i spróbuj ponownie.",
+    micUnavailable:
+      "Mikrofon się nie uruchomił. Sprawdź, czy jest podłączony i nieużywany, i spróbuj ponownie.",
+    needsHttps:
+      "Nagrywanie działa tylko pod adresem HTTPS Murmura. Otwórz go tam, aby nagrywać.",
+    newNote: "Nowa notatka",
+    noAudio: "Nic nie nagrano. Spróbuj nagrać ponownie.",
+    noRecorder:
+      "Ta przeglądarka nie potrafi nagrywać dźwięku. Aktualne Safari, Firefox lub Chrome to potrafią.",
+    noSound: "Do mikrofonu nie dotarł żaden dźwięk. Spróbuj ponownie.",
+    onlyMe: "Tylko ja",
+    overUploadLimit:
+      "To nagranie przekracza limit przesyłania Murmura (32 MiB).",
+    preparing: "Przygotowywanie",
+    startRecording: "Zacznij nagrywać",
+    stopRecording: "Zatrzymaj nagrywanie",
+    tooLong:
+      "To nagranie jest za długie, by Murmur zmieścił je w jednej notatce.",
+    waitingForMicrophone: "Czekam na mikrofon",
+  },
+  roles: {
+    admin: "administrator",
+    member: "członek",
+  },
+  settings: {
+    account: "Konto",
+    addDevice: "Dodaj urządzenie",
+    added: (day: string) => `Dodano: ${day}`,
+    admin: "Administrator",
+    createInvitation: "Utwórz zaproszenie",
+    deviceNamePlaceholder: "Dyktafon w kuchni",
+    deviceToken:
+      "Token tego urządzenia. Skopiuj go teraz; Murmur nie pokaże go ponownie.",
+    devices: "Urządzenia",
+    devicesAdminNote: " Widzisz urządzenia wszystkich osób.",
+    devicesNote:
+      "Token urządzenia pozwala rejestratorowi przesyłać notatki w twoim imieniu.",
+    email: "E-mail",
+    inviteEmailHint:
+      "Opcjonalnie. Tylko ten adres będzie mógł przyjąć zaproszenie.",
+    inviteLink: "Wyślij ten link. Działa jeden raz, przez siedem dni.",
+    language: "Język",
+    languageAutomatic: "Jak w tej przeglądarce",
+    languageNote: "Dotyczy tylko tej przeglądarki.",
+    member: "Członek",
+    newDeviceName: "Nazwa nowego urządzenia",
+    people: "Osoby",
+    peopleNote:
+      "Wszyscy widzą udostępnione notatki; prywatna notatka jest tylko dla osoby, która ją nagrała. Administratorzy zapraszają i usuwają osoby oraz resetują hasła.",
+    remove: "Usuń",
+    removeConsequences:
+      "Ta osoba zostanie wszędzie wylogowana, a jej urządzenia przestaną działać. Jej notatki zostaną, widoczne dla administratorów.",
+    removeTitle: (name: string) => `Usunąć osobę ${name}?`,
+    removing: "Usuwanie",
+    resetLink:
+      "Wyślij ten link do zmiany hasła. Działa jeden raz, przez 24 godziny, i wylogowuje tę osobę wszędzie.",
+    resetPassword: "Zresetuj hasło",
+    revoke: "Unieważnij",
+    revoked: "unieważnione",
+    role: "Rola",
+    signOut: "Wyloguj się",
+    title: "Ustawienia",
+  },
+  tags: {
+    addTag: "Dodaj tag",
+    backToNotes: "Wróć do notatek",
+    describe: (name: string) => `Co należy do tagu ${name}`,
+    describePlaceholder: "Co należy do tego tagu",
+    descriptionMissing: "Napisz, co należy do tego tagu.",
+    descriptionTooLong: (max: number) => `Maksymalnie ${characters(max)}.`,
+    empty:
+      "Nie ma jeszcze tagów. Bez tagów notatki zachowują transkrypcję, ale nie są porządkowane.",
+    lede: "Notatki trafiają do tych tagów po transkrypcji. Opisz, co należy do każdego z nich, żeby właściwe notatki trafiały we właściwe miejsce.",
+    loading: "Wczytywanie tagów…",
+    moveDown: (name: string) => `Przesuń ${name} w dół`,
+    moveUp: (name: string) => `Przesuń ${name} w górę`,
+    nameDuplicate: "Inny tag ma już tę nazwę.",
+    nameFixed: "Nazwy tagu nie można zmienić. Usuń go i dodaj nowy.",
+    nameMissing: "Nazwij ten tag.",
+    nameNoLetters: "Użyj w nazwie liter lub cyfr.",
+    nameOf: (position: number) => `Nazwa tagu ${position}`,
+    namePlaceholder: "Nazwa",
+    nameTooLong: (max: number) =>
+      `Nazwa może mieć najwyżej ${characters(max)}.`,
+    navigation: "Nawigacja tagów",
+    remove: (name: string) => `Usuń ${name}`,
+    saved: "Zapisano tagi",
+    tag: "tag",
+    tagAt: (position: number) => `tag ${position}`,
+    title: "Tagi",
+    unsaved: "Niezapisane zmiany",
+  },
+  time: {
+    today: "Dzisiaj",
+    yesterday: "Wczoraj",
+  },
+  timeline: {
+    allTags: "Wszystkie tagi",
+    anyone: "Każdy",
+    chooseNote: "Wybierz notatkę, aby jej posłuchać.",
+    clearFilters: "Wyczyść filtry",
+    jumpToMonth: "Przejdź do miesiąca",
+    loadingOlder: "Wczytywanie starszych notatek…",
+    new: "Nowa",
+    noMatch: "Brak pasujących notatek.",
+    noMatchFilters: "Żadna notatka nie pasuje do tych filtrów. ",
+    noNotesYet:
+      "Nie ma jeszcze notatek. Naciśnij Nagraj, aby utworzyć pierwszą.",
+    note: "Notatka",
+    noteCouldntShow: "Nie można wyświetlić tej notatki.",
+    notes: "Notatki",
+    notesFailed:
+      "Notatki się nie wczytały. Sprawdź połączenie; murmur sam spróbuje ponownie.",
+    olderFailed: "Starsze notatki się nie wczytały. ",
+    recordedBy: "Nagrane przez",
+    search: "Szukaj",
+    show: "Pokaż",
+    showAll: "Wszystkie",
+    showPrivate: "Prywatne",
+    showShared: "Udostępnione",
+    someone: "Ktoś",
+    tags: "Tagi",
+    tagsCount: (count: number) =>
+      plural(count, {
+        few: "{n} tagi",
+        many: "{n} tagów",
+        one: "{n} tag",
+        other: "{n} tagu",
+      }),
+    tagsSelected: (count: number) => `Tagi, wybrane: ${count}`,
+    unknownRecorder: "Nieznany autor",
+  },
+};

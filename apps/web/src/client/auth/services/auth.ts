@@ -5,16 +5,14 @@ import { AuthUnavailable } from "../../domain/auth-unavailable.js";
 import { SessionSchema } from "../../domain/session.js";
 import type { Session } from "../../domain/session.js";
 import { SignInRefused } from "../../domain/sign-in-refused.js";
+import { t } from "../../i18n/messages.js";
 
 const SessionBody = Schema.NullOr(Schema.Struct({ user: SessionSchema }));
 
-const UNAVAILABLE =
-  "murmur's server didn't answer. Check the connection and try again.";
-
 const unavailable = (status?: number) =>
   status === undefined
-    ? new AuthUnavailable({ reason: UNAVAILABLE })
-    : new AuthUnavailable({ reason: UNAVAILABLE, status });
+    ? new AuthUnavailable({ reason: t.errors.serverUnavailable })
+    : new AuthUnavailable({ reason: t.errors.serverUnavailable, status });
 
 export class Auth extends Context.Service<
   Auth,
@@ -59,7 +57,7 @@ export class Auth extends Context.Service<
                 if (response.status === 401) {
                   return Effect.fail(
                     new SignInRefused({
-                      reason: "That email and password don't match.",
+                      reason: t.errors.signInRefused,
                     })
                   );
                 }

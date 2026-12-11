@@ -1,3 +1,4 @@
+import { t } from "./i18n/messages.js";
 import { computePeaks } from "./peaks.js";
 import { encodeWav, MAX_WAV_BYTES, WAV_SAMPLE_RATE } from "./wav.js";
 
@@ -21,13 +22,11 @@ export const toWav = async (encoded: Blob) => {
     const length = Math.ceil(decoded.duration * WAV_SAMPLE_RATE);
 
     if (length === 0) {
-      throw new Error("No sound reached the microphone. Try again.");
+      throw new Error(t.record.noSound);
     }
 
     if (length * 2 + 44 > MAX_WAV_BYTES) {
-      throw new Error(
-        "This recording is longer than Murmur can keep in one note."
-      );
+      throw new Error(t.record.tooLong);
     }
 
     const offline = new OfflineAudioContext(1, length, WAV_SAMPLE_RATE);

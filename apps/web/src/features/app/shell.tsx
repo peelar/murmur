@@ -14,6 +14,7 @@ import {
 } from "react-router";
 
 import { useSession } from "../../client/account.js";
+import { t } from "../../client/i18n/messages.js";
 import { useRecorder } from "../../client/recorder.js";
 import { filtersToParams, parseFilters } from "../field/filters.js";
 import { RecordSheet } from "../record/record-sheet.js";
@@ -89,7 +90,7 @@ const SearchField = () => {
       >
         <MagnifyingGlassIcon size={18} />
         <label className="visually-hidden" htmlFor="search">
-          Search notes
+          {t.app.searchNotes}
         </label>
         <input
           autoComplete="off"
@@ -110,7 +111,7 @@ const SearchField = () => {
               event.currentTarget.blur();
             }
           }}
-          placeholder="Search"
+          placeholder={t.app.search}
           ref={input}
           type="search"
           value={text}
@@ -136,12 +137,12 @@ export const Shell = () => {
         {session.data?.role === "admin" ? (
           <IconButton
             icon={<TagIcon size={20} />}
-            label="Tags"
+            label={t.app.tags}
             render={<Link to="/tags" />}
           />
         ) : null}
         <Button
-          aria-label="Record a note"
+          aria-label={t.app.recordNote}
           className={styles.record}
           onClick={() => {
             setRecording(true);
@@ -156,11 +157,11 @@ export const Shell = () => {
           tone="primary"
         >
           <MicrophoneIcon size={18} weight="fill" />
-          <span className={styles.recordLabel}>Record</span>
+          <span className={styles.recordLabel}>{t.app.record}</span>
         </Button>
         <IconButton
           icon={<GearSixIcon size={20} />}
-          label="Settings"
+          label={t.app.settings}
           render={<Link to="/settings" />}
         />
       </header>

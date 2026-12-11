@@ -1,4 +1,5 @@
 import type { Note } from "../../client/domain/note.js";
+import { t } from "../../client/i18n/messages.js";
 import { dayKey, LOCALE } from "../../features/lib/time.js";
 import type { NoteMarks } from "../note-marks/note-marks.js";
 import type { Show } from "../routes.js";
@@ -60,7 +61,7 @@ export const filterNotes = (
   );
 
 export const recorderName = (note: Note) =>
-  note.ownerName ?? note.deviceName ?? "Unknown recorder";
+  note.ownerName ?? note.deviceName ?? t.timeline.unknownRecorder;
 
 export const recordersOf = (notes: readonly Note[]): readonly Recorder[] => {
   const recorders = new Map<string, string>();

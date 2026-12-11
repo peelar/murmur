@@ -1,4 +1,5 @@
 import type { TagDefinition, TaxonomyEntry } from "../../client/api.js";
+import { t } from "../../client/i18n/messages.js";
 import { slugOf } from "../lib/slug.js";
 
 export const MAX_TAGS = 24;
@@ -65,29 +66,29 @@ export const problemsOf = (draft: readonly DraftTag[]): readonly Problems[] => {
 
     const nameProblem = (() => {
       if (name === "") {
-        return "Name this tag.";
+        return t.tags.nameMissing;
       }
 
       if (name.length > MAX_NAME) {
-        return `Keep names to ${MAX_NAME} characters.`;
+        return t.tags.nameTooLong(MAX_NAME);
       }
 
       if (slug === "") {
-        return "Use letters or numbers in the name.";
+        return t.tags.nameNoLetters;
       }
 
-      return duplicate ? "Another tag already has this name." : null;
+      return duplicate ? t.tags.nameDuplicate : null;
     })();
 
     const description = tag.description.trim();
 
     const descriptionProblem = (() => {
       if (description === "") {
-        return "Say what belongs in this tag.";
+        return t.tags.descriptionMissing;
       }
 
       return description.length > MAX_DESCRIPTION
-        ? `Keep it to ${MAX_DESCRIPTION} characters.`
+        ? t.tags.descriptionTooLong(MAX_DESCRIPTION)
         : null;
     })();
 

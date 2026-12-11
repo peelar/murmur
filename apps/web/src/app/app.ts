@@ -8,6 +8,8 @@ import { SignOut } from "../client/auth/commands/sign-out.js";
 import { GetSession } from "../client/auth/queries/get-session.js";
 import { Auth } from "../client/auth/services/auth.js";
 import type { Session } from "../client/domain/session.js";
+import { locale } from "../client/i18n/locale.js";
+import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
 import { LEGACY_PAGE, legacyHref, OpenLegacy } from "./legacy.js";
 import { DictionaryPage } from "./pages/dictionary-page.js";
@@ -40,18 +42,18 @@ export const AppMessage = UiSchema.TaggedEnum({
 });
 
 const menuItems = (viewer: Session) => [
-  { href: legacyHref("/settings"), label: "Settings", value: "settings" },
+  { href: legacyHref("/settings"), label: t.app.settings, value: "settings" },
   ...(viewer.role === "admin"
     ? [
-        { href: legacyHref("/tags"), label: "Tags", value: "tags" },
+        { href: legacyHref("/tags"), label: t.app.tags, value: "tags" },
         {
           href: AppRoute.Dictionary.href(),
-          label: "Dictionary",
+          label: t.app.dictionary,
           value: "dictionary",
         },
       ]
     : []),
-  { href: null, label: "Sign out", value: "sign-out" },
+  { href: null, label: t.app.signOut, value: "sign-out" },
 ];
 
 const isTimeline = (
@@ -82,10 +84,10 @@ const topBar = <M>(
             h.input
               .class("search-input")
               .attrs({
-                "aria-label": "Search notes",
+                "aria-label": t.app.searchNotes,
                 autocomplete: "off",
                 enterkeyhint: "search",
-                placeholder: "Search notes",
+                placeholder: t.app.searchNotes,
                 type: "search",
               })
               .value(query)
@@ -99,7 +101,7 @@ const topBar = <M>(
             .class("icon-button search-toggle")
             .attrs({
               "aria-expanded": model.searchOpen ? "true" : "false",
-              "aria-label": "Search",
+              "aria-label": t.app.search,
               type: "button",
             })
             .on("click", AppMessage.ToggledSearch())
@@ -107,13 +109,13 @@ const topBar = <M>(
       h.a
         .class("record")
         .attrs({
-          "aria-label": "Record a note",
+          "aria-label": t.app.recordNote,
           href: legacyHref("/record"),
           rel: "external",
         })
         .children(
           h.i.class("record-dot"),
-          h.span.class("record-label").children("Record"),
+          h.span.class("record-label").children(t.app.record),
           icon(h, "mic", 22)
         ),
       Menu(h, {
@@ -137,7 +139,7 @@ const topBar = <M>(
             menu
               .trigger({
                 element: h.button.class("avatar").attrs({
-                  "aria-label": `${viewer.name}'s account`,
+                  "aria-label": t.app.account(viewer.name),
                   type: "button",
                 }),
               })
@@ -189,7 +191,7 @@ export const AppNoDeps = Html.component({
 }).make({
   head: () => [
     Head.titleTemplate((title) => `${title} · murmur`),
-    HtmlHead.lang("en"),
+    HtmlHead.lang(locale),
   ],
   init: ($) => {
     const path = legacyPath($.props.route);
@@ -256,10 +258,8 @@ export const AppNoDeps = Html.component({
             .class("auth-card")
             .children(
               h.h1.class("wordmark").children("murmur"),
-              h.p("This page doesn't exist."),
-              h.a
-                .attr("href", AppRoute.Home.href())
-                .children("Go to your notes")
+              h.p(t.app.notFound),
+              h.a.attr("href", AppRoute.Home.href()).children(t.app.goToNotes)
             )
         );
     }
@@ -273,11 +273,7 @@ export const AppNoDeps = Html.component({
               .class("auth-card")
               .children(
                 h.h1.class("wordmark").children("murmur"),
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    "murmur's server didn't answer. Check the connection and reload the page."
-                  )
+                h.p.attr("role", "alert").children(t.app.serverDown)
               )
           ),
       onInitial: () => h.div.class("app"),
