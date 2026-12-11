@@ -3,6 +3,7 @@ import { deleteNote } from "./delete-note.js";
 import { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 import { getNoteAudio } from "./get-note-audio.js";
 import { getNote } from "./get-note.js";
+import { listDictionary } from "./list-dictionary.js";
 import { listNotes } from "./list-notes.js";
 import { listTaxonomy } from "./list-taxonomy.js";
 import {
@@ -15,6 +16,7 @@ import {
 } from "./people-capabilities.js";
 import { reprocessNote } from "./reprocess-note.js";
 import { searchNotes } from "./search-notes.js";
+import { setDictionary } from "./set-dictionary.js";
 import { setNoteVisibility } from "./set-note-visibility.js";
 import { setTaxonomy } from "./set-taxonomy.js";
 
@@ -46,6 +48,8 @@ export const workspaceAdminCapabilities = [
   listPeople,
   removePerson,
   setTaxonomy,
+  listDictionary,
+  setDictionary,
 ] as const;
 
 export const invitationCapabilities = [

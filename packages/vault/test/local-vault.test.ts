@@ -367,6 +367,88 @@ it.layer(
     );
   });
 
+  describe("dictionary", () => {
+    test.effect(
+      "starts empty, keeps terms in order, and replaces them whole",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* savesTerms() {
+            const vault = yield* Vault;
+
+            expect(yield* vault.getDictionary(primary)).toEqual([]);
+
+            const saved = yield* vault.setDictionary(primary, [
+              "Ignaś",
+              "Pilarczyk",
+              "Gabi",
+            ]);
+
+            expect(saved).toEqual(["Ignaś", "Pilarczyk", "Gabi"]);
+            expect(yield* vault.getDictionary(primary)).toEqual(saved);
+
+            yield* vault.setDictionary(primary, ["Gabi", "żłobek"]);
+
+            expect(yield* vault.getDictionary(primary)).toEqual([
+              "Gabi",
+              "żłobek",
+            ]);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+
+    test.effect(
+      "an empty list clears the terms, and terms stay within their workspace and survive reopening",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* clearsAndIsolates() {
+            yield* Effect.gen(function* saveBoth() {
+              const vault = yield* Vault;
+              yield* vault.setDictionary(primary, ["Ignaś"]);
+              yield* vault.setDictionary(neighbour, ["Kraków"]);
+            }).pipe(Effect.provide(vaultAt(directory)));
+
+            yield* Effect.gen(function* reopen() {
+              const vault = yield* Vault;
+
+              expect(yield* vault.getDictionary(primary)).toEqual(["Ignaś"]);
+
+              yield* vault.setDictionary(primary, []);
+
+              expect(yield* vault.getDictionary(primary)).toEqual([]);
+              expect(yield* vault.getDictionary(neighbour)).toEqual(["Kraków"]);
+            }).pipe(Effect.provide(vaultAt(directory)));
+          })
+        )
+    );
+    test.effect(
+      "rejects invalid replacements before changing saved terms",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* rejectsInvalidTerms() {
+            const vault = yield* Vault;
+            const saved = yield* vault.setDictionary(primary, ["Ignaś"]);
+
+            const invalid = [
+              ["Gabi", "Gabi"],
+              ["Gabi", " Gabi "],
+              ["   "],
+              ["x".repeat(101)],
+              Array.from({ length: 101 }, (_, index) => `term ${index}`),
+            ];
+
+            for (const terms of invalid) {
+              const failure = yield* Effect.flip(
+                vault.setDictionary(primary, terms)
+              );
+
+              expect(failure._tag).toBe("VaultUnavailable");
+              expect(yield* vault.getDictionary(primary)).toEqual(saved);
+            }
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+  });
+
   describe("tags", () => {
     test.effect(
       "starts empty and keeps tags in the order they were saved",

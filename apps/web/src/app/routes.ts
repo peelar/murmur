@@ -19,6 +19,7 @@ const timelineSearch = {
 };
 
 export const AppRoute = Route.union({
+  Dictionary: Route.make("/dictionary"),
   Home: Route.make("/", { search: timelineSearch }),
   Invite: Route.make("/invite/:token", { params: { token: Schema.String } }),
   NotFound: Route.make("/*"),

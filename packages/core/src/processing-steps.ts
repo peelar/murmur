@@ -76,8 +76,12 @@ export class ProcessingSteps extends Context.Service<
           .get(ref.workspace, audioKey.value)
           .pipe(Effect.mapError(fail));
 
+        const dictionary = yield* vault
+          .getDictionary(ref.workspace)
+          .pipe(Effect.mapError(fail));
+
         const transcription = yield* transcriber
-          .transcribe(audio, "audio/wav")
+          .transcribe(audio, "audio/wav", dictionary)
           .pipe(Effect.mapError(fail));
 
         return yield* vault

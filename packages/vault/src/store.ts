@@ -2,6 +2,9 @@ import {
   DeviceIdSchema,
   DeviceRecordSchema,
   DeviceSchema,
+  DictionarySchema,
+  DictionaryTermSchema,
+  MAX_DICTIONARY_TERMS,
   MAX_TAXONOMY_TAGS,
   NoteIdSchema,
   NoteSchema,
@@ -10,6 +13,7 @@ import {
   TagListSchema,
 } from "@murmur/core";
 import type {
+  Dictionary,
   TagDefinition,
   DeviceId,
   DeviceRecord,
@@ -350,6 +354,39 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       return planned;
     }).pipe(sql.withTransaction);
 
+  const currentDictionary = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ term: DictionaryTermSchema }),
+    execute: () => sql`
+      SELECT term FROM dictionary
+      ORDER BY position
+      LIMIT ${MAX_DICTIONARY_TERMS}
+    `,
+  });
+
+  const getDictionary = () =>
+    currentDictionary().pipe(
+      Effect.map((rows): Dictionary => rows.map(({ term }) => term))
+    );
+
+  const replaceDictionary = (terms: Dictionary) =>
+    Effect.gen(function* replaceDictionaryRows() {
+      const validated =
+        yield* Schema.decodeUnknownEffect(DictionarySchema)(terms);
+
+      yield* sql`DELETE FROM dictionary`;
+      yield* Effect.all(
+        validated.map(
+          (term, position) => sql`
+            INSERT INTO dictionary (term, position)
+            VALUES (${term}, ${position})
+          `
+        )
+      );
+
+      return validated;
+    }).pipe(sql.withTransaction);
+
   const search = (query: string, limit: number, owner: OwnerFilter) => {
     const match = searchPattern(query);
 
@@ -444,6 +481,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     findDevice: (id: DeviceId) => findDeviceById(id),
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
+    getDictionary,
     getTaxonomy: () => currentTaxonomy(),
     listDevices,
     listNotes,
@@ -454,6 +492,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     saveClassification,
     saveTranscript,
     search,
+    setDictionary: replaceDictionary,
     setTaxonomy: replaceTaxonomy,
     setVisibility,
   } as const;

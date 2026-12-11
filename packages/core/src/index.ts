@@ -112,6 +112,8 @@ export {
   issueDeviceTokenContract,
   listDevicesContract,
   listTaxonomyContract,
+  listDictionaryContract,
+  setDictionaryContract,
   revokeDeviceContract,
   setTaxonomyContract,
   searchNotesContract,
@@ -133,6 +135,18 @@ export { listNotes } from "./list-notes.js";
 export { listTaxonomy } from "./list-taxonomy.js";
 
 export { setTaxonomy } from "./set-taxonomy.js";
+
+export { listDictionary } from "./list-dictionary.js";
+
+export { setDictionary } from "./set-dictionary.js";
+
+export {
+  DictionarySchema,
+  DictionaryTermSchema,
+  MAX_DICTIONARY_TERM_LENGTH,
+  MAX_DICTIONARY_TERMS,
+  type Dictionary,
+} from "./dictionary.js";
 
 export { searchNotes } from "./search-notes.js";
 

@@ -152,6 +152,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "list unfinished notes", (store) =>
             store.findUnfinished(limit)
           ),
+        getDictionary: (workspace) =>
+          withStore(workspace, "read the dictionary", (store) =>
+            store.getDictionary()
+          ),
         getNote: (workspace, id) =>
           withStore(workspace, "read a note", (store) => store.findById(id)),
         getTaxonomy: (workspace) =>
@@ -199,6 +203,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
         search: (workspace, query, limit, owner) =>
           withStore(workspace, "search", (store) =>
             store.search(query, limit, owner)
+          ),
+        setDictionary: (workspace, terms) =>
+          withStore(workspace, "save the dictionary", (store) =>
+            store.setDictionary(terms)
           ),
         setTaxonomy: (workspace, tags) =>
           withStore(workspace, "save the tags", (store) =>

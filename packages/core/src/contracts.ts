@@ -6,6 +6,7 @@ import { ArchiveUnavailable } from "./archive-unavailable.js";
 import { AudioTooLarge } from "./audio-too-large.js";
 import { CannotRemoveYourself } from "./cannot-remove-yourself.js";
 import { DeviceIdSchema, DeviceNameSchema, DeviceSchema } from "./device.js";
+import { DictionarySchema } from "./dictionary.js";
 import { EmailTaken } from "./email-taken.js";
 import { EmptyAudio } from "./empty-audio.js";
 import { ForbiddenResponse } from "./forbidden.js";
@@ -38,6 +39,13 @@ import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { UnauthenticatedResponse } from "./unauthenticated.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
 import { CurrentWorkspace } from "./workspace.js";
+
+export { Forbidden } from "./forbidden.js";
+
+export {
+  MAX_DICTIONARY_TERM_LENGTH,
+  MAX_DICTIONARY_TERMS,
+} from "./dictionary.js";
 
 export const CaptureResult = Schema.Struct({
   duplicate: Schema.Boolean,
@@ -182,6 +190,26 @@ export const setTaxonomyContract = defineContract("setTaxonomy", {
   output: Schema.Struct({ tags: Schema.Array(TaxonomyEntrySchema) }),
 });
 
+export const listDictionaryContract = defineContract("listDictionary", {
+  annotations: { idempotent: true, readOnly: true },
+  description:
+    "List the dictionary: names, words, and phrases the transcriber is asked to spell as written. Empty until terms are set.",
+  failure: VaultUnavailable,
+  http: { method: "GET", path: "/dictionary" },
+  input: Schema.Struct({}),
+  output: Schema.Struct({ terms: DictionarySchema }),
+});
+
+export const setDictionaryContract = defineContract("setDictionary", {
+  annotations: { idempotent: true },
+  description:
+    "Replace the dictionary with this list. Every later transcription, including a reprocessed note, asks the transcriber to favour these spellings. Notes already transcribed keep their text until reprocessed. An empty list sends no dictionary.",
+  failure: VaultUnavailable,
+  http: { method: "PUT", path: "/dictionary" },
+  input: Schema.Struct({ terms: DictionarySchema }),
+  output: Schema.Struct({ terms: DictionarySchema }),
+});
+
 export const searchNotesContract = defineContract("searchNotes", {
   annotations: { idempotent: true, readOnly: true },
   description:
@@ -320,6 +348,8 @@ export const adminApi = defineHttpApi(
     listPeopleContract,
     removePersonContract,
     setTaxonomyContract,
+    listDictionaryContract,
+    setDictionaryContract,
   ],
   {
     guards: [{ failure: ForbiddenResponse, tag: CurrentWorkspace }],

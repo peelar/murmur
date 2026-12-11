@@ -1,5 +1,6 @@
 import { Context, Effect, Layer } from "effect";
 
+import type { Dictionary } from "./dictionary.js";
 import type { AudioContentType } from "./note.js";
 import { TranscriptionFailed } from "./transcription-failed.js";
 
@@ -15,7 +16,8 @@ export class Transcriber extends Context.Service<
     readonly enabled: boolean;
     readonly transcribe: (
       audio: Uint8Array,
-      contentType: AudioContentType
+      contentType: AudioContentType,
+      dictionary: Dictionary
     ) => Effect.Effect<Transcription, TranscriptionFailed>;
   }
 >()("@murmur/core/Transcriber") {

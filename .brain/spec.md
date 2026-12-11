@@ -28,6 +28,8 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `searchNotes` | `GET /search?query=&limit=` | HTTP, MCP, CLI | built | FTS5 with stemming and prefix match (D-14). |
 | `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Workspace tag names, descriptions, slugs, and stable colours in saved order (D-35). |
 | `setTaxonomy` | `PUT /taxonomy`, browser only | CLI, browser | built | Atomically replace workspace tags; empty disables classification. Devices and MCP cannot write (D-35). |
+| `listDictionary` | `GET /browser/admin/dictionary` | CLI, browser (admins) | built | Workspace terms the transcriber is asked to spell as written, in saved order (D-57). |
+| `setDictionary` | `PUT /browser/admin/dictionary` | CLI, browser (admins) | built | Replace the dictionary: up to 100 distinct terms of up to 100 characters; empty sends none. Devices and MCP cannot read or write it (D-57). |
 | `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
 | `revokeDevice` | none | CLI | built | Approval-gated. |
 | `deleteNote` | `DELETE /notes/:noteId`, browser projection only | CLI, browser | built | Approval-gated. Removes the capture, its derivations, and its recording; idempotent. The browser's confirmation dialog is the approval; devices and MCP cannot call it (D-29, D-33). |
@@ -48,7 +50,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 | --- | --- | --- | --- |
 | `Vault` | Store and read notes, derivations, devices and taxonomy for a workspace | `packages/vault` on `sql-sqlite-node` | `packages/vault` on `sql-sqlite-do` inside a Durable Object |
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
-| `Transcriber` | Audio bytes to text with language and model id; picks among configured languages by confidence (D-31) | `packages/transcribe` OpenAI-compatible | Workers AI |
+| `Transcriber` | Audio bytes and the workspace dictionary to text with language and model id; picks among configured languages by confidence (D-31); sends the dictionary as `keyterms` (D-57) | `packages/transcribe` OpenAI-compatible | Workers AI |
 | `Classifier` | Transcript to tags from the saved workspace list; off without tags (D-38) | `packages/classify`: Jev System One | same |
 | `Summarizer` | Transcript to generated title and summary, independently optional (D-38) | `packages/summarize`: OpenAI-compatible text | same |
 
@@ -65,6 +67,7 @@ note_states      note_id FK, state, attempt, failure, changed_at
 transcripts      id PK, note_id FK, text, language, model, created_at
 classifications  id PK, note_id FK, title, summary, model, created_at
 taxonomy         tag PK, name, description, tone, position (indexed)
+dictionary       term PK, position (indexed)
 note_tags        note_id FK, tag, classification_id FK
 links            from_note FK, to_note FK, kind (tag|similar), weight,
                  model, created_at

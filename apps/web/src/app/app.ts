@@ -9,7 +9,8 @@ import { GetSession } from "../client/auth/queries/get-session.js";
 import { Auth } from "../client/auth/services/auth.js";
 import type { Session } from "../client/domain/session.js";
 import { icon } from "./components/icon.js";
-import { legacyHref, OpenLegacy } from "./legacy.js";
+import { LEGACY_PAGE, legacyHref, OpenLegacy } from "./legacy.js";
+import { DictionaryPage } from "./pages/dictionary-page.js";
 import { SignInPage } from "./pages/sign-in.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 import type { TimelineRoute } from "./routes.js";
@@ -17,6 +18,7 @@ import { AppRoute } from "./routes.js";
 
 const legacyPath = (route: typeof AppRoute.Type) =>
   AppRoute.match(route, {
+    Dictionary: () => null,
     Home: () => null,
     Invite: ({ params }) => `/invite/${params.token}`,
     NotFound: () => null,
@@ -38,9 +40,18 @@ export const AppMessage = UiSchema.TaggedEnum({
 });
 
 const menuItems = (viewer: Session) => [
-  { label: "Settings", value: "settings" },
-  ...(viewer.role === "admin" ? [{ label: "Tags", value: "tags" }] : []),
-  { label: "Sign out", value: "sign-out" },
+  { href: legacyHref("/settings"), label: "Settings", value: "settings" },
+  ...(viewer.role === "admin"
+    ? [
+        { href: legacyHref("/tags"), label: "Tags", value: "tags" },
+        {
+          href: AppRoute.Dictionary.href(),
+          label: "Dictionary",
+          value: "dictionary",
+        },
+      ]
+    : []),
+  { href: null, label: "Sign out", value: "sign-out" },
 ];
 
 const isTimeline = (
@@ -50,7 +61,7 @@ const isTimeline = (
 
 const topBar = <M>(
   h: Html.H<M | typeof AppMessage.Type>,
-  route: typeof TimelineRoute.Type,
+  query: string | null,
   viewer: Session,
   model: { readonly menuOpen: boolean; readonly searchOpen: boolean }
 ) => {
@@ -64,29 +75,35 @@ const topBar = <M>(
         .class("wordmark")
         .attr("href", AppRoute.Home.href())
         .children("murmur"),
-      h.search.class("search").children(
-        icon(h, "search", 20),
-        h.input
-          .class("search-input")
-          .attrs({
-            "aria-label": "Search notes",
-            autocomplete: "off",
-            enterkeyhint: "search",
-            placeholder: "Search notes",
-            type: "search",
-          })
-          .value(route.search.q ?? "")
-          .on("input", ({ value }) => AppMessage.ChangedSearch({ text: value }))
-      ),
-      h.button
-        .class("icon-button search-toggle")
-        .attrs({
-          "aria-expanded": model.searchOpen ? "true" : "false",
-          "aria-label": "Search",
-          type: "button",
-        })
-        .on("click", AppMessage.ToggledSearch())
-        .children(icon(h, "search", 22)),
+      query === null
+        ? h.span.class("spacer")
+        : h.search.class("search").children(
+            icon(h, "search", 20),
+            h.input
+              .class("search-input")
+              .attrs({
+                "aria-label": "Search notes",
+                autocomplete: "off",
+                enterkeyhint: "search",
+                placeholder: "Search notes",
+                type: "search",
+              })
+              .value(query)
+              .on("input", ({ value }) =>
+                AppMessage.ChangedSearch({ text: value })
+              )
+          ),
+      query === null
+        ? null
+        : h.button
+            .class("icon-button search-toggle")
+            .attrs({
+              "aria-expanded": model.searchOpen ? "true" : "false",
+              "aria-label": "Search",
+              type: "button",
+            })
+            .on("click", AppMessage.ToggledSearch())
+            .children(icon(h, "search", 22)),
       h.a
         .class("record")
         .attrs({
@@ -128,7 +145,7 @@ const topBar = <M>(
             menu.positioner(h.div.class("menu-positioner")).children(
               menu.popup(h.div.class("menu")).children(
                 items.map((item) =>
-                  item.value === "sign-out"
+                  item.href === null
                     ? menu
                         .item({
                           element: h.div.class("menu-item"),
@@ -138,8 +155,10 @@ const topBar = <M>(
                     : menu
                         .linkItem({
                           element: h.a.class("menu-item").attrs({
-                            href: legacyHref(`/${item.value}`),
-                            rel: "external",
+                            href: item.href,
+                            rel: item.href.startsWith(LEGACY_PAGE)
+                              ? "external"
+                              : undefined,
                           }),
                           value: item.value,
                         })
@@ -262,16 +281,30 @@ export const AppNoDeps = Html.component({
               )
           ),
       onInitial: () => h.div.class("app"),
-      onSuccess: ({ value }) =>
-        value === null || !isTimeline(model.route)
-          ? SignInPage(h, {})
-          : h.div.class("app").children(
-              topBar(h, model.route, value, model),
+      onSuccess: ({ value }) => {
+        if (value === null) {
+          return SignInPage(h, {});
+        }
+
+        if (Predicate.isTagged(model.route, "Dictionary")) {
+          return h.div
+            .class("app")
+            .children(
+              topBar(h, null, value, model),
+              DictionaryPage(h, { key: "dictionary" })
+            );
+        }
+
+        return isTimeline(model.route)
+          ? h.div.class("app").children(
+              topBar(h, model.route.search.q ?? "", value, model),
               TimelinePage(h, {
                 key: "timeline",
                 props: { route: model.route, viewer: value },
               })
-            ),
+            )
+          : SignInPage(h, {});
+      },
     });
   },
 });

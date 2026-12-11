@@ -18,6 +18,7 @@ import {
   Vault,
   searchNotes,
   Summarizer,
+  setDictionary,
   setTaxonomy,
   Transcriber,
   TranscriptionFailed,
@@ -381,6 +382,40 @@ it.live(
     }).pipe(
       Effect.provide(
         vaultFor(Layer.merge(recoveredTranscriber, Classifier.disabledLayer))
+      )
+    )
+);
+
+const spellingTranscriber = Layer.succeed(Transcriber, {
+  enabled: true,
+  transcribe: (_audio, _contentType, dictionary) =>
+    Effect.succeed({
+      language: "pl",
+      model: "spelling-stt",
+      text: dictionary.includes("Ignaś")
+        ? "Ignaś planted tomatoes"
+        : "Ignasz planted tomatoes",
+    }),
+});
+
+it.live(
+  "asks the transcriber for the dictionary's spellings, including when reprocessing",
+  () =>
+    Effect.gen(function* spellsFromDictionary() {
+      const { note } = yield* capture;
+      const before = yield* untilSettled(note.id);
+      expect(before.transcript).toBe("Ignasz planted tomatoes");
+
+      yield* setDictionary.handler({ terms: ["Ignaś", "Pilarczyk"] });
+
+      const after = yield* reprocessNote
+        .handler({ noteId: note.id })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      expect(after.transcript).toBe("Ignaś planted tomatoes");
+    }).pipe(
+      Effect.provide(
+        vaultFor(Layer.merge(spellingTranscriber, Classifier.disabledLayer))
       )
     )
 );

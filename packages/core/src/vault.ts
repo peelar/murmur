@@ -3,6 +3,7 @@ import type { Effect, Option } from "effect";
 
 import type { Classification } from "./classifier.js";
 import type { Device, DeviceId, DeviceRecord } from "./device.js";
+import type { Dictionary } from "./dictionary.js";
 import type {
   IdempotencyKey,
   NewCapture,
@@ -76,6 +77,13 @@ export class Vault extends Context.Service<
       workspace: WorkspaceId,
       tags: readonly TagDefinition[]
     ) => Effect.Effect<readonly TaxonomyEntry[], VaultUnavailable>;
+    readonly getDictionary: (
+      workspace: WorkspaceId
+    ) => Effect.Effect<Dictionary, VaultUnavailable>;
+    readonly setDictionary: (
+      workspace: WorkspaceId,
+      terms: Dictionary
+    ) => Effect.Effect<Dictionary, VaultUnavailable>;
     readonly setVisibility: (
       workspace: WorkspaceId,
       id: NoteId,

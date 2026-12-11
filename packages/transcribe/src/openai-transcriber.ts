@@ -1,7 +1,9 @@
 import { Transcriber, TranscriptionFailed } from "@murmur/core";
+import type { Dictionary } from "@murmur/core";
 import type { Redacted } from "effect";
-import { Effect, Layer, Schema } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { Effect, Layer, Option, Schema } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import type { HttpClientError, HttpClientResponse } from "effect/http";
 
 export const LanguageSchema = Schema.Trim.check(
   Schema.isPattern(/^[a-z]{2}$/u)
@@ -44,7 +46,46 @@ const ScoredBody = Schema.Struct({
 const REQUEST_TIMEOUT = "3 minutes";
 
 const failed = (cause: { readonly message: string }) =>
-  new TranscriptionFailed({ reason: cause.message });
+  Schema.is(TranscriptionFailed)(cause)
+    ? cause
+    : new TranscriptionFailed({ reason: cause.message });
+
+const MAX_PROVIDER_DETAIL = 300;
+
+const ProviderErrorSchema = Schema.Struct({
+  error: Schema.Struct({ message: Schema.String }),
+});
+
+const providerDetail = (body: string) =>
+  Schema.decodeUnknownOption(Schema.fromJsonString(ProviderErrorSchema))(
+    body
+  ).pipe(
+    Option.map(({ error }) => error.message),
+    Option.getOrElse(() => body.trim()),
+    (detail) => detail.slice(0, MAX_PROVIDER_DETAIL)
+  );
+
+const DICTIONARY_HINT =
+  " Murmur sent the dictionary as keyterms. Choose a transcription model that supports keyterms, or clear the dictionary.";
+
+const refused = (
+  response: HttpClientResponse.HttpClientResponse,
+  sentDictionary: boolean
+) =>
+  response.text.pipe(
+    Effect.orElseSucceed(() => ""),
+    Effect.flatMap((body) =>
+      Effect.fail(
+        new TranscriptionFailed({
+          reason: `The speech provider answered ${String(response.status)}: ${providerDetail(body)}${
+            sentDictionary && response.status >= 400 && response.status < 500
+              ? DICTIONARY_HINT
+              : ""
+          }`,
+        })
+      )
+    )
+  );
 
 const MISSING_CONFIDENCE =
   "The speech provider did not return a confidence for each segment, so Murmur cannot choose between languages. Set MURMUR_TRANSCRIBER_LANGUAGES to one language, or leave it unset.";
@@ -89,6 +130,7 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
       const send = (
         audio: Uint8Array,
         contentType: string,
+        dictionary: Dictionary,
         language: string | undefined,
         responseFormat: "json" | "verbose_json"
       ) => {
@@ -107,6 +149,11 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
             ? fields
             : { ...fields, vad_filter: String(options.vadFilter) };
 
+        const biased =
+          dictionary.length === 0
+            ? filtered
+            : { ...filtered, "keyterms[]": dictionary };
+
         return client
           .execute(
             HttpClientRequest.post(endpoint).pipe(
@@ -114,13 +161,22 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
                 ? (self) => self
                 : HttpClientRequest.bearerToken(options.apiKey),
               HttpClientRequest.bodyFormDataRecord(
-                language === undefined ? filtered : { ...filtered, language }
+                language === undefined ? biased : { ...biased, language }
               )
             )
           )
           .pipe(
-            Effect.flatMap(HttpClientResponse.filterStatusOk),
-            Effect.flatMap((response) => response.json),
+            Effect.flatMap(
+              (
+                response
+              ): Effect.Effect<
+                unknown,
+                HttpClientError.HttpClientError | TranscriptionFailed
+              > =>
+                response.status >= 200 && response.status < 300
+                  ? response.json
+                  : refused(response, dictionary.length > 0)
+            ),
             Effect.timeout(REQUEST_TIMEOUT),
             Effect.mapError(failed)
           );
@@ -129,9 +185,16 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
       const single = Effect.fn("Transcriber.single")(function* single(
         audio: Uint8Array,
         contentType: string,
+        dictionary: Dictionary,
         language?: string
       ) {
-        const body = yield* send(audio, contentType, language, "json").pipe(
+        const body = yield* send(
+          audio,
+          contentType,
+          dictionary,
+          language,
+          "json"
+        ).pipe(
           Effect.flatMap(Schema.decodeUnknownEffect(TranscriptionBody)),
           Effect.mapError(failed)
         );
@@ -146,11 +209,13 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
       const candidate = Effect.fn("Transcriber.candidate")(function* candidate(
         audio: Uint8Array,
         contentType: string,
+        dictionary: Dictionary,
         language: string
       ) {
         const body = yield* send(
           audio,
           contentType,
+          dictionary,
           language,
           "verbose_json"
         ).pipe(
@@ -167,21 +232,30 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
       });
 
       const transcribe = Effect.fn("Transcriber.transcribe")(
-        function* transcribe(audio: Uint8Array, contentType: string) {
+        function* transcribe(
+          audio: Uint8Array,
+          contentType: string,
+          dictionary: Dictionary
+        ) {
           const [only, ...others] = languages;
 
           if (only === undefined) {
-            return yield* single(audio, contentType);
+            return yield* single(audio, contentType, dictionary);
           }
 
           if (others.length === 0) {
-            return yield* single(audio, contentType, only);
+            return yield* single(audio, contentType, dictionary, only);
           }
 
-          let best = yield* candidate(audio, contentType, only);
+          let best = yield* candidate(audio, contentType, dictionary, only);
 
           for (const language of others) {
-            const next = yield* candidate(audio, contentType, language);
+            const next = yield* candidate(
+              audio,
+              contentType,
+              dictionary,
+              language
+            );
 
             if (next.score > best.score) {
               best = next;

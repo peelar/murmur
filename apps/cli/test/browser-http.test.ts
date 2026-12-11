@@ -681,4 +681,59 @@ describe("browser sessions", () => {
       expect(device.status).toBe(404);
     }).pipe(Effect.provide(app))
   );
+
+  it.effect(
+    "let only admins read and save the dictionary, and never devices",
+    () =>
+      Effect.gen(function* dictionary() {
+        const origin = yield* originOf;
+        const admin = yield* join("admin", "ada@example.com");
+        const member = yield* join("member", "grace@example.com");
+
+        const save = (cookie: string, terms: readonly string[]) =>
+          send(
+            HttpClientRequest.put("/browser/admin/dictionary").pipe(
+              HttpClientRequest.bodyJsonUnsafe({ terms })
+            ),
+            { cookie, origin }
+          );
+
+        const read = (cookie: string) =>
+          send(HttpClientRequest.get("/browser/admin/dictionary"), {
+            cookie,
+            origin,
+          });
+
+        expect((yield* save(member.cookie, ["Ignaś"])).status).toBe(403);
+        expect((yield* read(member.cookie)).status).toBe(403);
+        expect((yield* save(admin.cookie, ["Ignaś", "Ignaś"])).status).toBe(
+          400
+        );
+
+        const saved = yield* save(admin.cookie, [" Ignaś ", "Pilarczyk"]);
+
+        expect(saved.status).toBe(200);
+
+        const listed = yield* read(admin.cookie);
+
+        expect(
+          yield* Schema.decodeUnknownEffect(
+            Schema.Struct({ terms: Schema.Array(Schema.String) })
+          )(yield* listed.json)
+        ).toEqual({ terms: ["Ignaś", "Pilarczyk"] });
+
+        const { token } = yield* issueDeviceToken
+          .handler({ name: "dictaphone" })
+          .pipe(Effect.provide(Approval.allowAll));
+
+        const device = yield* HttpClient.execute(
+          HttpClientRequest.put("/dictionary").pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.bodyJsonUnsafe({ terms: [] })
+          )
+        );
+
+        expect(device.status).toBe(404);
+      }).pipe(Effect.provide(app))
+  );
 });

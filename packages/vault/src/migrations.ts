@@ -190,4 +190,15 @@ export const migrations = Migrator.fromRecord({
       )
     `;
   }),
+  "0008_create_dictionary": Effect.gen(function* createDictionary() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE TABLE dictionary (
+        term TEXT PRIMARY KEY,
+        position INTEGER NOT NULL
+      )
+    `;
+    yield* sql`CREATE INDEX dictionary_by_position ON dictionary (position)`;
+  }),
 });

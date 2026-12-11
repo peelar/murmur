@@ -40,7 +40,7 @@ const audio = Uint8Array.from([1, 2, 3]);
 it.effect("returns the trimmed transcript with its model and language", () =>
   Effect.gen(function* transcribes() {
     const transcriber = yield* Transcriber;
-    const result = yield* transcriber.transcribe(audio, "audio/wav");
+    const result = yield* transcriber.transcribe(audio, "audio/wav", []);
 
     expect(result).toEqual({
       language: "en",
@@ -66,7 +66,7 @@ it.effect(
       const transcriber = yield* Transcriber;
 
       const failure = yield* transcriber
-        .transcribe(audio, "audio/wav")
+        .transcribe(audio, "audio/wav", [])
         .pipe(Effect.flip);
 
       expect(failure._tag).toBe("TranscriptionFailed");
@@ -78,7 +78,7 @@ it.effect("names the failure when the body is not a transcript", () =>
     const transcriber = yield* Transcriber;
 
     const failure = yield* transcriber
-      .transcribe(audio, "audio/wav")
+      .transcribe(audio, "audio/wav", [])
       .pipe(Effect.flip);
 
     expect(failure._tag).toBe("TranscriptionFailed");
@@ -141,7 +141,7 @@ it.effect(
     Effect.gen(function* detects() {
       seen.delete("asked");
       const transcriber = yield* Transcriber;
-      const result = yield* transcriber.transcribe(audio, "audio/wav");
+      const result = yield* transcriber.transcribe(audio, "audio/wav", []);
 
       expect(seen.get("asked")).toBe("null,");
       expect(seen.get("format")).toBe("json");
@@ -159,7 +159,7 @@ it.effect("passes a single configured language as a hint, in one request", () =>
   Effect.gen(function* hints() {
     seen.delete("asked");
     const transcriber = yield* Transcriber;
-    const result = yield* transcriber.transcribe(audio, "audio/wav");
+    const result = yield* transcriber.transcribe(audio, "audio/wav", []);
 
     expect(seen.get("asked")).toBe("en,");
     expect(seen.get("format")).toBe("json");
@@ -188,7 +188,7 @@ it.effect.prop(
     Effect.gen(function* choosesBest() {
       seen.delete("asked");
       const transcriber = yield* Transcriber;
-      const result = yield* transcriber.transcribe(audio, "audio/wav");
+      const result = yield* transcriber.transcribe(audio, "audio/wav", []);
       const order = ["en", "pl", "de"] as const;
       const top = Math.max(...order.map((language) => scores[language]));
       const expected = order.find((language) => scores[language] === top);
@@ -209,7 +209,7 @@ it.effect.prop(
 it.effect("weighs each segment by how long it lasts", () =>
   Effect.gen(function* weighs() {
     const transcriber = yield* Transcriber;
-    const result = yield* transcriber.transcribe(audio, "audio/wav");
+    const result = yield* transcriber.transcribe(audio, "audio/wav", []);
 
     expect(result.language).toBe("en");
   }).pipe(
@@ -238,7 +238,7 @@ it.effect(
   () =>
     Effect.gen(function* silence() {
       const transcriber = yield* Transcriber;
-      const result = yield* transcriber.transcribe(audio, "audio/wav");
+      const result = yield* transcriber.transcribe(audio, "audio/wav", []);
 
       expect(result).toEqual({
         language: "en",
@@ -259,7 +259,7 @@ it.effect("says how to fix it when the provider reports no confidence", () =>
     const transcriber = yield* Transcriber;
 
     const failure = yield* transcriber
-      .transcribe(audio, "audio/wav")
+      .transcribe(audio, "audio/wav", [])
       .pipe(Effect.flip);
 
     expect(failure._tag).toBe("TranscriptionFailed");
@@ -281,7 +281,7 @@ it.effect("fails the note when any candidate language cannot be tried", () =>
     const transcriber = yield* Transcriber;
 
     const failure = yield* transcriber
-      .transcribe(audio, "audio/wav")
+      .transcribe(audio, "audio/wav", [])
       .pipe(Effect.flip);
 
     expect(failure._tag).toBe("TranscriptionFailed");
@@ -314,7 +314,7 @@ for (const vadFilter of [undefined, true, false]) {
     () =>
       Effect.gen(function* filtersSpeech() {
         const transcriber = yield* Transcriber;
-        const result = yield* transcriber.transcribe(audio, "audio/wav");
+        const result = yield* transcriber.transcribe(audio, "audio/wav", []);
         expect(result.text).toBe(
           vadFilter === false ? "recognized speech" : ""
         );
@@ -369,3 +369,126 @@ for (const vadFilter of [undefined, true, false]) {
       )
   );
 }
+
+const keytermsSent = (
+  languages: readonly string[],
+  reply: () => Response,
+  sent: string[][]
+) =>
+  openAiTranscriberLayer({
+    apiKey: undefined,
+    baseUrl: "https://stt.test/v1/",
+    languages,
+    model: "voxtral-test",
+  }).pipe(
+    Layer.provide(
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.sync(() => {
+            const fields = Predicate.isTagged(request.body, "FormData")
+              ? request.body.formData
+              : new FormData();
+
+            sent.push(
+              fields
+                .getAll("keyterms[]")
+                .filter((value) => Predicate.isString(value))
+            );
+
+            return HttpClientResponse.fromWeb(request, reply());
+          })
+        )
+      )
+    )
+  );
+
+for (const languages of [[], ["pl"], ["en", "pl"]]) {
+  it.effect(
+    `sends the dictionary as keyterms on every request (languages ${JSON.stringify(languages)})`,
+    () => {
+      const sent: string[][] = [];
+
+      return Effect.gen(function* sendsKeyterms() {
+        const transcriber = yield* Transcriber;
+
+        yield* transcriber.transcribe(audio, "audio/wav", ["Ignaś", "Gabi"]);
+
+        expect(sent.length).toBe(Math.max(languages.length, 1));
+        expect(sent.every((terms) => terms.join(",") === "Ignaś,Gabi")).toBe(
+          true
+        );
+      }).pipe(
+        Effect.provide(
+          keytermsSent(
+            languages,
+            () => fitted({ en: -0.5, pl: -0.1 }, "pl"),
+            sent
+          )
+        )
+      );
+    }
+  );
+}
+
+it.effect("sends no keyterms when the dictionary is empty", () => {
+  const sent: string[][] = [];
+
+  return Effect.gen(function* sendsNone() {
+    const transcriber = yield* Transcriber;
+
+    yield* transcriber.transcribe(audio, "audio/wav", []);
+
+    expect(sent).toEqual([[]]);
+  }).pipe(
+    Effect.provide(
+      keytermsSent([], () => Response.json({ text: "hello" }), sent)
+    )
+  );
+});
+
+it.effect(
+  "names the provider's reason and how to fix it when the model refuses the dictionary",
+  () =>
+    Effect.gen(function* namesRefusal() {
+      const transcriber = yield* Transcriber;
+
+      const failure = yield* transcriber
+        .transcribe(audio, "audio/wav", ["Ignaś"])
+        .pipe(Effect.flip);
+
+      expect(failure._tag).toBe("TranscriptionFailed");
+      expect(failure.reason).toContain(
+        "The speech provider answered 400: The selected model does not support keyterms."
+      );
+      expect(failure.reason).toContain("clear the dictionary");
+      expect(failure.message).not.toContain(
+        "Transcription failed: Transcription failed"
+      );
+    }).pipe(
+      Effect.provide(
+        transcriberFor(
+          400,
+          '{"error":{"message":"The selected model does not support keyterms.","code":400}}'
+        )
+      )
+    )
+);
+
+it.effect("does not blame the dictionary when none was sent", () =>
+  Effect.gen(function* noBlame() {
+    const transcriber = yield* Transcriber;
+
+    const failure = yield* transcriber
+      .transcribe(audio, "audio/wav", [])
+      .pipe(Effect.flip);
+
+    expect(failure.reason).toBe(
+      "The speech provider answered 401: No auth credentials found"
+    );
+  }).pipe(
+    Effect.provide(
+      transcriberFor(401, '{"error":{"message":"No auth credentials found"}}')
+    )
+  )
+);
