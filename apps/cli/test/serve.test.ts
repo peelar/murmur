@@ -137,6 +137,19 @@ describe("serve", () => {
           expect(response.headers["content-type"]).toBe("image/png");
         }
 
+        const worker = yield* HttpClient.get("/sw.js");
+        expect(worker.status).toBe(200);
+        expect(worker.headers["content-type"]).toMatch(/^text\/javascript/u);
+        expect(worker.headers["cache-control"]).toBe("no-cache");
+        const precache = yield* worker.text;
+
+        for (const asset of linked) {
+          expect(precache).toContain(`"${asset}"`);
+        }
+
+        expect(precache).not.toContain('"/browser');
+        expect(precache).not.toContain('"/api/');
+
         const missing = yield* HttpClient.get("/assets/missing.js");
         expect(missing.status).toBe(404);
 

@@ -12,6 +12,7 @@ import { BrowserHost, BrowserRouter } from "effect/ui/html";
 
 import { App } from "../app/app.js";
 import { AppRoute } from "../app/routes.js";
+import { registerServiceWorker } from "./register-service-worker.js";
 
 const Main = Layer.suspend(() => {
   const root = document.querySelector("#root");
@@ -31,5 +32,7 @@ const Main = Layer.suspend(() => {
     Query.layer(),
   ])
 );
+
+void registerServiceWorker();
 
 Layer.launch(Main).pipe(Effect.runFork);

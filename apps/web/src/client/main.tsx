@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./app.js";
+import { registerServiceWorker } from "./register-service-worker.js";
 
 const root = document.querySelector("#root");
 
@@ -15,6 +16,8 @@ if (root === null) {
     "Murmur's page is missing its root element. Reload the page."
   );
 }
+
+void registerServiceWorker();
 
 createRoot(root).render(
   <StrictMode>

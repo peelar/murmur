@@ -15,7 +15,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/worker/tsconfig.json",
     "test": "vitest run",
     "build": "vite build",
     "check": "pnpm run typecheck"
