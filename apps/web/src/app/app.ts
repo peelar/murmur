@@ -19,6 +19,7 @@ import { TimelinePage } from "./pages/timeline-page.js";
 import { WelcomePage } from "./pages/welcome-page.js";
 import type { TimelineRoute } from "./routes.js";
 import { AppRoute } from "./routes.js";
+import { TagsSettings } from "./settings/tags-settings.js";
 
 const legacyPath = (route: typeof AppRoute.Type) =>
   AppRoute.match(route, {
@@ -30,7 +31,7 @@ const legacyPath = (route: typeof AppRoute.Type) =>
     Record: () => "/record",
     Reset: () => null,
     Settings: () => "/settings",
-    Tags: () => "/tags",
+    Tags: () => null,
   });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -47,7 +48,7 @@ const menuItems = (viewer: Session) => [
   { href: legacyHref("/settings"), label: t.app.settings, value: "settings" },
   ...(viewer.role === "admin"
     ? [
-        { href: legacyHref("/tags"), label: t.app.tags, value: "tags" },
+        { href: AppRoute.Tags.href(), label: t.app.tags, value: "tags" },
         {
           href: AppRoute.Dictionary.href(),
           label: t.app.dictionary,
@@ -306,6 +307,15 @@ export const AppNoDeps = Html.component({
             .children(
               topBar(h, null, value, model),
               DictionaryPage(h, { key: "dictionary" })
+            );
+        }
+
+        if (Predicate.isTagged(route, "Tags")) {
+          return h.div
+            .class("app")
+            .children(
+              topBar(h, null, value, model),
+              h.main.class("tags").children(TagsSettings(h, { key: "tags" }))
             );
         }
 

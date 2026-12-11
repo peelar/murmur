@@ -272,6 +272,7 @@ export const pl: Messages = {
       `Nazwa może mieć najwyżej ${characters(max)}.`,
     navigation: "Nawigacja tagów",
     remove: (name: string) => `Usuń ${name}`,
+    saveFailed: (reason: string) => `Nie zapisano tagów: ${reason}`,
     saved: "Zapisano tagi",
     tag: "tag",
     tagAt: (position: number) => `tag ${position}`,

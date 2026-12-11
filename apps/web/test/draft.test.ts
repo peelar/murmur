@@ -3,8 +3,6 @@ import { normalizeTags } from "@murmur/core";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
-import type { TaxonomyEntry } from "../src/client/api.js";
-import { slugOf } from "../src/features/lib/slug.js";
 import {
   blankTag,
   effective,
@@ -14,8 +12,10 @@ import {
   move,
   problemsOf,
   toDefinitions,
-} from "../src/features/tags/draft.js";
-import type { DraftTag } from "../src/features/tags/draft.js";
+} from "../src/app/tags/draft.js";
+import type { DraftTag } from "../src/app/tags/draft.js";
+import { slugOf } from "../src/app/tags/slug.js";
+import type { TaxonomyEntry } from "../src/client/api.js";
 
 const saved: readonly TaxonomyEntry[] = [
   { description: "Parents", name: "Family", tag: "family", tone: "1" },

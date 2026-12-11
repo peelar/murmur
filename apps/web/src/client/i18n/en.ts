@@ -251,6 +251,7 @@ export const en = {
     nameTooLong: (max: number) => `Keep names to ${max} characters.`,
     navigation: "Tags navigation",
     remove: (name: string) => `Remove ${name}`,
+    saveFailed: (reason: string) => `The tags weren't saved: ${reason}`,
     saved: "Tags saved",
     tag: "tag",
     tagAt: (position: number) => `tag ${position}`,

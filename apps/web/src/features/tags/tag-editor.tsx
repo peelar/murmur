@@ -6,11 +6,6 @@ import {
 } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
-import type { TaxonomyEntry } from "../../client/api.js";
-import { t } from "../../client/i18n/messages.js";
-import { useSaveTaxonomy } from "../../client/queries.js";
-import { Button, IconButton } from "../ui/button.js";
-import { useNotify } from "../ui/toasts.js";
 import {
   blankTag,
   fromSaved,
@@ -22,8 +17,13 @@ import {
   move,
   problemsOf,
   toDefinitions,
-} from "./draft.js";
-import type { DraftTag } from "./draft.js";
+} from "../../app/tags/draft.js";
+import type { DraftTag } from "../../app/tags/draft.js";
+import type { TaxonomyEntry } from "../../client/api.js";
+import { t } from "../../client/i18n/messages.js";
+import { useSaveTaxonomy } from "../../client/queries.js";
+import { Button, IconButton } from "../ui/button.js";
+import { useNotify } from "../ui/toasts.js";
 
 import styles from "./tags-view.module.css";
 

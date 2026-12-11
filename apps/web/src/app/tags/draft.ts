@@ -1,6 +1,6 @@
 import type { TagDefinition, TaxonomyEntry } from "../../client/api.js";
 import { t } from "../../client/i18n/messages.js";
-import { slugOf } from "../lib/slug.js";
+import { slugOf } from "./slug.js";
 
 export const MAX_TAGS = 24;
 
