@@ -15,7 +15,7 @@ import {
 } from "../src/app/tags/draft.js";
 import type { DraftTag } from "../src/app/tags/draft.js";
 import { slugOf } from "../src/app/tags/slug.js";
-import type { TaxonomyEntry } from "../src/client/api.js";
+import type { TaxonomyEntry } from "../src/client/domain/taxonomy.js";
 
 const saved: readonly TaxonomyEntry[] = [
   { description: "Parents", name: "Family", tag: "family", tone: "1" },

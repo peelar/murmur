@@ -21,7 +21,7 @@ import { IssueDeviceToken } from "../../client/murmur-browser/commands/issue-dev
 import { RevokeDevice } from "../../client/murmur-browser/commands/revoke-device.js";
 import { ListDevices } from "../../client/murmur-browser/queries/list-devices.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
-import { currentTime, dayLabel } from "../../features/lib/time.js";
+import { currentTime, dayLabel } from "../lib/time.js";
 import {
   errorSlot,
   queryError,

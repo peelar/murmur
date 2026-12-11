@@ -1,4 +1,4 @@
-import type { Note } from "../../client/api.js";
+import type { Note } from "../../client/domain/note.js";
 import { t } from "../../client/i18n/messages.js";
 
 const TITLE_LIMIT = 80;

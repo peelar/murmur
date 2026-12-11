@@ -1,4 +1,5 @@
-import type { Note, TaxonomyEntry } from "../../client/api.js";
+import type { Note } from "../../client/domain/note.js";
+import type { TaxonomyEntry } from "../../client/domain/taxonomy.js";
 
 export type Tone = TaxonomyEntry["tone"] | "none";
 

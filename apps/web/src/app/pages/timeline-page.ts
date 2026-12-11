@@ -12,16 +12,12 @@ import { ListNotePages } from "../../client/murmur-browser/queries/list-note-pag
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
 import { SearchNotes } from "../../client/murmur-browser/queries/search-notes.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
-import { headingOf, progressLabel } from "../../features/lib/notes.js";
-import { buildTags, displayName } from "../../features/lib/tags.js";
-import type { TagInfo } from "../../features/lib/tags.js";
-import {
-  currentTime,
-  durationLabel,
-  timeLabel,
-} from "../../features/lib/time.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
+import { headingOf, progressLabel } from "../lib/notes.js";
+import { buildTags, displayName } from "../lib/tags.js";
+import type { TagInfo } from "../lib/tags.js";
+import { currentTime, durationLabel, timeLabel } from "../lib/time.js";
 import { GetNoteMarks } from "../note-marks/get-note-marks.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
 import { NotePane } from "../note/note-pane.js";

@@ -2,19 +2,15 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
-import type { TaxonomyEntry } from "../src/client/api.js";
-import { computePeaks, resamplePeaks } from "../src/client/peaks.js";
-import {
-  filtersToParams,
-  parseFilters,
-} from "../src/features/field/filters.js";
 import {
   firstSentence,
   headingOf,
   paragraphsOf,
-} from "../src/features/lib/notes.js";
-import { buildTags } from "../src/features/lib/tags.js";
-import { durationLabel } from "../src/features/lib/time.js";
+} from "../src/app/lib/notes.js";
+import { buildTags } from "../src/app/lib/tags.js";
+import { durationLabel } from "../src/app/lib/time.js";
+import type { TaxonomyEntry } from "../src/client/domain/taxonomy.js";
+import { computePeaks, resamplePeaks } from "../src/client/peaks.js";
 import { makeNote } from "./fixtures.js";
 
 const Tag = Schema.Literals(["family", "kids", "walks", "garden", "work"]);
@@ -155,39 +151,6 @@ describe("tags", () => {
           }
 
           expect(resamplePeaks(peaks, 7)).toHaveLength(7);
-        })
-    );
-  });
-
-  describe("filters", () => {
-    const FilterInput = Schema.Struct({
-      from: Schema.NullOr(
-        Schema.Int.check(
-          Schema.isBetween({ maximum: 1_800_000_000_000, minimum: 0 })
-        )
-      ),
-      query: Schema.String.check(
-        Schema.isMaxLength(40),
-        Schema.makeFilter((text) =>
-          /\p{Cs}/u.test(text) ? "Typed text has no lone surrogates" : undefined
-        )
-      ),
-      tags: Schema.Array(Tag).check(Schema.isMaxLength(3)),
-    });
-
-    it.effect.prop(
-      "survive the round trip through the address bar",
-      { input: Arbitrary.schema(FilterInput) },
-      ({ input }) =>
-        Effect.sync(() => {
-          const filters = {
-            from: input.from,
-            query: input.query.trim(),
-            tags: [...new Set(input.tags)],
-            to: input.from === null ? null : input.from + 1000,
-          };
-
-          expect(parseFilters(filtersToParams(filters))).toEqual(filters);
         })
     );
   });

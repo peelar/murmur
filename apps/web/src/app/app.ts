@@ -11,7 +11,6 @@ import type { Session } from "../client/domain/session.js";
 import { locale } from "../client/i18n/locale.js";
 import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
-import { LEGACY_PAGE, OpenLegacy } from "./legacy.js";
 import { AccountPage } from "./pages/account-page.js";
 import { ResetPasswordPage } from "./pages/reset-password-page.js";
 import { settingsPage } from "./pages/settings-page.js";
@@ -21,19 +20,6 @@ import { WelcomePage } from "./pages/welcome-page.js";
 import { Recorder } from "./record/recorder.js";
 import type { TimelineRoute } from "./routes.js";
 import { AppRoute } from "./routes.js";
-
-const legacyPath = (route: typeof AppRoute.Type) =>
-  AppRoute.match(route, {
-    Account: () => null,
-    Home: () => null,
-    Invite: () => null,
-    NotFound: () => null,
-    Note: () => null,
-    Record: () => null,
-    Reset: () => null,
-    Settings: () => null,
-    SettingsTab: () => null,
-  });
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -162,12 +148,9 @@ const topBar = <M>(
                         .children(item.label)
                     : menu
                         .linkItem({
-                          element: h.a.class("menu-item").attrs({
-                            href: item.href,
-                            rel: item.href.startsWith(LEGACY_PAGE)
-                              ? "external"
-                              : undefined,
-                          }),
+                          element: h.a
+                            .class("menu-item")
+                            .attr("href", item.href),
                           value: item.value,
                         })
                         .children(item.label)
@@ -190,7 +173,7 @@ export const AppNoDeps = Html.component({
   props: Schema.Struct({ route: AppRoute }),
   queries: {
     session: {
-      args: ({ model }) => (legacyPath(model.route) === null ? {} : undefined),
+      args: () => ({}),
       query: GetSession,
     },
   },
@@ -199,34 +182,18 @@ export const AppNoDeps = Html.component({
     Head.titleTemplate((title) => `${title} · murmur`),
     HtmlHead.lang(locale),
   ],
-  init: ($) => {
-    const path = legacyPath($.props.route);
-
-    const model = {
-      menuOpen: false,
-      route: $.props.route,
-      searchOpen: false,
-    };
-
-    return path === null
-      ? $.set(model)
-      : $.set(model).run(OpenLegacy.make({ path }).pipe(Command.asNoop));
-  },
+  init: ($) => ({
+    menuOpen: false,
+    route: $.props.route,
+    searchOpen: false,
+  }),
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
       AppMessage.ChangedRoute({ route })
     ),
   ],
   update: {
-    ChangedRoute: ($, { route }) => {
-      const path = legacyPath(route);
-
-      return path === null
-        ? $.evolve({ route: () => route })
-        : $.evolve({ route: () => route }).run(
-            OpenLegacy.make({ path }).pipe(Command.asNoop)
-          );
-    },
+    ChangedRoute: ($, { route }) => $.evolve({ route: () => route }),
     ChangedSearch: ($, { text }) =>
       isTimeline($.model.route)
         ? $.run(
@@ -252,10 +219,6 @@ export const AppNoDeps = Html.component({
     ToggledSearch: ($) => $.evolve({ searchOpen: (open) => !open }),
   },
   view: (h, model) => {
-    if (legacyPath(model.route) !== null) {
-      return h.div.class("app");
-    }
-
     if (Predicate.isTagged(model.route, "NotFound")) {
       return h.main
         .class("auth")

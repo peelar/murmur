@@ -18,14 +18,10 @@ import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note
 import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
-import {
-  headingOf,
-  paragraphsOf,
-  progressLabel,
-} from "../../features/lib/notes.js";
-import { displayName } from "../../features/lib/tags.js";
-import { currentTime, momentLabel } from "../../features/lib/time.js";
 import { icon } from "../components/icon.js";
+import { headingOf, paragraphsOf, progressLabel } from "../lib/notes.js";
+import { displayName } from "../lib/tags.js";
+import { currentTime, momentLabel } from "../lib/time.js";
 import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
 import { recorderName } from "../timeline/timeline-view.js";

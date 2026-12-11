@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import type { TaxonomyEntry } from "../../client/api.js";
+import type { TaxonomyEntry } from "../../client/domain/taxonomy.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
 import { SetTaxonomy } from "../../client/murmur-admin/commands/set-taxonomy.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";

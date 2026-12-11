@@ -1,7 +1,7 @@
 import { NoteSchema } from "@murmur/core";
 import { Schema } from "effect";
 
-import type { Note } from "../src/client/api.js";
+import type { Note } from "../src/client/domain/note.js";
 
 const decodeNote = Schema.decodeUnknownSync(NoteSchema);
 

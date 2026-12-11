@@ -104,7 +104,7 @@ Expose it over HTTPS on your tailnet for browser microphone access:
 tailscale serve --bg http://127.0.0.1:3000
 ```
 
-On first start, murmur prints a one-time setup link in the logs to create your admin account. From there, invite household members from **Settings → People** or connect a hardware recorder under **Settings → Devices**.
+On first start, murmur prints a one-time setup link in the logs to create your admin account. From there, invite household members from **Settings → People** or connect a hardware recorder under **Account → Devices**.
 
 See the [self-hosting guide](docs/self-hosting.md) for local Whisper (`speaches` / `faster-whisper`), Tailscale Serve, and MCP agent setup.
 

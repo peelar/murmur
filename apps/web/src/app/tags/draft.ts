@@ -1,4 +1,7 @@
-import type { TagDefinition, TaxonomyEntry } from "../../client/api.js";
+import type {
+  TagDefinition,
+  TaxonomyEntry,
+} from "../../client/domain/taxonomy.js";
 import { t } from "../../client/i18n/messages.js";
 import { slugOf } from "./slug.js";
 

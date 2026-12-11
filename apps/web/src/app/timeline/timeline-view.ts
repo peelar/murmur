@@ -1,6 +1,6 @@
 import type { Note } from "../../client/domain/note.js";
 import { t } from "../../client/i18n/messages.js";
-import { dayKey, LOCALE } from "../../features/lib/time.js";
+import { dayKey, LOCALE } from "../lib/time.js";
 import type { NoteMarks } from "../note-marks/note-marks.js";
 import type { Show } from "../routes.js";
 

@@ -452,7 +452,7 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - What the server cannot tell the client yet stays out: "recorded by", tag, and audience filters work on the loaded pages, the jump-to-month picker lists loaded months, there is no "uploading…" row, and "Anyone with the link" is drawn disabled. The quiet "new" mark is kept per browser in local storage: a note received after the first visit is new until opened.
 - Why: one entry per framework keeps React and Base UI out of the new app's bundle and needs no server routing beyond static pages, and porting the remaining screens one at a time only moves routes from one page to the other.
 - Rejected: porting only sign-in and linking to the old timeline (two timelines in use at once); both apps on one page (two routers fighting over the hash); path routes for the new app (needs a server fallback route now, and the invitation links are hash links anyway).
-- Reverse when: the last React screen is ported; then delete `legacy.html`, the redirect routes, and React from `apps/web`.
+- Reverse when: the last React screen is ported; then delete `legacy.html`, the redirect routes, and React from `apps/web`. Reversed by D-62.
 
 ## D-55 Person captures default to private; sharing is a Notion-style dropdown
 
@@ -522,3 +522,12 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - The home lab pulls `:main` on a timer and switches to it; its scripts live with the home-lab config, not in this repo. A deploy is never pushed into the home network from CI.
 - Rejected: a self-hosted runner on the home server (a public repo's pull requests could run code there); pushing over Tailscale from CI (a tailnet key in a public repo's CI).
 - Reverse when: deploys should follow tagged releases instead of `main`.
+
+## D-62 The browser is one Effect UI app; settings split into Account and admin Settings tabs
+
+- Status: accepted, requested by owner (2026-12-11); closes D-54.
+- Decision: every screen runs in the Effect UI app at `/`. Settings, tags, the invitation and password-reset pages, and the recorder were ported; `legacy.html`, `src/features/`, the React client (`account.ts`, `api.ts`, `queries.ts`, `recorder.ts`), the redirect routes, and React, React Router, Base UI, TanStack Query, Phosphor and Testing Library are gone from `apps/web`. `serve` no longer has a `/legacy.html`.
+- Routes: `#/account` is everyone's page (name, email and role, sign out, language, devices; admins see every device there). `#/settings` and `#/settings/:tab` are the admin Settings page with People, Tags and Dictionary tabs (links with `aria-current`, so Back moves between tabs); `/settings` opens People. The avatar menu offers Account, Settings for admins, and Sign out. `#/tags` and `#/dictionary` are gone. `#/invite/:token` and `#/reset/:token` render without a session; accepting an invitation signs the person in and opens the timeline.
+- Recording: Record opens `#/record`, the timeline with the recorder sheet over it. A `Microphone` service owns the stream, `AudioContext` and `MediaRecorder`; a `Mount` streams the take's reports (began, level, ticks, stopped, prepared or failed); `Takes` owns object URLs. The take's idempotency key and `recordedAt` are made once and kept across Keep retries; a failed WAV conversion offers the original for download; `Router.blocked` refuses to leave the page or the route while the sheet holds audio.
+- Rejected: Account as a Settings tab (members would see a Settings page with one tab); tabs as a kit `Tabs` widget (tabs that are links keep each tab addressable).
+- Reverse when: members get workspace settings of their own (then Settings shows them their tabs).

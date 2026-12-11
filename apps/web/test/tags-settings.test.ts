@@ -11,7 +11,7 @@ import {
   TagsSettingsNoDeps,
 } from "../src/app/settings/tags-settings.js";
 import { MAX_TAGS } from "../src/app/tags/draft.js";
-import type { TaxonomyEntry } from "../src/client/api.js";
+import type { TaxonomyEntry } from "../src/client/domain/taxonomy.js";
 import { SetTaxonomy } from "../src/client/murmur-admin/commands/set-taxonomy.js";
 
 const family: TaxonomyEntry = {

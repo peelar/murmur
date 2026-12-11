@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import type { Plugin, ProxyOptions } from "vite";
 
@@ -74,28 +73,8 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
     outDir: "dist",
-    rolldownOptions: {
-      input: {
-        index: fileURLToPath(new URL("index.html", import.meta.url)),
-        legacy: fileURLToPath(new URL("legacy.html", import.meta.url)),
-      },
-      output: {
-        codeSplitting: {
-          groups: [
-            {
-              name: "react",
-              test: /node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/u,
-            },
-            {
-              name: "base-ui",
-              test: /node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?@(?:base-ui|floating-ui)[\\/]/u,
-            },
-          ],
-        },
-      },
-    },
   },
-  plugins: [react(), serviceWorker()],
+  plugins: [serviceWorker()],
   server: {
     proxy: {
       "/api/auth": serverProxy,

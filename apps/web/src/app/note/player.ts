@@ -8,9 +8,9 @@ import { t } from "../../client/i18n/messages.js";
 import { GetNotePlayback } from "../../client/murmur-browser/queries/get-note-playback.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { resamplePeaks } from "../../client/peaks.js";
-import { durationLabel } from "../../features/lib/time.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
+import { durationLabel } from "../lib/time.js";
 import { AttachAudio, AudioReport } from "./attach-audio.js";
 
 export const BARS = 96;

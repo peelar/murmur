@@ -33,7 +33,7 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
 | `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
 | `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
-| `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/`, mounted by `src/client/mount.ts`; the React screens not yet ported (settings, tags, record, welcome, reset) live in `src/features/` behind `legacy.html` (D-54). `src/client/` talks to `/browser` and `/api/auth` |
+| `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/` (pages, settings tabs, the recorder), mounted by `src/client/mount.ts` (D-62). `src/client/` talks to `/browser` and `/api/auth` |
 | `@murmur/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |
 
 Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`, and a Workers AI adapter. Each must pass the cartridge test in rat-stack's VISION: labeled, one line to push in, one line to pull out, owns its resources.

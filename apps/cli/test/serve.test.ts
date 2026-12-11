@@ -114,11 +114,6 @@ describe("serve", () => {
           );
         }
 
-        const legacy = yield* HttpClient.get("/legacy.html");
-        expect(legacy.status).toBe(200);
-        expect(legacy.headers["content-type"]).toContain("text/html");
-        expect(legacy.headers["cache-control"]).toBe("no-store");
-
         expect(html).toContain(
           '<link rel="manifest" href="/manifest.webmanifest"'
         );

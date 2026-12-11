@@ -6,7 +6,7 @@ declare const MURMUR_PRECACHE: readonly string[];
 
 const precache = MURMUR_PRECACHE;
 
-const pages = new Set(["/", "/legacy.html"]);
+const pages = new Set(["/"]);
 
 const precached = new Set(precache);
 

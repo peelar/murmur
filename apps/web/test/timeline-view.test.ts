@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
+import { dayKey } from "../src/app/lib/time.js";
 import { markOpened } from "../src/app/note-marks/note-marks.js";
 import type { NoteMarks } from "../src/app/note-marks/note-marks.js";
 import {
@@ -9,7 +10,6 @@ import {
   isNew,
   recordersOf,
 } from "../src/app/timeline/timeline-view.js";
-import { dayKey } from "../src/features/lib/time.js";
 import { makeNote } from "./fixtures.js";
 
 const Tag = Schema.Literals(["family", "kids", "walks"]);
