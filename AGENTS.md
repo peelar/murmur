@@ -18,6 +18,7 @@ Workspace `package.json` files declare the pinned stack. Keep dependencies exact
 - TypeScript `7.0.2` strict, patched by `@effect/tsgo` `0.51.1` in `prepare` so Effect diagnostics fail `tsc`. Escape hatch for a real boundary: `// @effect-diagnostics-next-line <rule>:off -- <reason>`
 - `@effect/vitest` for every Effect test: `it.effect`, `it.layer`, `it.prop`; `Effect.run*` and `ManagedRuntime.make` in tests are a lint error
 - Oxlint `1.88.0` + Ultracite + Oxfmt, the typed plugins in `scripts/oxlint-plugin-*.ts`, and the vendored anti-slop rules in `tools/oxlint/anti-slop/`
+- Stylelint `18.2.0` for CSS (`stylelint.config.ts`): colours, radii, and font families come from tokens in `apps/web/src/features/design/tokens.css` (D-64)
 - varlock: declare every env var in `.env.schema`; run `pnpm env:check` after schema edits
 
 The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `allowedUnstableApis` only for modules warned about in that scope.

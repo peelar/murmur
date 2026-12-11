@@ -74,7 +74,7 @@
   color: var(--ink);
   font-family: inherit;
   font-size: var(--text-md);
-  outline: none;
+  outline: 0;
   transition:
     border-color var(--duration-state) var(--ease-calm),
     background-color var(--duration-state) var(--ease-calm);

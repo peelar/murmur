@@ -18,7 +18,7 @@
   background: var(--paper-raised);
   color: var(--ink);
   font: inherit;
-  outline: none;
+  outline: 0;
   transition: border-color var(--duration-state) var(--ease-calm);
 
   &:focus-visible {

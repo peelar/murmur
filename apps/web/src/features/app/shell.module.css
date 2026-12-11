@@ -61,7 +61,7 @@
   background: var(--paper-sunk);
   color: var(--ink);
   font-size: var(--text-md);
-  outline: none;
+  outline: 0;
   transition:
     border-color var(--duration-state) var(--ease-calm),
     background-color var(--duration-state) var(--ease-calm);
