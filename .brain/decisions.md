@@ -514,3 +514,11 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - Sign-in errors name the cause: 403 says the address was refused, 429 says to wait, other statuses show the HTTP status, and "server didn't answer" is kept for requests that got no answer.
 - Rejected: Better Auth's dynamic `baseURL` with `allowedHosts: ["*"]` (adds `https://*` to trusted origins, which trusts every site); making `MURMUR_WEB_URL` required (local development runs without it).
 - Reverse when: Better Auth resolves the base URL per request without trusting wildcard origins.
+
+## D-61 Every green main is published as a container image
+
+- Status: accepted, requested by owner (2026-12-11).
+- Decision: after CI passes on a push to `main`, `.github/workflows/image.yml` builds the `Dockerfile` and pushes `ghcr.io/peelar/murmur:main-<sha7>`. It also moves `:main` when that commit is still the tip of `main`, so a slow older run cannot move `:main` backwards. The image is labeled with its commit (`org.opencontainers.image.revision`).
+- The home lab pulls `:main` on a timer and switches to it; its scripts live with the home-lab config, not in this repo. A deploy is never pushed into the home network from CI.
+- Rejected: a self-hosted runner on the home server (a public repo's pull requests could run code there); pushing over Tailscale from CI (a tailnet key in a public repo's CI).
+- Reverse when: deploys should follow tagged releases instead of `main`.
