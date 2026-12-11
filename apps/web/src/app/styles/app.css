@@ -1425,3 +1425,65 @@ body {
     flex-basis: 100%;
   }
 }
+
+.transcript-head {
+  gap: 4px;
+  align-items: center;
+}
+
+.transcript-status {
+  color: var(--ink-soft);
+  font-size: 15px;
+  padding: 0 8px;
+}
+
+.new-transcript {
+  display: grid;
+  gap: 10px;
+  max-width: 38rem;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--paper-sunk);
+}
+
+.new-transcript-text {
+  margin: 0;
+  font-weight: 600;
+}
+
+.new-transcript-compare summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.new-transcript-body {
+  margin-top: 10px;
+  font-size: 18px;
+}
+
+.new-transcript-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dictionary-setting {
+  display: grid;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.dictionary-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.dictionary-toggle input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}

@@ -8,7 +8,6 @@ export {
   deviceCapabilities,
   invitationCapabilities,
   noteCapabilities,
-  operatorCapabilities,
   workspaceAdminCapabilities,
 } from "./capabilities.js";
 
@@ -104,6 +103,9 @@ export {
   resetPasswordContract,
   setNoteVisibilityContract,
   editTranscriptContract,
+  discardTranscriptEditContract,
+  getWorkspaceSettingsContract,
+  setWorkspaceSettingsContract,
   listPeopleContract,
   removePersonContract,
   deleteNoteContract,
@@ -126,6 +128,26 @@ export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 export { deleteNote } from "./delete-note.js";
 
 export { editTranscript } from "./edit-transcript.js";
+
+export { discardTranscriptEdit } from "./discard-transcript-edit.js";
+
+export {
+  getWorkspaceSettings,
+  setWorkspaceSettings,
+} from "./workspace-settings-capabilities.js";
+
+export {
+  DEFAULT_WORKSPACE_SETTINGS,
+  WorkspaceSettingsSchema,
+  WorkspaceSettingsViewSchema,
+  type WorkspaceSettings,
+} from "./workspace-settings.js";
+
+export { Corrector, type Correction } from "./corrector.js";
+
+export { CorrectionFailed } from "./correction-failed.js";
+
+export { acceptedCorrection } from "./correction-guard.js";
 
 export { reprocessNote } from "./reprocess-note.js";
 

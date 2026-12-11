@@ -13,7 +13,9 @@ import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary
 import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
 import { DeleteNote } from "../../client/murmur-browser/commands/delete-note.js";
+import { DiscardTranscriptEdit } from "../../client/murmur-browser/commands/discard-transcript-edit.js";
 import { EditTranscript } from "../../client/murmur-browser/commands/edit-transcript.js";
+import { ReprocessNote } from "../../client/murmur-browser/commands/reprocess-note.js";
 import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note-visibility.js";
 import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
@@ -53,16 +55,21 @@ export const NotePaneMessage = UiSchema.TaggedEnum({
   FailedDelete: { reason: Schema.String },
   FailedEdit: { reason: Schema.String },
   FailedOffer: { reason: Schema.String },
+  FailedRetranscribe: { reason: Schema.String },
   FailedVisibility: { reason: Schema.String },
+  KeptMine: {},
   OpenedDeleteDialog: {},
   OpenedEditor: {},
   OpenedShare: {},
   PickedShare: { visibility: VisibilitySchema },
+  RequestedRetranscribe: {},
   SubmittedTranscript: {},
+  SucceededChoice: {},
   SucceededDelete: {},
   SucceededEdit: { offers: Schema.Array(Schema.String) },
   SucceededOffer: { term: Schema.String },
   SucceededVisibility: {},
+  UsedNewTranscript: {},
 });
 
 export const NotePaneEvents = UiSchema.TaggedEnum({
@@ -184,8 +191,27 @@ export const NotePaneNoDeps = Html.component({
       $.evolve({ error: t.note.editFailed(reason) }),
     FailedOffer: ($, { reason }) =>
       $.evolve({ error: t.note.offerFailed(reason) }),
+    FailedRetranscribe: ($, { reason }) =>
+      $.evolve({ error: t.note.retranscribeFailed(reason) }),
     FailedVisibility: ($, { reason }) =>
       $.evolve({ error: t.note.visibilityFailed(reason) }),
+    KeptMine: ($) =>
+      AsyncResult.isSuccess($.queries.note)
+        ? $.evolve({ error: null }).run(
+            EditTranscript.make({
+              params: { noteId: $.props.noteId },
+              payload: { text: $.queries.note.value.transcript ?? "" },
+            }).pipe(
+              Command.match({
+                onFailure: (error) =>
+                  NotePaneMessage.FailedEdit({
+                    reason: describeFailure(error),
+                  }),
+                onSuccess: () => NotePaneMessage.SucceededChoice(),
+              })
+            )
+          )
+        : $.model,
     OpenedDeleteDialog: ($) => $.evolve({ confirming: true, error: null }),
     OpenedEditor: ($) =>
       AsyncResult.isSuccess($.queries.note)
@@ -222,6 +248,23 @@ export const NotePaneNoDeps = Html.component({
           )
         );
     },
+    RequestedRetranscribe: ($) =>
+      $.evolve({ error: null, offers: [] }).run(
+        ReprocessNote.make({
+          params: { noteId: $.props.noteId },
+          payload: {},
+        }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              NotePaneMessage.FailedRetranscribe({
+                reason: Predicate.isTagged(error, "ProcessingFailed")
+                  ? error.reason
+                  : describeFailure(error),
+              }),
+            onSuccess: () => NotePaneMessage.SucceededChoice(),
+          })
+        )
+      ),
     SubmittedTranscript: ($) => {
       const { draft } = $.model;
 
@@ -248,6 +291,7 @@ export const NotePaneNoDeps = Html.component({
         )
       );
     },
+    SucceededChoice: ($) => $.model,
     SucceededDelete: ($) =>
       $.evolve({ confirming: false, deleting: false }).emit(
         NotePaneEvents.Deleted()
@@ -258,6 +302,19 @@ export const NotePaneNoDeps = Html.component({
         offers: (offers) => offers.filter((offer) => offer !== term),
       }),
     SucceededVisibility: ($) => $.model,
+    UsedNewTranscript: ($) =>
+      $.evolve({ error: null }).run(
+        DiscardTranscriptEdit.make({
+          params: { noteId: $.props.noteId },
+          query: {},
+        }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              NotePaneMessage.FailedEdit({ reason: describeFailure(error) }),
+            onSuccess: () => NotePaneMessage.SucceededChoice(),
+          })
+        )
+      ),
   },
   view: (h, model) => {
     const viewer: Session = h.props.viewer;
@@ -493,6 +550,70 @@ export const NotePaneNoDeps = Html.component({
               )
             );
 
+    const newTranscript = (note: Note) =>
+      note.newTranscript === null ||
+      model.draft !== null ||
+      !canEditTranscript(note, viewer)
+        ? null
+        : h.aside
+            .class("new-transcript")
+            .attr("aria-label", t.note.newTranscript)
+            .children(
+              h.p.class("new-transcript-text").children(t.note.newTranscript),
+              h.details
+                .class("new-transcript-compare")
+                .children(
+                  h.summary.children(t.note.compare),
+                  h.div
+                    .class("transcript new-transcript-body")
+                    .children(
+                      paragraphsOf(note.newTranscript).map((text) => h.p(text))
+                    )
+                ),
+              h.div
+                .class("new-transcript-actions")
+                .children(
+                  h.button
+                    .class("button small")
+                    .attr("type", "button")
+                    .disabled(h.isRunning(EditTranscript))
+                    .on("click", NotePaneMessage.KeptMine())
+                    .children(t.note.keepMine),
+                  h.button
+                    .class("button primary small")
+                    .attr("type", "button")
+                    .disabled(h.isRunning(DiscardTranscriptEdit))
+                    .on("click", NotePaneMessage.UsedNewTranscript())
+                    .children(t.note.useNew)
+                )
+            );
+
+    const transcriptActions = (note: Note) => {
+      if (
+        !canEditTranscript(note, viewer) ||
+        model.draft !== null ||
+        progressLabel(note) !== null
+      ) {
+        return null;
+      }
+
+      return h.div.class("transcript-head").children(
+        h.isRunning(ReprocessNote)
+          ? h.output.class("transcript-status").children(t.note.retranscribing)
+          : h.button
+              .class("icon-button")
+              .attrs({ "aria-label": t.note.retranscribe, type: "button" })
+              .on("click", NotePaneMessage.RequestedRetranscribe())
+              .children(icon(h, "refresh", 20)),
+        h.button
+          .class("icon-button")
+          .attrs({ "aria-label": t.note.editTranscript, type: "button" })
+          .disabled(h.isRunning(ReprocessNote))
+          .on("click", NotePaneMessage.OpenedEditor())
+          .children(icon(h, "pencil", 20))
+      );
+    };
+
     const editor = (draft: string) =>
       h.form
         .class("transcript-editor")
@@ -599,20 +720,8 @@ export const NotePaneNoDeps = Html.component({
                     )
                   )
               ),
-          canEditTranscript(note, viewer) &&
-            model.draft === null &&
-            progressLabel(note) === null
-            ? h.div.class("transcript-head").children(
-                h.button
-                  .class("icon-button")
-                  .attrs({
-                    "aria-label": t.note.editTranscript,
-                    type: "button",
-                  })
-                  .on("click", NotePaneMessage.OpenedEditor())
-                  .children(icon(h, "pencil", 20))
-              )
-            : null,
+          transcriptActions(note),
+          newTranscript(note),
           offers(),
           transcript(note)
         ),
@@ -624,7 +733,9 @@ export const NotePane = NotePaneNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       DeleteNote.layer,
+      DiscardTranscriptEdit.layer,
       EditTranscript.layer,
+      ReprocessNote.layer,
       GetNote.layer,
       ListTaxonomy.layer,
       SetNoteVisibility.layer

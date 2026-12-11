@@ -70,7 +70,13 @@ export const en = {
   dictionary: {
     adminOnly:
       "Only admins can see the dictionary. If you are one, reload the page.",
-    hint: "Names and words transcripts should spell exactly as written, one per line. Reprocess a note to apply them to it.",
+    correct: "Fix dictionary words with AI after each transcription",
+    correctFailed: (reason: string) => `The setting didn't change: ${reason}`,
+    correctHint: (model: string) =>
+      `${model} rewrites misheard dictionary words in the form the sentence needs, so base forms are enough. Nothing else in the transcript changes.`,
+    correctUnavailable:
+      "Not set up on this server. Set MURMUR_CORRECTOR_API_KEY to use it.",
+    hint: "Names and words transcripts should spell exactly as written, one per line. Re-transcribe a note to apply them to it.",
     loading: "Loading…",
     saveFailed: (reason: string) => `The dictionary wasn't saved: ${reason}`,
     saved: "Saved.",
@@ -116,6 +122,7 @@ export const en = {
     addToDictionary: "Add to dictionary",
     backToNotes: "Back to notes",
     close: "Close note",
+    compare: "Compare",
     delete: "Delete",
     deleteFailed: (reason: string) => `The note wasn't deleted: ${reason}`,
     deleteNote: "Delete note",
@@ -129,9 +136,15 @@ export const en = {
     editTranscript: "Edit transcript",
     family: "Family",
     gone: "This note isn't here. It may have been deleted.",
+    keepMine: "Keep mine",
+    newTranscript: "A new transcript is ready.",
     noWords: "No words in this recording.",
     offerFailed: (reason: string) => `The dictionary didn't change: ${reason}`,
     privateNote: "Private note",
+    retranscribe: "Re-transcribe",
+    retranscribeFailed: (reason: string) =>
+      `The note wasn't transcribed again: ${reason}`,
+    retranscribing: "Transcribing again…",
     share: "Share",
     shareSharedToFamily: "Share, shared to family",
     sharedToFamily: "Shared to family",
@@ -139,6 +152,7 @@ export const en = {
     title: "Note",
     transcript: "Transcript",
     untitled: "Recording",
+    useNew: "Use it",
     visibilityFailed: (reason: string) =>
       `Who can hear this note didn't change: ${reason}`,
   },

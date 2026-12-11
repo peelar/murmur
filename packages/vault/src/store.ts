@@ -2,6 +2,7 @@ import {
   DeviceIdSchema,
   DeviceRecordSchema,
   DeviceSchema,
+  DEFAULT_WORKSPACE_SETTINGS,
   DictionarySchema,
   DictionaryTermSchema,
   MAX_DICTIONARY_TERMS,
@@ -26,6 +27,8 @@ import type {
   NotePage,
   NoteStateChange,
   Note,
+  Correction,
+  WorkspaceSettings,
   TranscriptEdit,
   Transcription,
   Visibility,
@@ -62,8 +65,18 @@ const noteColumns = (sql: SqlClient.SqlClient) => sql`
   (SELECT c.title FROM classifications c WHERE c.note_id = n.id) AS "title",
   COALESCE(
     (SELECT e.text FROM transcript_edits e WHERE e.note_id = n.id),
+    (SELECT c.text FROM corrections c WHERE c.note_id = n.id),
     (SELECT t.text FROM transcripts t WHERE t.note_id = n.id)
   ) AS "transcript",
+  (
+    SELECT COALESCE(c.text, t.text)
+    FROM transcript_edits e
+    JOIN transcripts t ON t.note_id = e.note_id
+    LEFT JOIN corrections c ON c.note_id = e.note_id
+    WHERE e.note_id = n.id
+      AND COALESCE(c.created_at, t.created_at) > e.edited_at
+      AND COALESCE(c.text, t.text) <> e.text
+  ) AS "newTranscript",
   n.visibility AS "visibility"
 `;
 
@@ -247,12 +260,13 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* sql`
         INSERT INTO notes_fts (note_id, title, summary, transcript, tags)
         SELECT n.id, COALESCE(c.title, ''), COALESCE(c.summary, ''),
-               COALESCE(e.text, t.text, ''),
+               COALESCE(e.text, r.text, t.text, ''),
                COALESCE((SELECT group_concat(g.tag, ' ') FROM note_tags g WHERE g.note_id = n.id), '')
         FROM notes n
         LEFT JOIN classifications c ON c.note_id = n.id
         LEFT JOIN transcripts t ON t.note_id = n.id
         LEFT JOIN transcript_edits e ON e.note_id = n.id
+        LEFT JOIN corrections r ON r.note_id = n.id
         WHERE n.id = ${id}
       `;
     });
@@ -270,9 +284,58 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
           text = excluded.text, language = excluded.language,
           model = excluded.model, created_at = excluded.created_at
       `;
-      yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM corrections WHERE note_id = ${id}`;
       yield* reindex(id);
     }).pipe(sql.withTransaction);
+
+  const saveCorrection = (id: NoteId, correction: Correction, at: number) =>
+    Effect.gen(function* saveCorrectionRow() {
+      yield* sql`
+        INSERT INTO corrections (note_id, text, model, created_at)
+        VALUES (${id}, ${correction.text}, ${correction.model}, ${at})
+        ON CONFLICT (note_id) DO UPDATE SET
+          text = excluded.text, model = excluded.model,
+          created_at = excluded.created_at
+      `;
+      yield* reindex(id);
+    }).pipe(sql.withTransaction);
+
+  const discardTranscriptEdit = (id: NoteId) =>
+    Effect.gen(function* discardTranscriptEditRow() {
+      yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
+      yield* reindex(id);
+
+      return yield* findById(id);
+    }).pipe(sql.withTransaction);
+
+  const storedSettings = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Schema.Struct({ correctTranscripts: Schema.Number }),
+    execute: () => sql`
+      SELECT correct_transcripts AS "correctTranscripts"
+      FROM workspace_settings WHERE id = 1
+    `,
+  });
+
+  const getSettings = () =>
+    storedSettings().pipe(
+      Effect.map(
+        Option.match({
+          onNone: (): WorkspaceSettings => DEFAULT_WORKSPACE_SETTINGS,
+          onSome: (row): WorkspaceSettings => ({
+            correctTranscripts: row.correctTranscripts === 1,
+          }),
+        })
+      )
+    );
+
+  const setSettings = (settings: WorkspaceSettings) =>
+    sql`
+      INSERT INTO workspace_settings (id, correct_transcripts)
+      VALUES (1, ${settings.correctTranscripts ? 1 : 0})
+      ON CONFLICT (id) DO UPDATE SET
+        correct_transcripts = excluded.correct_transcripts
+    `.pipe(Effect.andThen(getSettings()));
 
   const editTranscript = (id: NoteId, edit: TranscriptEdit) =>
     Effect.gen(function* editTranscriptRow() {
@@ -346,6 +409,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* sql`DELETE FROM classifications WHERE note_id = ${id}`;
       yield* sql`DELETE FROM transcripts WHERE note_id = ${id}`;
       yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM corrections WHERE note_id = ${id}`;
       yield* sql`DELETE FROM note_states WHERE note_id = ${id}`;
       yield* sql`DELETE FROM notes WHERE id = ${id}`;
 
@@ -502,6 +566,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
 
   return {
     deleteNote,
+    discardTranscriptEdit,
     editTranscript,
     findAudioKey: (id: NoteId) =>
       audioKeyOf(id).pipe(Effect.map(Option.map(({ audioKey }) => audioKey))),
@@ -511,6 +576,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
     getDictionary,
+    getSettings,
     getTaxonomy: () => currentTaxonomy(),
     listDevices,
     listNotes,
@@ -519,9 +585,11 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     registerDevice,
     revokeDevice,
     saveClassification,
+    saveCorrection,
     saveTranscript,
     search,
     setDictionary: replaceDictionary,
+    setSettings,
     setTaxonomy: replaceTaxonomy,
     setVisibility,
   } as const;

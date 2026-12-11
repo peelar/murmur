@@ -39,6 +39,10 @@ import { ProcessingFailed } from "./processing-failed.js";
 import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { UnauthenticatedResponse } from "./unauthenticated.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
+import {
+  WorkspaceSettingsSchema,
+  WorkspaceSettingsViewSchema,
+} from "./workspace-settings.js";
 import { CurrentWorkspace } from "./workspace.js";
 
 export { Forbidden } from "./forbidden.js";
@@ -93,8 +97,9 @@ export const getNoteContract = defineContract("getNote", {
 
 export const reprocessNoteContract = defineContract("reprocessNote", {
   description:
-    "Rebuild a finished note's transcription and enabled derivations from its stored audio, using the current providers. Waits for processing to finish.",
+    "Rebuild a finished note's transcription and enabled derivations from its stored audio, using the current providers and dictionary. A person's correction stays shown; the new transcript waits beside it. Only the note's author, or an admin for a note without one, can ask. Waits for processing to finish.",
   failure: Schema.Union([NoteNotFound, VaultUnavailable, ProcessingFailed]),
+  http: { method: "POST", path: "/notes/:noteId/reprocess" },
   input: Schema.Struct({ noteId: NoteIdSchema }),
   needsApproval: true,
   output: NoteSchema,
@@ -304,6 +309,45 @@ export const editTranscriptContract = defineContract("editTranscript", {
   output: NoteSchema,
 });
 
+export const discardTranscriptEditContract = defineContract(
+  "discardTranscriptEdit",
+  {
+    annotations: { destructive: true, idempotent: true },
+    description:
+      "Drop a person's correction so the note shows the model's transcript again. Only the note's author, or an admin for a note without one, can do it.",
+    failure: Schema.Union([NoteNotFound, VaultUnavailable]),
+    http: { method: "DELETE", path: "/notes/:noteId/transcript/edit" },
+    input: Schema.Struct({ noteId: NoteIdSchema }),
+    output: NoteSchema,
+  }
+);
+
+export const getWorkspaceSettingsContract = defineContract(
+  "getWorkspaceSettings",
+  {
+    annotations: { idempotent: true, readOnly: true },
+    description:
+      "Read the workspace settings, with the correction model this server is configured with, or null when it has none.",
+    failure: VaultUnavailable,
+    http: { method: "GET", path: "/settings" },
+    input: Schema.Struct({}),
+    output: WorkspaceSettingsViewSchema,
+  }
+);
+
+export const setWorkspaceSettingsContract = defineContract(
+  "setWorkspaceSettings",
+  {
+    annotations: { idempotent: true },
+    description:
+      "Replace the workspace settings. Turning transcript correction off stops it for later transcriptions; corrections already made stay.",
+    failure: VaultUnavailable,
+    http: { method: "PUT", path: "/settings" },
+    input: WorkspaceSettingsSchema,
+    output: WorkspaceSettingsViewSchema,
+  }
+);
+
 export const issuePasswordResetContract = defineContract("issuePasswordReset", {
   description:
     "Create a one-time link, valid for 24 hours, that lets a person choose a new password. Using it signs them out everywhere.",
@@ -342,6 +386,8 @@ export const browserApi = defineHttpApi(
     deleteNoteContract,
     setNoteVisibilityContract,
     editTranscriptContract,
+    discardTranscriptEditContract,
+    reprocessNoteContract,
     issueDeviceTokenContract,
     listDevicesContract,
     revokeDeviceContract,
@@ -362,6 +408,8 @@ export const adminApi = defineHttpApi(
     setTaxonomyContract,
     listDictionaryContract,
     setDictionaryContract,
+    getWorkspaceSettingsContract,
+    setWorkspaceSettingsContract,
   ],
   {
     guards: [{ failure: ForbiddenResponse, tag: CurrentWorkspace }],

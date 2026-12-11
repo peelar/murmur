@@ -5,6 +5,11 @@ import {
   AudioArchive,
   Classifier,
   ClassificationFailed,
+  CorrectionFailed,
+  Corrector,
+  discardTranscriptEdit,
+  editTranscript,
+  setWorkspaceSettings,
   CurrentWorkspace,
   deleteNote,
   getNote,
@@ -90,7 +95,8 @@ const brokenClassifier = Layer.succeed(Classifier, {
 
 const vaultFor = (
   providers: Layer.Layer<Transcriber | Classifier>,
-  summarizer = Summarizer.disabledLayer
+  summarizer = Summarizer.disabledLayer,
+  corrector: Layer.Layer<Corrector> = Corrector.disabledLayer
 ) =>
   Layer.unwrap(
     Effect.gen(function* provisionVault() {
@@ -101,7 +107,8 @@ const vaultFor = (
         localVaultLayer({ auth: testAuth, directory }),
         localAudioArchiveLayer({ directory }),
         providers,
-        summarizer
+        summarizer,
+        corrector
       );
 
       return NoteProcessor.layer.pipe(
@@ -467,4 +474,149 @@ it.live("does not restart a note whose processing is already active", () =>
       vaultFor(Layer.merge(Transcriber.disabledLayer, Classifier.disabledLayer))
     )
   )
+);
+
+const misheard = "Ignasz zapytał, kto jest jego mamusia. Nie pamiętał bezry.";
+
+const misheardTranscriber = Layer.succeed(Transcriber, {
+  enabled: true,
+  transcribe: () =>
+    Effect.succeed({ language: "pl", model: "fake-stt", text: misheard }),
+});
+
+const fixingCorrector = (fix: (text: string) => string) =>
+  Layer.succeed(Corrector, {
+    correct: (text) => Effect.succeed({ model: "fake-fixer", text: fix(text) }),
+    model: "fake-fixer",
+  });
+
+const fixesNames = fixingCorrector((text) =>
+  text.replace("Ignasz", "Ignaś").replace("bezry", "Ezry")
+);
+
+const correctingVault = (corrector: Layer.Layer<Corrector>) =>
+  vaultFor(
+    Layer.merge(misheardTranscriber, Classifier.disabledLayer),
+    Summarizer.disabledLayer,
+    corrector
+  );
+
+it.live(
+  "corrects dictionary words after transcription, in the form the sentence needs",
+  () =>
+    Effect.gen(function* corrects() {
+      yield* setDictionary.handler({ terms: ["Ignaś", "Ezra"] });
+      const { note } = yield* capture;
+      const settled = yield* untilSettled(note.id);
+
+      expect(settled.state).toBe("ready");
+      expect(settled.transcript).toBe(
+        "Ignaś zapytał, kto jest jego mamusia. Nie pamiętał Ezry."
+      );
+      expect(
+        (yield* searchNotes.handler({ limit: 10, query: "Ezry" })).notes
+      ).toHaveLength(1);
+    }).pipe(Effect.provide(correctingVault(fixesNames)))
+);
+
+it.live(
+  "keeps the transcript when a correction changes more than dictionary words",
+  () =>
+    Effect.gen(function* rejects() {
+      yield* setDictionary.handler({ terms: ["Ignaś", "Ezra"] });
+      const { note } = yield* capture;
+
+      expect((yield* untilSettled(note.id)).transcript).toBe(misheard);
+    }).pipe(
+      Effect.provide(
+        correctingVault(
+          fixingCorrector((text) =>
+            text.replace("Ignasz", "Ignaś").replace("mamusia.", "mamusią.")
+          )
+        )
+      )
+    )
+);
+
+it.live("does not correct while the setting is off", () =>
+  Effect.gen(function* off() {
+    yield* setDictionary.handler({ terms: ["Ignaś", "Ezra"] });
+    yield* setWorkspaceSettings.handler({ correctTranscripts: false });
+    const { note } = yield* capture;
+
+    expect((yield* untilSettled(note.id)).transcript).toBe(misheard);
+  }).pipe(Effect.provide(correctingVault(fixesNames)))
+);
+
+it.live("never asks the corrector without a dictionary", () =>
+  Effect.gen(function* noDictionary() {
+    const { note } = yield* capture;
+
+    expect((yield* untilSettled(note.id)).state).toBe("ready");
+  }).pipe(
+    Effect.provide(
+      correctingVault(
+        Layer.succeed(Corrector, {
+          correct: () => Effect.die("must not call the corrector"),
+          model: "fake-fixer",
+        })
+      )
+    )
+  )
+);
+
+it.live("finishes the note with the raw transcript when correction fails", () =>
+  Effect.gen(function* failingCorrector() {
+    yield* setDictionary.handler({ terms: ["Ignaś"] });
+    const { note } = yield* capture;
+    const settled = yield* untilSettled(note.id);
+
+    expect(settled.state).toBe("ready");
+    expect(settled.transcript).toBe(misheard);
+  }).pipe(
+    Effect.provide(
+      correctingVault(
+        Layer.succeed(Corrector, {
+          correct: () =>
+            Effect.fail(new CorrectionFailed({ reason: "model overloaded" })),
+          model: "fake-fixer",
+        })
+      )
+    )
+  )
+);
+
+it.live(
+  "keeps a person's correction through a re-transcription and offers the new text beside it",
+  () =>
+    Effect.gen(function* keepsEdit() {
+      const { note } = yield* capture;
+      yield* untilSettled(note.id);
+
+      const edited = yield* editTranscript.handler({
+        noteId: note.id,
+        text: "Ignaś zapytał, kto jest jego mamą. Nie pamiętał Ezry.",
+      });
+
+      expect(edited.newTranscript).toBeNull();
+
+      yield* Effect.sleep("5 millis");
+      yield* setDictionary.handler({ terms: ["Ignaś", "Ezra"] });
+
+      const after = yield* reprocessNote
+        .handler({ noteId: note.id })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      expect(after.transcript).toBe(edited.transcript);
+      expect(after.newTranscript).toBe(
+        "Ignaś zapytał, kto jest jego mamusia. Nie pamiętał Ezry."
+      );
+
+      const reverted = yield* discardTranscriptEdit.handler({
+        noteId: note.id,
+      });
+
+      expect(reverted.transcript).toBe(after.newTranscript);
+      expect(reverted.newTranscript).toBeNull();
+    }).pipe(Effect.provide(correctingVault(fixesNames)))
 );

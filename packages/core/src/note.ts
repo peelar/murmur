@@ -58,6 +58,10 @@ export const NoteSchema = Schema.Struct({
   durationMs: Schema.NullOr(Schema.Int),
   id: NoteIdSchema,
   idempotencyKey: IdempotencyKeySchema,
+  newTranscript: Schema.NullOr(Schema.String).annotate({
+    description:
+      "A transcript made after the shown correction, waiting for the person to use it or keep their correction",
+  }),
   ownerId: Schema.NullOr(Schema.String),
   ownerName: Schema.NullOr(Schema.String),
   receivedAt: EpochMillis,

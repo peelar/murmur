@@ -79,7 +79,13 @@ export const pl: Messages = {
   dictionary: {
     adminOnly:
       "Tylko administratorzy widzą słownik. Jeśli nim jesteś, odśwież stronę.",
-    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj, po jednym w wierszu. Przetwórz notatkę ponownie, aby je do niej zastosować.",
+    correct: "Poprawiaj słowa ze słownika przez AI po każdej transkrypcji",
+    correctFailed: (reason: string) => `Nie zmieniono ustawienia: ${reason}`,
+    correctHint: (model: string) =>
+      `${model} poprawia źle usłyszane słowa ze słownika w formie, jakiej wymaga zdanie, więc wystarczą formy podstawowe. Nic innego w transkrypcji się nie zmienia.`,
+    correctUnavailable:
+      "Nie skonfigurowano na tym serwerze. Ustaw MURMUR_CORRECTOR_API_KEY, aby z tego korzystać.",
+    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj, po jednym w wierszu. Transkrybuj notatkę ponownie, aby je do niej zastosować.",
     loading: "Wczytywanie…",
     saveFailed: (reason: string) => `Nie zapisano słownika: ${reason}`,
     saved: "Zapisano.",
@@ -131,6 +137,7 @@ export const pl: Messages = {
     addToDictionary: "Dodaj do słownika",
     backToNotes: "Wróć do notatek",
     close: "Zamknij notatkę",
+    compare: "Porównaj",
     delete: "Usuń",
     deleteFailed: (reason: string) => `Nie usunięto notatki: ${reason}`,
     deleteNote: "Usuń notatkę",
@@ -145,9 +152,15 @@ export const pl: Messages = {
     editTranscript: "Edytuj transkrypcję",
     family: "Rodzina",
     gone: "Tej notatki tu nie ma. Mogła zostać usunięta.",
+    keepMine: "Zostaw moją",
+    newTranscript: "Jest nowa transkrypcja.",
     noWords: "W tym nagraniu nie ma słów.",
     offerFailed: (reason: string) => `Słownik się nie zmienił: ${reason}`,
     privateNote: "Prywatna notatka",
+    retranscribe: "Transkrybuj ponownie",
+    retranscribeFailed: (reason: string) =>
+      `Nie udało się ponownie transkrybować notatki: ${reason}`,
+    retranscribing: "Ponowna transkrypcja…",
     share: "Udostępnij",
     shareSharedToFamily: "Udostępnij, udostępniona rodzinie",
     sharedToFamily: "Udostępniona rodzinie",
@@ -155,6 +168,7 @@ export const pl: Messages = {
     title: "Notatka",
     transcript: "Transkrypcja",
     untitled: "Nagranie",
+    useNew: "Użyj jej",
     visibilityFailed: (reason: string) =>
       `Nie zmieniono, kto może odsłuchać tę notatkę: ${reason}`,
   },

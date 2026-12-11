@@ -369,7 +369,7 @@ it.layer(
 
   describe("transcript edits", () => {
     test.effect(
-      "shows and searches the edit, and a new transcription replaces it",
+      "shows and searches the edit, and keeps it through a new transcription until discarded",
       () =>
         inTempVault((directory) =>
           Effect.gen(function* edits() {
@@ -377,12 +377,12 @@ it.layer(
             const capture = yield* makeCapture(1000);
             yield* vault.recordCapture(primary, capture);
 
-            const machine = (text: string) =>
+            const machine = (text: string, at: number) =>
               vault.saveTranscript(
                 primary,
                 capture.id,
                 { language: "pl", model: "test", text },
-                2000
+                at
               );
 
             const found = (query: string) =>
@@ -390,7 +390,7 @@ it.layer(
                 .search(primary, query, 10, Option.none())
                 .pipe(Effect.map((notes) => notes.map((note) => note.id)));
 
-            yield* machine("nie pamiętał bezry");
+            yield* machine("nie pamiętał bezry", 2000);
 
             const edited = yield* vault.editTranscript(primary, capture.id, {
               at: 3000,
@@ -404,12 +404,49 @@ it.layer(
             expect(yield* found("Ezry")).toEqual([capture.id]);
             expect(yield* found("bezry")).toEqual([]);
 
-            yield* machine("nie pamiętał Ezry wcale");
+            yield* machine("nie pamiętał Ezry wcale", 4000);
 
             const note = yield* vault.getNote(primary, capture.id);
 
-            expect(note.pipe(Option.map((shown) => shown.transcript))).toEqual(
-              Option.some("nie pamiętał Ezry wcale")
+            expect(
+              note.pipe(
+                Option.map(({ newTranscript, transcript }) => ({
+                  newTranscript,
+                  transcript,
+                }))
+              )
+            ).toEqual(
+              Option.some({
+                newTranscript: "nie pamiętał Ezry wcale",
+                transcript: "nie pamiętał Ezry",
+              })
+            );
+            expect(yield* found("wcale")).toEqual([]);
+
+            yield* vault.saveCorrection(
+              primary,
+              capture.id,
+              { model: "fixer", text: "nie pamiętał Ezry wcale!" },
+              5000
+            );
+
+            const discarded = yield* vault.discardTranscriptEdit(
+              primary,
+              capture.id
+            );
+
+            expect(
+              discarded.pipe(
+                Option.map(({ newTranscript, transcript }) => ({
+                  newTranscript,
+                  transcript,
+                }))
+              )
+            ).toEqual(
+              Option.some({
+                newTranscript: null,
+                transcript: "nie pamiętał Ezry wcale!",
+              })
             );
             expect(yield* found("wcale")).toEqual([capture.id]);
           }).pipe(Effect.provide(vaultAt(directory)))
@@ -440,6 +477,36 @@ it.layer(
             yield* vault.search(primary, "Ezry", 10, Option.none())
           ).toEqual([]);
         }).pipe(Effect.provide(vaultAt(directory)))
+      )
+    );
+  });
+
+  describe("workspace settings", () => {
+    test.effect("start with correction on and keep what is saved", () =>
+      inTempVault((directory) =>
+        Effect.gen(function* settings() {
+          yield* Effect.gen(function* save() {
+            const vault = yield* Vault;
+
+            expect(yield* vault.getSettings(primary)).toEqual({
+              correctTranscripts: true,
+            });
+            expect(
+              yield* vault.setSettings(primary, { correctTranscripts: false })
+            ).toEqual({ correctTranscripts: false });
+          }).pipe(Effect.provide(vaultAt(directory)));
+
+          yield* Effect.gen(function* reopen() {
+            const vault = yield* Vault;
+
+            expect(yield* vault.getSettings(primary)).toEqual({
+              correctTranscripts: false,
+            });
+            expect(yield* vault.getSettings(neighbour)).toEqual({
+              correctTranscripts: true,
+            });
+          }).pipe(Effect.provide(vaultAt(directory)));
+        })
       )
     );
   });

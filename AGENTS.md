@@ -27,10 +27,11 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | Package | Path | Role |
 | --- | --- | --- |
 | `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
-| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
+| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
 | `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
 | `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
+| `@murmur/correct` | `packages/correct` | OpenAI-compatible adapter for the `Corrector` port; fixes misheard dictionary words after transcription (D-62) |
 | `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
 | `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
 | `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/`, mounted by `src/client/mount.ts`; the React screens not yet ported (settings, tags, record, welcome, reset) live in `src/features/` behind `legacy.html` (D-54). `src/client/` talks to `/browser` and `/api/auth` |
@@ -44,7 +45,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | --- | --- | --- |
 | Contract | `packages/core/src/contracts.ts` | Name, schemas, failure, annotations, approval, HTTP route. |
 | Capability | `packages/core/src/<name>.ts` | Binds one contract to its handler with `implement`. |
-| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`) |
+| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`) |
 | Cartridge | `packages/<name>/src/` | Adapters for one port, with schema, migrations, and resources. |
 | Machine | `packages/core/src/<name>-machine.ts` | One finite lifecycle. |
 | Projection | `packages/capability/src/to-<surface>.ts` | Exposes capabilities on one surface. |

@@ -3,17 +3,24 @@ import { Effect } from "effect";
 
 import { reprocessNoteContract } from "./contracts.js";
 import { getNote } from "./get-note.js";
+import { NoteNotFound } from "./note-not-found.js";
 import { runProcessMachine } from "./process-machine.js";
 import { ProcessingFailed } from "./processing-failed.js";
 import { Transcriber } from "./transcriber.js";
-import { CurrentWorkspace } from "./workspace.js";
+import { canEditTranscript, CurrentWorkspace } from "./workspace.js";
 
 type ReprocessNoteInput = typeof reprocessNoteContract.input.Type;
 
 const runReprocessNote = Effect.fn("reprocessNote")(function* reprocessNote({
   noteId,
 }: ReprocessNoteInput) {
+  const caller = yield* CurrentWorkspace;
   const note = yield* getNote.handler({ noteId });
+
+  if (!canEditTranscript(caller, note)) {
+    return yield* new NoteNotFound({ noteId, workspace: caller.id });
+  }
+
   const transcriber = yield* Transcriber;
 
   if (
@@ -29,8 +36,7 @@ const runReprocessNote = Effect.fn("reprocessNote")(function* reprocessNote({
     });
   }
 
-  const { id: workspace } = yield* CurrentWorkspace;
-  yield* runProcessMachine({ noteId, workspace });
+  yield* runProcessMachine({ noteId, workspace: caller.id });
 
   return yield* getNote.handler({ noteId });
 });

@@ -1,6 +1,7 @@
 import { captureNote } from "./capture-note.js";
 import { deleteNote } from "./delete-note.js";
 import { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
+import { discardTranscriptEdit } from "./discard-transcript-edit.js";
 import { editTranscript } from "./edit-transcript.js";
 import { getNoteAudio } from "./get-note-audio.js";
 import { getNote } from "./get-note.js";
@@ -20,6 +21,10 @@ import { searchNotes } from "./search-notes.js";
 import { setDictionary } from "./set-dictionary.js";
 import { setNoteVisibility } from "./set-note-visibility.js";
 import { setTaxonomy } from "./set-taxonomy.js";
+import {
+  getWorkspaceSettings,
+  setWorkspaceSettings,
+} from "./workspace-settings-capabilities.js";
 
 export const noteCapabilities = [
   captureNote,
@@ -41,6 +46,8 @@ export const browserCapabilities = [
   deleteNote,
   setNoteVisibility,
   editTranscript,
+  discardTranscriptEdit,
+  reprocessNote,
   ...deviceCapabilities,
 ] as const;
 
@@ -52,6 +59,8 @@ export const workspaceAdminCapabilities = [
   setTaxonomy,
   listDictionary,
   setDictionary,
+  getWorkspaceSettings,
+  setWorkspaceSettings,
 ] as const;
 
 export const invitationCapabilities = [
@@ -59,11 +68,8 @@ export const invitationCapabilities = [
   resetPassword,
 ] as const;
 
-export const operatorCapabilities = [reprocessNote] as const;
-
 export const capabilities = [
   ...browserCapabilities,
   ...workspaceAdminCapabilities,
   ...invitationCapabilities,
-  ...operatorCapabilities,
 ] as const;

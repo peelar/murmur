@@ -213,4 +213,24 @@ export const migrations = Migrator.fromRecord({
       )
     `;
   }),
+  "0010_create_corrections_and_settings": Effect.gen(
+    function* createCorrectionsAndSettings() {
+      const sql = yield* SqlClient.SqlClient;
+
+      yield* sql`
+        CREATE TABLE corrections (
+          note_id TEXT PRIMARY KEY,
+          text TEXT NOT NULL,
+          model TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )
+      `;
+      yield* sql`
+        CREATE TABLE workspace_settings (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          correct_transcripts INTEGER NOT NULL
+        )
+      `;
+    }
+  ),
 });

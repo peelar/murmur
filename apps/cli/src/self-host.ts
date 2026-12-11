@@ -9,10 +9,12 @@ import {
   operator,
   ProcessingSteps,
   Summarizer,
+  Corrector,
   Transcriber,
   WorkspaceIdSchema,
 } from "@murmur/core";
 import type { WorkspaceId } from "@murmur/core";
+import { openAiCorrectorLayer } from "@murmur/correct";
 import { openAiSummarizerLayer } from "@murmur/summarize";
 import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
@@ -108,12 +110,32 @@ const summarizerProvider = optionalKey("MURMUR_SUMMARIZER_API_KEY").pipe(
   )
 );
 
+const correctorProvider = optionalKey("MURMUR_CORRECTOR_API_KEY").pipe(
+  Config.flatMap(
+    Option.match({
+      onNone: () => Config.succeed(Option.none<ProviderOptions>()),
+      onSome: (apiKey) =>
+        Config.all({
+          baseUrl: Config.String("MURMUR_CORRECTOR_URL").pipe(
+            Config.withDefault("https://openrouter.ai/api/v1")
+          ),
+          model: Config.String("MURMUR_CORRECTOR_MODEL").pipe(
+            Config.withDefault("google/gemini-3.6-flash")
+          ),
+        }).pipe(
+          Config.map((configured) => Option.some({ ...configured, apiKey }))
+        ),
+    })
+  )
+);
+
 const MIN_SECRET_LENGTH = 32;
 
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
   "@murmur/cli/SelfHostConfig",
   {
     authSecret: Config.Redacted("MURMUR_AUTH_SECRET").pipe(Config.option),
+    corrector: correctorProvider,
     directory: Config.String("MURMUR_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
@@ -136,6 +158,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
 
 export interface SelfHostOptions {
   readonly authSecret: Redacted.Redacted;
+  readonly corrector?: Option.Option<ProviderOptions> | undefined;
   readonly summarizer?: Option.Option<ProviderOptions> | undefined;
   readonly directory: string;
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
@@ -168,6 +191,15 @@ const summarizerLayerFor = (options: Option.Option<ProviderOptions>) =>
       ),
   });
 
+const correctorLayerFor = (options: Option.Option<ProviderOptions>) =>
+  Option.match(options, {
+    onNone: () => Corrector.disabledLayer,
+    onSome: (configured) =>
+      openAiCorrectorLayer(configured).pipe(
+        Layer.provide(FetchHttpClient.layer)
+      ),
+  });
+
 export const selfHostLayer = (options: SelfHostOptions) => {
   const classifier = Option.match(options.jev ?? Option.none(), {
     onNone: () => Classifier.disabledLayer,
@@ -194,7 +226,8 @@ export const selfHostLayer = (options: SelfHostOptions) => {
       options.transcriberVadFilter
     ),
     classifier,
-    summarizer
+    summarizer,
+    correctorLayerFor(options.corrector ?? Option.none())
   );
 
   const processing = NoteProcessor.layer.pipe(
