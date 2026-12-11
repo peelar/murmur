@@ -19,6 +19,17 @@ const decodeOpenApi = Schema.decodeUnknownSync(
   Schema.Struct({ paths: Schema.Record(Schema.String, Schema.Unknown) })
 );
 
+const decodeManifest = Schema.decodeUnknownSync(
+  Schema.Struct({
+    display: Schema.Literal("standalone"),
+    icons: Schema.Array(
+      Schema.Struct({ purpose: Schema.String, src: Schema.String })
+    ),
+    scope: Schema.Literal("/"),
+    start_url: Schema.Literal("/"),
+  })
+);
+
 const decodeCapture = Schema.decodeUnknownSync(
   Schema.Struct({
     duplicate: Schema.Boolean,
@@ -107,6 +118,24 @@ describe("serve", () => {
         expect(legacy.status).toBe(200);
         expect(legacy.headers["content-type"]).toContain("text/html");
         expect(legacy.headers["cache-control"]).toBe("no-store");
+
+        expect(html).toContain(
+          '<link rel="manifest" href="/manifest.webmanifest"'
+        );
+
+        const manifest = yield* HttpClient.get("/manifest.webmanifest");
+        expect(manifest.status).toBe(200);
+        expect(manifest.headers["content-type"]).toBe(
+          "application/manifest+json"
+        );
+        const { icons } = decodeManifest(yield* manifest.json);
+        expect(icons.map((icon) => icon.purpose)).toContain("maskable");
+
+        for (const icon of [...icons, { src: "/apple-touch-icon.png" }]) {
+          const response = yield* HttpClient.get(icon.src);
+          expect(response.status).toBe(200);
+          expect(response.headers["content-type"]).toBe("image/png");
+        }
 
         const missing = yield* HttpClient.get("/assets/missing.js");
         expect(missing.status).toBe(404);

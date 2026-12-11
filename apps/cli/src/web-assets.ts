@@ -2,8 +2,11 @@ import { Effect, FileSystem, Path } from "effect";
 
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
+  [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
+  [".png", "image/png"],
   [".svg", "image/svg+xml"],
+  [".webmanifest", "application/manifest+json"],
   [".woff2", "font/woff2"],
 ]);
 
@@ -29,16 +32,19 @@ export const loadWebAssets = Effect.gen(function* loadWebAssets() {
   const files = yield* fs.readDirectory(directory);
 
   // oxlint-disable-next-line unicorn/no-array-method-this-argument -- Effect.forEach takes an effectful callback as its second argument.
-  const pages = yield* Effect.forEach(
-    (yield* fs.readDirectory(root)).filter(
-      (file) => path.extname(file) === ".html"
-    ),
-    (file) =>
+  const rootFiles = yield* Effect.forEach(
+    (yield* fs.readDirectory(root)).flatMap((file) => {
+      const contentType = contentTypes.get(path.extname(file));
+
+      return contentType === undefined ? [] : [{ contentType, file }];
+    }),
+    ({ contentType, file }) =>
       fs.readFile(path.join(root, file)).pipe(
         Effect.map((body): WebAsset => ({
           body,
-          cacheControl: "no-store",
-          contentType: "text/html; charset=utf-8",
+          cacheControl:
+            path.extname(file) === ".html" ? "no-store" : "no-cache",
+          contentType,
           route: file === "index.html" ? "/" : `/${file}`,
         }))
       )
@@ -62,5 +68,5 @@ export const loadWebAssets = Effect.gen(function* loadWebAssets() {
       )
   );
 
-  return [...pages, ...assets];
+  return [...rootFiles, ...assets];
 });

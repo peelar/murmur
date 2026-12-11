@@ -21,6 +21,8 @@ body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+    env(safe-area-inset-left, 0px);
 }
 
 .topbar {
@@ -613,7 +615,7 @@ body {
 }
 
 .list-end {
-  min-height: 72px;
+  min-height: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 
 .list-status {
@@ -665,7 +667,7 @@ body {
 .note {
   max-width: 744px;
   margin: 0 auto;
-  padding: 22px 32px 64px;
+  padding: 22px 32px calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 .note-head {
@@ -1077,7 +1079,10 @@ body {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 24px 16px;
+  padding: calc(24px + env(safe-area-inset-top, 0px))
+    calc(16px + env(safe-area-inset-right, 0px))
+    calc(24px + env(safe-area-inset-bottom, 0px))
+    calc(16px + env(safe-area-inset-left, 0px));
 }
 
 .auth-card {
@@ -1198,7 +1203,7 @@ body {
   }
 
   .note {
-    padding: 8px 20px 120px;
+    padding: 8px 20px calc(120px + env(safe-area-inset-bottom, 0px));
   }
 
   .note-head {
@@ -1226,7 +1231,9 @@ body {
     z-index: 3;
     gap: 12px;
     margin: 0;
-    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    padding: 12px calc(16px + env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px))
+      calc(16px + env(safe-area-inset-left, 0px));
     border-radius: 0;
     border-top: 1px solid var(--line);
     background: var(--paper-raised);

@@ -109,7 +109,7 @@ const browserRoutes = Layer.unwrap(
               headers: {
                 "cache-control": asset.cacheControl,
                 "content-security-policy":
-                  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+                  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
                 "permissions-policy": "microphone=(self), camera=()",
                 "referrer-policy": "no-referrer",
                 "x-content-type-options": "nosniff",
