@@ -1125,7 +1125,7 @@ body {
   height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--paper-raised);
 }
 
@@ -1327,7 +1327,7 @@ body {
   min-height: 320px;
   padding: 12px 14px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--paper-raised);
   font: inherit;
   line-height: 1.6;
@@ -1364,7 +1364,7 @@ body {
   min-height: 280px;
   padding: 14px 16px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--paper-raised);
   font: 400 19px / 1.6 var(--font-serif);
   resize: vertical;
@@ -1390,7 +1390,7 @@ body {
   align-items: center;
   gap: 10px;
   padding: 8px 8px 8px 16px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--paper-sunk);
 }
 
@@ -1406,7 +1406,7 @@ body {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--paper-raised);
 }
 

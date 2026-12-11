@@ -537,7 +537,7 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 ## D-63 Content boxes use one 8 px surface radius; controls stay pills
 
 - Status: accepted, requested by owner (2026-12-11); replaces the web UI plan's "14 px surfaces".
-- Decision: `tokens.css` names the radius of a box that holds content `--radius-surface`, set to `--radius-sm` (8 px). Note rows, the player and its skeleton, menus, dialogs, toasts, the record sheet, tag rows, and the device secret use it. Items inside a menu use `--radius-xs` (4 px) so their corners sit inside the menu's. Controls keep `--radius-pill` (filters, tags, buttons) and inputs keep `--radius-md`. `--radius-lg` is gone.
+- Decision: `tokens.css` names the radius of a box that holds content `--radius-surface`, set to `--radius-sm` (8 px). Note rows, the player and its skeleton, menus, dialogs, toasts, the record sheet, tag rows, and the device secret use it. Items inside a menu use `--radius-xs` (4 px) so their corners sit inside the menu's. Controls keep `--radius-pill` (filters, tags, buttons). Text inputs, selects, and the transcript editor use `--radius-sm` (8 px) too, so a field never looks rounder than the box around it. `--radius-md` and `--radius-lg` are gone.
 - Why: the selected note row had a hand-written 16 px radius, menus 18 px, the player 22 px. Large radii on content read as bubbly beside the pill controls; one surface token makes the look a single edit.
 - Reverse when: a surface needs a different radius from the others for a reason a token name can state.
 
