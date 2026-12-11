@@ -12,6 +12,7 @@ import { Locator } from "effect/ui/testing";
 import { addition, addTerm, removeTerm } from "../src/app/dictionary/terms.js";
 import { DictionarySettingsNoDeps } from "../src/app/settings/dictionary-settings.js";
 import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
+import { SetWorkspaceSettings } from "../src/client/murmur-admin/commands/set-workspace-settings.js";
 
 const newTerm = HtmlLocator.role("textbox", { name: "New term" });
 
@@ -21,12 +22,29 @@ const terms = HtmlLocator.role("list", { name: "Dictionary terms" });
 
 const form = Locator.tag("form");
 
-const open = (saved: readonly string[]) =>
+const GEMINI = {
+  correctTranscripts: true,
+  correctorModel: "google/gemini-3.6-flash",
+} as const;
+
+const open = (
+  saved: readonly string[],
+  settings: {
+    readonly correctTranscripts: boolean;
+    readonly correctorModel: string | null;
+  } = GEMINI
+) =>
   Effect.gen(function* openPage() {
     const s = yield* HtmlScene.make(DictionarySettingsNoDeps, {});
 
-    return s.loaded("dictionary", { terms: saved });
+    return s
+      .loaded("dictionary", { terms: saved })
+      .loaded("settings", settings);
   });
+
+const correction = HtmlLocator.role("checkbox", {
+  name: "Fix dictionary words with AI after each transcription",
+});
 
 describe("the dictionary settings", () => {
   it.effect("lists each saved term on its own", () =>
@@ -102,6 +120,44 @@ describe("the dictionary settings", () => {
     })
   );
 
+  it.effect("turns transcript correction off and names the model", () =>
+    Effect.gen(function* togglesCorrection() {
+      const s = yield* open(["Ignaś"]);
+
+      s.expect(correction)
+        .toBeChecked()
+        .expect(Locator.text("google/gemini-3.6-flash rewrites"))
+        .toExist()
+        .change(correction, { checked: false })
+        .expectExact(SetWorkspaceSettings);
+
+      expect(s.pending[0]?.command.args).toEqual({
+        payload: { correctTranscripts: false },
+      });
+
+      s.resolve(SetWorkspaceSettings, {
+        correctTranscripts: false,
+        correctorModel: "google/gemini-3.6-flash",
+      });
+    })
+  );
+
+  it.effect("disables correction when the server has no correction model", () =>
+    Effect.gen(function* unavailable() {
+      const s = yield* open(["Ignaś"], {
+        correctTranscripts: true,
+        correctorModel: null,
+      });
+
+      s.expect(correction)
+        .toBeDisabled()
+        .expect(correction)
+        .toBeChecked(false)
+        .expect(Locator.text("MURMUR_CORRECTOR_API_KEY"))
+        .toExist();
+    })
+  );
+
   it.effect("tells a member the dictionary is for admins", () =>
     Effect.gen(function* member() {
       const s = yield* HtmlScene.make(DictionarySettingsNoDeps, {});
@@ -110,6 +166,10 @@ describe("the dictionary settings", () => {
         "dictionary",
         new Forbidden({ reason: "Only admins can do that." })
       )
+        .loadFailed(
+          "settings",
+          new Forbidden({ reason: "Only admins can do that." })
+        )
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/Only admins/u);
     })

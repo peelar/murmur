@@ -10,7 +10,9 @@ import { NotePaneEvents, NotePaneNoDeps } from "../src/app/note/note-pane.js";
 import type { Session } from "../src/client/domain/session.js";
 import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
 import { DeleteNote } from "../src/client/murmur-browser/commands/delete-note.js";
+import { DiscardTranscriptEdit } from "../src/client/murmur-browser/commands/discard-transcript-edit.js";
 import { EditTranscript } from "../src/client/murmur-browser/commands/edit-transcript.js";
+import { ReprocessNote } from "../src/client/murmur-browser/commands/reprocess-note.js";
 import { SetNoteVisibility } from "../src/client/murmur-browser/commands/set-note-visibility.js";
 import { makeNote } from "./fixtures.js";
 
@@ -295,5 +297,82 @@ describe("the note pane", () => {
         HtmlLocator.role("button", { name: "Edit transcript" })
       ).toBeAbsent();
     })
+  );
+
+  it.effect("re-transcribes a note on request", () =>
+    Effect.gen(function* retranscribes() {
+      const s = yield* open(alex, privateNote);
+
+      s.click(
+        HtmlLocator.role("button", { name: "Re-transcribe" })
+      ).expectExact(ReprocessNote);
+
+      expect(s.pending[0]?.command.args).toEqual({
+        params: { noteId: privateNote.id },
+        payload: {},
+      });
+
+      s.expect(Locator.text("Transcribing again…"))
+        .toExist()
+        .resolve(ReprocessNote, privateNote)
+        .expect(HtmlLocator.role("button", { name: "Re-transcribe" }))
+        .toExist();
+    })
+  );
+
+  it.effect(
+    "keeps a correction shown when a newer transcript arrives, and lets the author choose",
+    () =>
+      Effect.gen(function* choosesTranscript() {
+        const corrected = makeNote(1, {
+          ...privateNote,
+          newTranscript: "Nie pamiętał Ezry wcale.",
+          transcript: "Nie pamiętał Ezry.",
+        });
+
+        const s = yield* open(alex, corrected);
+
+        s.expect(Locator.text("A new transcript is ready."))
+          .toExist()
+          .expect(Locator.text("Nie pamiętał Ezry."))
+          .toExist()
+          .click(HtmlLocator.role("button", { name: "Keep mine" }))
+          .expectExact(EditTranscript);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: corrected.id },
+          payload: { text: "Nie pamiętał Ezry." },
+        });
+
+        s.resolve(EditTranscript, corrected)
+          .click(HtmlLocator.role("button", { name: "Use it" }))
+          .expectExact(DiscardTranscriptEdit);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: corrected.id },
+          query: {},
+        });
+
+        s.resolve(DiscardTranscriptEdit, corrected);
+      })
+  );
+
+  it.effect(
+    "shows a reader neither the banner nor the transcript actions",
+    () =>
+      Effect.gen(function* readerSeesNoChoice() {
+        const s = yield* open(
+          sam,
+          makeNote(1, {
+            ...sharedNote,
+            newTranscript: "Nie pamiętał Ezry wcale.",
+          })
+        );
+
+        s.expect(Locator.text("A new transcript is ready."))
+          .toBeAbsent()
+          .expect(HtmlLocator.role("button", { name: "Re-transcribe" }))
+          .toBeAbsent();
+      })
   );
 });

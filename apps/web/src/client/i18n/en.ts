@@ -73,10 +73,16 @@ export const en = {
     adminOnly:
       "Only admins can see the dictionary. If you are one, reload the page.",
     alreadyThere: (term: string) => `“${term}” is already in the dictionary.`,
+    correct: "Fix dictionary words with AI after each transcription",
+    correctFailed: (reason: string) => `The setting didn't change: ${reason}`,
+    correctHint: (model: string) =>
+      `${model} rewrites misheard dictionary words in the form the sentence needs, so base forms are enough. Nothing else in the transcript changes.`,
+    correctUnavailable:
+      "Not set up on this server. Set MURMUR_CORRECTOR_API_KEY to use it.",
     empty: "No terms yet.",
     full: (max: number) =>
       `The dictionary holds up to ${max} terms. Remove one first.`,
-    hint: "Names and words transcripts should spell exactly as written. Reprocess a note to apply them to it.",
+    hint: "Names and words transcripts should spell exactly as written. Re-transcribe a note to apply them to it.",
     loading: "Loading…",
     newTerm: "New term",
     remove: (term: string) => `Remove “${term}”`,
@@ -121,6 +127,7 @@ export const en = {
     addToDictionary: "Add to dictionary",
     backToNotes: "Back to notes",
     close: "Close note",
+    compare: "Compare",
     delete: "Delete",
     deleteFailed: (reason: string) => `The note wasn't deleted: ${reason}`,
     deleteNote: "Delete note",
@@ -134,9 +141,15 @@ export const en = {
     editTranscript: "Edit transcript",
     family: "Family",
     gone: "This note isn't here. It may have been deleted.",
+    keepMine: "Keep mine",
+    newTranscript: "A new transcript is ready.",
     noWords: "No words in this recording.",
     offerFailed: (reason: string) => `The dictionary didn't change: ${reason}`,
     privateNote: "Private note",
+    retranscribe: "Re-transcribe",
+    retranscribeFailed: (reason: string) =>
+      `The note wasn't transcribed again: ${reason}`,
+    retranscribing: "Transcribing again…",
     share: "Share",
     shareSharedToFamily: "Share, shared to family",
     sharedToFamily: "Shared to family",
@@ -144,6 +157,7 @@ export const en = {
     title: "Note",
     transcript: "Transcript",
     untitled: "Recording",
+    useNew: "Use it",
     visibilityFailed: (reason: string) =>
       `Who can hear this note didn't change: ${reason}`,
   },
@@ -225,7 +239,6 @@ export const en = {
       "Send this password reset link. It works once, for 24 hours, and signs that person out everywhere.",
     resetPassword: "Reset password",
     revoke: "Revoke",
-    revoked: "revoked",
     role: "Role",
     signOut: "Sign out",
     title: "Settings",

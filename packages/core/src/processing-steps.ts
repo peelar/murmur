@@ -2,6 +2,9 @@ import { Clock, Context, Effect, Layer, Option } from "effect";
 
 import { AudioArchive } from "./audio-archive.js";
 import { Classifier } from "./classifier.js";
+import { acceptedCorrection } from "./correction-guard.js";
+import { Corrector } from "./corrector.js";
+import type { Dictionary } from "./dictionary.js";
 import type { NoteId } from "./note.js";
 import { ProcessingFailed } from "./processing-failed.js";
 import { Summarizer } from "./summarizer.js";
@@ -21,6 +24,11 @@ type Step = ProcessingFailed["step"];
 const failedAt =
   (step: Step, noteId: NoteId) => (cause: { readonly message: string }) =>
     new ProcessingFailed({ noteId, reason: cause.message, step });
+
+const uncorrected = (ref: NoteRef, error: { readonly message: string }) =>
+  Effect.logWarning(
+    `Kept the transcript of note ${ref.noteId} uncorrected: ${error.message}`
+  );
 
 export class ProcessingSteps extends Context.Service<
   ProcessingSteps,
@@ -42,6 +50,7 @@ export class ProcessingSteps extends Context.Service<
     const transcriber = yield* Transcriber;
     const classifier = yield* Classifier;
     const summarizer = yield* Summarizer;
+    const corrector = yield* Corrector;
 
     const enter = Effect.fn("ProcessingSteps.enter")(function* enter(
       ref: NoteRef,
@@ -55,6 +64,58 @@ export class ProcessingSteps extends Context.Service<
         attempt: 0,
       });
     });
+
+    const correct = Effect.fn("ProcessingSteps.correct")(
+      function* correct(
+        ref: NoteRef,
+        transcript: string,
+        dictionary: Dictionary
+      ) {
+        if (
+          corrector.model === null ||
+          dictionary.length === 0 ||
+          transcript.trim() === ""
+        ) {
+          return;
+        }
+
+        const settings = yield* vault.getSettings(ref.workspace);
+
+        if (!settings.correctTranscripts) {
+          return;
+        }
+
+        const correction = yield* corrector.correct(transcript, dictionary);
+
+        const accepted = acceptedCorrection(
+          transcript,
+          correction.text,
+          dictionary
+        );
+
+        if (accepted === null) {
+          yield* Effect.logInfo(
+            `Kept the transcript of note ${ref.noteId}: the correction changed nothing, or changed more than dictionary words.`
+          );
+
+          return;
+        }
+
+        yield* vault.saveCorrection(
+          ref.workspace,
+          ref.noteId,
+          { model: correction.model, text: accepted },
+          yield* Clock.currentTimeMillis
+        );
+      },
+      (effect, ref) =>
+        effect.pipe(
+          Effect.catchTags({
+            CorrectionFailed: (error) => uncorrected(ref, error),
+            VaultUnavailable: (error) => uncorrected(ref, error),
+          })
+        )
+    );
 
     const transcribe = Effect.fn("ProcessingSteps.transcribe")(
       function* transcribe(ref: NoteRef) {
@@ -84,7 +145,7 @@ export class ProcessingSteps extends Context.Service<
           .transcribe(audio, "audio/wav", dictionary)
           .pipe(Effect.mapError(fail));
 
-        return yield* vault
+        yield* vault
           .saveTranscript(
             ref.workspace,
             ref.noteId,
@@ -92,6 +153,8 @@ export class ProcessingSteps extends Context.Service<
             yield* Clock.currentTimeMillis
           )
           .pipe(Effect.mapError(fail));
+
+        return yield* correct(ref, transcription.text, dictionary);
       }
     );
 

@@ -82,6 +82,12 @@ export const pl: Messages = {
     adminOnly:
       "Tylko administratorzy widzą słownik. Jeśli nim jesteś, odśwież stronę.",
     alreadyThere: (term: string) => `„${term}” już jest w słowniku.`,
+    correct: "Poprawiaj słowa ze słownika przez AI po każdej transkrypcji",
+    correctFailed: (reason: string) => `Nie zmieniono ustawienia: ${reason}`,
+    correctHint: (model: string) =>
+      `${model} poprawia źle usłyszane słowa ze słownika w formie, jakiej wymaga zdanie, więc wystarczą formy podstawowe. Nic innego w transkrypcji się nie zmienia.`,
+    correctUnavailable:
+      "Nie skonfigurowano na tym serwerze. Ustaw MURMUR_CORRECTOR_API_KEY, aby z tego korzystać.",
     empty: "Brak haseł.",
     full: (max: number) =>
       `Słownik mieści najwyżej ${plural(max, {
@@ -90,7 +96,7 @@ export const pl: Messages = {
         one: "{n} hasło",
         other: "{n} hasła",
       })}. Najpierw usuń jedno.`,
-    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj. Przetwórz notatkę ponownie, aby je do niej zastosować.",
+    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj. Transkrybuj notatkę ponownie, aby je do niej zastosować.",
     loading: "Wczytywanie…",
     newTerm: "Nowe hasło",
     remove: (term: string) => `Usuń „${term}”`,
@@ -136,6 +142,7 @@ export const pl: Messages = {
     addToDictionary: "Dodaj do słownika",
     backToNotes: "Wróć do notatek",
     close: "Zamknij notatkę",
+    compare: "Porównaj",
     delete: "Usuń",
     deleteFailed: (reason: string) => `Nie usunięto notatki: ${reason}`,
     deleteNote: "Usuń notatkę",
@@ -150,9 +157,15 @@ export const pl: Messages = {
     editTranscript: "Edytuj transkrypcję",
     family: "Rodzina",
     gone: "Tej notatki tu nie ma. Mogła zostać usunięta.",
+    keepMine: "Zostaw moją",
+    newTranscript: "Jest nowa transkrypcja.",
     noWords: "W tym nagraniu nie ma słów.",
     offerFailed: (reason: string) => `Słownik się nie zmienił: ${reason}`,
     privateNote: "Prywatna notatka",
+    retranscribe: "Transkrybuj ponownie",
+    retranscribeFailed: (reason: string) =>
+      `Nie udało się ponownie transkrybować notatki: ${reason}`,
+    retranscribing: "Ponowna transkrypcja…",
     share: "Udostępnij",
     shareSharedToFamily: "Udostępnij, udostępniona rodzinie",
     sharedToFamily: "Udostępniona rodzinie",
@@ -160,6 +173,7 @@ export const pl: Messages = {
     title: "Notatka",
     transcript: "Transkrypcja",
     untitled: "Nagranie",
+    useNew: "Użyj jej",
     visibilityFailed: (reason: string) =>
       `Nie zmieniono, kto może odsłuchać tę notatkę: ${reason}`,
   },
@@ -245,7 +259,6 @@ export const pl: Messages = {
       "Wyślij ten link do zmiany hasła. Działa jeden raz, przez 24 godziny, i wylogowuje tę osobę wszędzie.",
     resetPassword: "Zresetuj hasło",
     revoke: "Unieważnij",
-    revoked: "unieważnione",
     role: "Rola",
     signOut: "Wyloguj się",
     title: "Ustawienia",

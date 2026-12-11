@@ -136,6 +136,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "delete a note", (store) =>
             store.deleteNote(id)
           ),
+        discardTranscriptEdit: (workspace, id) =>
+          withStore(workspace, "discard a transcript edit", (store) =>
+            store.discardTranscriptEdit(id)
+          ),
         editTranscript: (workspace, id, edit) =>
           withStore(workspace, "save a transcript edit", (store) =>
             store.editTranscript(id, edit)
@@ -162,6 +166,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           ),
         getNote: (workspace, id) =>
           withStore(workspace, "read a note", (store) => store.findById(id)),
+        getSettings: (workspace) =>
+          withStore(workspace, "read the settings", (store) =>
+            store.getSettings()
+          ),
         getTaxonomy: (workspace) =>
           withStore(workspace, "read the tags", (store) => store.getTaxonomy()),
         listDevices: (workspace, owner) =>
@@ -200,6 +208,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "save a classification", (store) =>
             store.saveClassification(id, classification, at)
           ),
+        saveCorrection: (workspace, id, correction, at) =>
+          withStore(workspace, "save a transcript correction", (store) =>
+            store.saveCorrection(id, correction, at)
+          ),
         saveTranscript: (workspace, id, transcription, at) =>
           withStore(workspace, "save a transcript", (store) =>
             store.saveTranscript(id, transcription, at)
@@ -211,6 +223,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
         setDictionary: (workspace, terms) =>
           withStore(workspace, "save the dictionary", (store) =>
             store.setDictionary(terms)
+          ),
+        setSettings: (workspace, settings) =>
+          withStore(workspace, "save the settings", (store) =>
+            store.setSettings(settings)
           ),
         setTaxonomy: (workspace, tags) =>
           withStore(workspace, "save the tags", (store) =>

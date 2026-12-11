@@ -19,6 +19,7 @@ export const makeNote = (
     durationMs: 12_000,
     id,
     idempotencyKey: id,
+    newTranscript: null,
     ownerId: null,
     ownerName: null,
     receivedAt: patch.recordedAt,

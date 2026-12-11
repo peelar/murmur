@@ -261,6 +261,14 @@ describe("browser sessions", () => {
           );
 
         expect((yield* editTranscript(admin.cookie, shared)).status).toBe(422);
+        expect(
+          (yield* send(
+            HttpClientRequest.post(`/browser/notes/${shared}/reprocess`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({})
+            ),
+            { cookie: admin.cookie, origin }
+          )).status
+        ).toBe(422);
 
         const corrected = yield* editTranscript(member.cookie, shared);
 
@@ -754,5 +762,38 @@ describe("browser sessions", () => {
 
         expect(device.status).toBe(404);
       }).pipe(Effect.provide(app))
+  );
+
+  it.effect("let only admins read and change workspace settings", () =>
+    Effect.gen(function* settings() {
+      const origin = yield* originOf;
+      const admin = yield* join("admin", "ada@example.com");
+      const member = yield* join("member", "grace@example.com");
+
+      const read = (cookie: string) =>
+        send(HttpClientRequest.get("/browser/admin/settings"), {
+          cookie,
+          origin,
+        });
+
+      const save = (cookie: string, correctTranscripts: boolean) =>
+        send(
+          HttpClientRequest.put("/browser/admin/settings").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ correctTranscripts })
+          ),
+          { cookie, origin }
+        );
+
+      expect((yield* read(member.cookie)).status).toBe(403);
+      expect((yield* save(member.cookie, false)).status).toBe(403);
+      expect(yield* (yield* read(admin.cookie)).json).toEqual({
+        correctTranscripts: true,
+        correctorModel: null,
+      });
+      expect(yield* (yield* save(admin.cookie, false)).json).toEqual({
+        correctTranscripts: false,
+        correctorModel: null,
+      });
+    }).pipe(Effect.provide(app))
   );
 });

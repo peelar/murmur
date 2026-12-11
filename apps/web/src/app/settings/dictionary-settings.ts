@@ -5,6 +5,8 @@ import { Html } from "effect/ui/html";
 
 import { describeFailure, t } from "../../client/i18n/messages.js";
 import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
+import { SetWorkspaceSettings } from "../../client/murmur-admin/commands/set-workspace-settings.js";
+import { GetWorkspaceSettings } from "../../client/murmur-admin/queries/get-workspace-settings.js";
 import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
 import { icon } from "../components/icon.js";
@@ -12,11 +14,14 @@ import { addition, addTerm, removeTerm } from "../dictionary/terms.js";
 
 export const DictionarySettingsMessage = UiSchema.TaggedEnum({
   AddedTerm: {},
+  ChangedCorrection: { on: Schema.Boolean },
   ChangedTerm: { value: Schema.String },
   ClickedRemove: { term: Schema.String },
   FailedSave: { reason: Schema.String },
+  FailedSetting: { reason: Schema.String },
   RemovedTerm: {},
   SubmittedTerm: {},
+  SucceededSetting: {},
 });
 
 const save = (
@@ -42,12 +47,25 @@ export const DictionarySettingsNoDeps = Html.component({
   name: "DictionarySettings",
   queries: {
     dictionary: { args: () => ({ query: {} }), query: ListDictionary },
+    settings: { args: () => ({ query: {} }), query: GetWorkspaceSettings },
   },
 }).make({
   head: () => [Head.title(t.dictionary.title)],
   init: () => ({ error: null, term: "" }),
   update: {
     AddedTerm: ($) => $.evolve({ term: "" }),
+    ChangedCorrection: ($, { on }) =>
+      $.evolve({ error: null }).run(
+        SetWorkspaceSettings.make({ payload: { correctTranscripts: on } }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              DictionarySettingsMessage.FailedSetting({
+                reason: describeFailure(error),
+              }),
+            onSuccess: () => DictionarySettingsMessage.SucceededSetting(),
+          })
+        )
+      ),
     ChangedTerm: ($, { value }) => $.evolve({ error: null, term: value }),
     ClickedRemove: ($, { term }) =>
       AsyncResult.isSuccess($.queries.dictionary)
@@ -59,6 +77,8 @@ export const DictionarySettingsNoDeps = Html.component({
         : $.model,
     FailedSave: ($, { reason }) =>
       $.evolve({ error: t.dictionary.saveFailed(reason) }),
+    FailedSetting: ($, { reason }) =>
+      $.evolve({ error: t.dictionary.correctFailed(reason) }),
     RemovedTerm: ($) => $.model,
     SubmittedTerm: ($) => {
       if (!AsyncResult.isSuccess($.queries.dictionary)) {
@@ -77,6 +97,7 @@ export const DictionarySettingsNoDeps = Html.component({
         }
       );
     },
+    SucceededSetting: ($) => $.model,
   },
   view: (h, model) =>
     h.div.class("dictionary").children(
@@ -90,6 +111,42 @@ export const DictionarySettingsNoDeps = Html.component({
           h.p.class("dictionary-note").children(t.dictionary.loading),
         onSuccess: ({ value: saved }) => {
           const pending = h.isRunning(SetDictionary);
+
+          const correction = AsyncResult.isSuccess(h.queries.settings)
+            ? h.div.class("dictionary-setting").children(
+                h.label.class("dictionary-toggle").children(
+                  h.input
+                    .attrs({
+                      "aria-describedby": "correction-hint",
+                      type: "checkbox",
+                    })
+                    .checked(
+                      h.queries.settings.value.correctorModel !== null &&
+                        h.queries.settings.value.correctTranscripts
+                    )
+                    .disabled(
+                      h.queries.settings.value.correctorModel === null ||
+                        h.isRunning(SetWorkspaceSettings)
+                    )
+                    .on("change", ({ checked }) =>
+                      DictionarySettingsMessage.ChangedCorrection({
+                        on: checked,
+                      })
+                    ),
+                  h.span.children(t.dictionary.correct)
+                ),
+                h.p
+                  .class("dictionary-note")
+                  .attr("id", "correction-hint")
+                  .children(
+                    h.queries.settings.value.correctorModel === null
+                      ? t.dictionary.correctUnavailable
+                      : t.dictionary.correctHint(
+                          h.queries.settings.value.correctorModel
+                        )
+                  )
+              )
+            : null;
 
           return h.section.class("dictionary-body").children(
             h.h2.class("visually-hidden").children(t.dictionary.title),
@@ -152,7 +209,8 @@ export const DictionarySettingsNoDeps = Html.component({
                             .children(icon(h, "close", 18))
                         )
                     )
-                  )
+                  ),
+            correction
           );
         },
       })
@@ -161,8 +219,11 @@ export const DictionarySettingsNoDeps = Html.component({
 
 export const DictionarySettings = DictionarySettingsNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(ListDictionary.layer, SetDictionary.layer).pipe(
-      Layer.provide(MurmurAdmin.layer)
-    )
+    Layer.mergeAll(
+      GetWorkspaceSettings.layer,
+      ListDictionary.layer,
+      SetDictionary.layer,
+      SetWorkspaceSettings.layer
+    ).pipe(Layer.provide(MurmurAdmin.layer))
   )
 );

@@ -2,6 +2,7 @@ import { Context, Data } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { Classification } from "./classifier.js";
+import type { Correction } from "./corrector.js";
 import type { Device, DeviceId, DeviceRecord } from "./device.js";
 import type { Dictionary } from "./dictionary.js";
 import type {
@@ -18,6 +19,7 @@ import type { PersonId } from "./person.js";
 import type { TagDefinition, TaxonomyEntry } from "./taxonomy.js";
 import type { Transcription } from "./transcriber.js";
 import type { VaultUnavailable } from "./vault-unavailable.js";
+import type { WorkspaceSettings } from "./workspace-settings.js";
 import type { WorkspaceId } from "./workspace.js";
 
 export interface TranscriptEdit {
@@ -95,6 +97,23 @@ export class Vault extends Context.Service<
       id: NoteId,
       edit: TranscriptEdit
     ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly discardTranscriptEdit: (
+      workspace: WorkspaceId,
+      id: NoteId
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly saveCorrection: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      correction: Correction,
+      at: number
+    ) => Effect.Effect<void, VaultUnavailable>;
+    readonly getSettings: (
+      workspace: WorkspaceId
+    ) => Effect.Effect<WorkspaceSettings, VaultUnavailable>;
+    readonly setSettings: (
+      workspace: WorkspaceId,
+      settings: WorkspaceSettings
+    ) => Effect.Effect<WorkspaceSettings, VaultUnavailable>;
     readonly setVisibility: (
       workspace: WorkspaceId,
       id: NoteId,

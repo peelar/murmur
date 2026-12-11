@@ -18,6 +18,7 @@ Workspace `package.json` files declare the pinned stack. Keep dependencies exact
 - TypeScript `7.0.2` strict, patched by `@effect/tsgo` `0.51.1` in `prepare` so Effect diagnostics fail `tsc`. Escape hatch for a real boundary: `// @effect-diagnostics-next-line <rule>:off -- <reason>`
 - `@effect/vitest` for every Effect test: `it.effect`, `it.layer`, `it.prop`; `Effect.run*` and `ManagedRuntime.make` in tests are a lint error
 - Oxlint `1.88.0` + Ultracite + Oxfmt, the typed plugins in `scripts/oxlint-plugin-*.ts`, and the vendored anti-slop rules in `tools/oxlint/anti-slop/`
+- Stylelint `18.2.0` for CSS (`stylelint.config.ts`): colours, radii, and font families come from tokens in `apps/web/src/app/styles/tokens.css` (D-64)
 - varlock: declare every env var in `.env.schema`; run `pnpm env:check` after schema edits
 
 The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `allowedUnstableApis` only for modules warned about in that scope.
@@ -27,13 +28,14 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | Package | Path | Role |
 | --- | --- | --- |
 | `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
-| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`), handlers, the note-processing machine |
+| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
 | `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
 | `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
+| `@murmur/correct` | `packages/correct` | OpenAI-compatible adapter for the `Corrector` port; fixes misheard dictionary words after transcription (D-62) |
 | `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
 | `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
-| `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/` (pages, settings tabs, the recorder), mounted by `src/client/mount.ts` (D-62). `src/client/` talks to `/browser` and `/api/auth` |
+| `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/` (pages, settings tabs, the recorder), mounted by `src/client/mount.ts` (D-65). `src/client/` talks to `/browser` and `/api/auth` |
 | `@murmur/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |
 
 Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`, and a Workers AI adapter. Each must pass the cartridge test in rat-stack's VISION: labeled, one line to push in, one line to pull out, owns its resources.
@@ -44,7 +46,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | --- | --- | --- |
 | Contract | `packages/core/src/contracts.ts` | Name, schemas, failure, annotations, approval, HTTP route. |
 | Capability | `packages/core/src/<name>.ts` | Binds one contract to its handler with `implement`. |
-| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`) |
+| Port | `packages/core/src/<job>.ts` | A `Context.Service` named for an application job. No vendor types. (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`) |
 | Cartridge | `packages/<name>/src/` | Adapters for one port, with schema, migrations, and resources. |
 | Machine | `packages/core/src/<name>-machine.ts` | One finite lifecycle. |
 | Projection | `packages/capability/src/to-<surface>.ts` | Exposes capabilities on one surface. |

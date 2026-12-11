@@ -29,6 +29,9 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Workspace tag names, descriptions, slugs, and stable colours in saved order (D-35). |
 | `setTaxonomy` | `PUT /taxonomy`, browser only | CLI, browser | built | Atomically replace workspace tags; empty disables classification. Devices and MCP cannot write (D-35). |
 | `editTranscript` | `PUT /browser/notes/:noteId/transcript` | CLI, browser | built | Store a person's correction beside the model's transcript; the note and search show it until a requested re-transcription. Author, or an admin for an authorless note (D-59). |
+| `discardTranscriptEdit` | `DELETE /browser/notes/:noteId/transcript/edit` | CLI, browser | built | Drop a person's correction so the note shows the model's text again (D-62). |
+| `reprocessNote` | `POST /browser/notes/:noteId/reprocess` | CLI, browser | built | Re-transcribe on request; a person's correction stays shown and the new text waits as `newTranscript` (D-62). |
+| `getWorkspaceSettings` / `setWorkspaceSettings` | `GET`/`PUT /browser/admin/settings` | CLI, browser (admins) | built | Workspace settings: `correctTranscripts`, plus the configured correction model (D-62). |
 | `listDictionary` | `GET /browser/admin/dictionary` | CLI, browser (admins) | built | Workspace terms the transcriber is asked to spell as written, in saved order (D-57). |
 | `setDictionary` | `PUT /browser/admin/dictionary` | CLI, browser (admins) | built | Replace the dictionary: up to 100 distinct terms of up to 100 characters; empty sends none. Devices and MCP cannot read or write it (D-57). |
 | `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
@@ -43,7 +46,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 
 ## Browser client
 
-`GET /` serves the notes browser built from `apps/web` (Effect UI, Vite; D-62). It has three views: Tags (add tags, edit descriptions, reorder, remove, and save the workspace taxonomy), Field (every note by day, a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, `listTaxonomy`, `setTaxonomy`, and `deleteNote` under `/browser`; the note page has a Delete action that asks first. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. People sign in with email and password through Better Auth (D-45); the session cookie is the browser's only credential. Notes are shared by default and their author can make one private (D-49). Account manages the person's details, language, and devices; admin Settings has tabs for people (invitations and password reset links under `/browser/admin`), tags, and the dictionary (D-47, D-62). Invitation and reset links are accepted under `/browser/welcome` (D-48, D-50). Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
+`GET /` serves the notes browser built from `apps/web` (Effect UI, Vite; D-65). It has three views: Tags (add tags, edit descriptions, reorder, remove, and save the workspace taxonomy), Field (every note by day, a weekly strip on phones, tag/date/search filters in the URL) and Detail (transcript, waveform player, tags, notes that share tags). It projects `captureNote`, `listNotes`, `getNote`, `searchNotes`, `getNoteAudio`, `listTaxonomy`, `setTaxonomy`, and `deleteNote` under `/browser`; the note page has a Delete action that asks first. The page loads at most ten 100-note pages; related notes and tag counts are computed from that set. People sign in with email and password through Better Auth (D-45); the session cookie is the browser's only credential. Notes are shared by default and their author can make one private (D-49). Account manages the person's details, language, and devices; admin Settings has tabs for people (invitations and password reset links under `/browser/admin`), tags, and the dictionary (D-47, D-65). Invitation and reset links are accepted under `/browser/welcome` (D-48, D-50). Audio is played from a temporary object URL. The ordinary device endpoints still require their own bearer tokens. Browser writes require a matching Origin. Over HTTPS, native microphone recording can be stopped, previewed, downloaded, and sent as 16 kHz mono 16-bit PCM WAV through `captureNote`. A recording keeps its capture key across upload retries. Unsent audio lives only in page memory; navigation prompts before discarding it. The native MediaRecorder owns recording events, and the existing server processing machine owns durable note processing.
 
 ## Ports (owned by `packages/core`)
 
@@ -53,6 +56,7 @@ Expected failures are Schema tagged errors on the contract: `InvalidNoteInput`, 
 | `AudioArchive` | Put and get immutable audio objects by key | `packages/audio` on the local file system | `packages/audio` on R2 |
 | `Transcriber` | Audio bytes and the workspace dictionary to text with language and model id; picks among configured languages by confidence (D-31); sends the dictionary as `keyterms` (D-57) | `packages/transcribe` OpenAI-compatible | Workers AI |
 | `Classifier` | Transcript to tags from the saved workspace list; off without tags (D-38) | `packages/classify`: Jev System One | same |
+| `Corrector` | Transcript and dictionary to the transcript with misheard dictionary words in the right grammatical form; guarded so only dictionary words change (D-62) | `packages/correct`: OpenAI-compatible chat | same |
 | `Summarizer` | Transcript to generated title and summary, independently optional (D-38) | `packages/summarize`: OpenAI-compatible text | same |
 
 Core never imports an adapter (`no-core-adapters`). Apps choose adapters at composition.
@@ -70,6 +74,8 @@ classifications  id PK, note_id FK, title, summary, model, created_at
 taxonomy         tag PK, name, description, tone, position (indexed)
 dictionary       term PK, position (indexed)
 transcript_edits note_id PK, text, edited_by, edited_at
+corrections      note_id PK, text, model, created_at
+workspace_settings id PK (1), correct_transcripts
 note_tags        note_id FK, tag, classification_id FK
 links            from_note FK, to_note FK, kind (tag|similar), weight,
                  model, created_at
