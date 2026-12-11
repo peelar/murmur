@@ -252,6 +252,25 @@ describe("browser sessions", () => {
         expect(yield* removal.json).toEqual({ deleted: false });
         expect(yield* listOver(member.cookie)).toContain(secret);
 
+        const editTranscript = (cookie: string, noteId: string) =>
+          send(
+            HttpClientRequest.put(`/browser/notes/${noteId}/transcript`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ text: " Nie pamiętał Ezry. " })
+            ),
+            { cookie, origin }
+          );
+
+        expect((yield* editTranscript(admin.cookie, shared)).status).toBe(422);
+
+        const corrected = yield* editTranscript(member.cookie, shared);
+
+        expect(corrected.status).toBe(200);
+        expect(
+          (yield* Schema.decodeUnknownEffect(
+            Schema.Struct({ transcript: Schema.NullOr(Schema.String) })
+          )(yield* corrected.json)).transcript
+        ).toBe("Nie pamiętał Ezry.");
+
         const published = yield* setVisibility(
           member.cookie,
           secret,

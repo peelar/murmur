@@ -448,9 +448,41 @@ it.effect("sends no keyterms when the dictionary is empty", () => {
 });
 
 it.effect(
-  "names the provider's reason and how to fix it when the model refuses the dictionary",
+  "transcribes without the dictionary when the model refuses keyterms",
+  () => {
+    const sent: string[][] = [];
+
+    return Effect.gen(function* fallsBack() {
+      const transcriber = yield* Transcriber;
+
+      const result = yield* transcriber.transcribe(audio, "audio/wav", [
+        "Ignaś",
+      ]);
+
+      expect(result.text).toBe("Ignasz said hello");
+      expect(sent).toEqual([["Ignaś"], []]);
+    }).pipe(
+      Effect.provide(
+        keytermsSent(
+          [],
+          () =>
+            sent.length === 1
+              ? new Response(
+                  '{"error":{"message":"The selected model does not support keyterms.","code":400}}',
+                  { status: 400 }
+                )
+              : Response.json({ text: "Ignasz said hello" }),
+          sent
+        )
+      )
+    );
+  }
+);
+
+it.effect(
+  "still fails with the provider's reason when the request fails without the dictionary too",
   () =>
-    Effect.gen(function* namesRefusal() {
+    Effect.gen(function* failsAfterFallback() {
       const transcriber = yield* Transcriber;
 
       const failure = yield* transcriber
@@ -458,19 +490,12 @@ it.effect(
         .pipe(Effect.flip);
 
       expect(failure._tag).toBe("TranscriptionFailed");
-      expect(failure.reason).toContain(
-        "The speech provider answered 400: The selected model does not support keyterms."
-      );
-      expect(failure.reason).toContain("clear the dictionary");
-      expect(failure.message).not.toContain(
-        "Transcription failed: Transcription failed"
+      expect(failure.reason).toBe(
+        "The speech provider answered 400: Audio file is empty."
       );
     }).pipe(
       Effect.provide(
-        transcriberFor(
-          400,
-          '{"error":{"message":"The selected model does not support keyterms.","code":400}}'
-        )
+        transcriberFor(400, '{"error":{"message":"Audio file is empty."}}')
       )
     )
 );

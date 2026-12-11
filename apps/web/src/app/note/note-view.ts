@@ -44,6 +44,8 @@ export const audienceOf = (note: Note) =>
 export const canChangeAudience = (note: Note, viewer: Session) =>
   note.ownerId === null ? viewer.role === "admin" : note.ownerId === viewer.id;
 
+export const canEditTranscript = canChangeAudience;
+
 export const canDelete = (note: Note, viewer: Session) =>
   note.ownerId === viewer.id ||
   (viewer.role === "admin" && note.visibility === "workspace");

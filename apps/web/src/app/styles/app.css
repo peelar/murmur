@@ -1345,3 +1345,83 @@ body {
     padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+.transcript-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  margin-bottom: -20px;
+}
+
+.transcript-editor {
+  display: grid;
+  gap: 12px;
+  max-width: 38rem;
+  margin-top: 28px;
+}
+
+.transcript-input {
+  min-height: 280px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  font: 400 19px / 1.6 var(--font-serif);
+  resize: vertical;
+}
+
+.transcript-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.dictionary-offers {
+  display: grid;
+  gap: 8px;
+  max-width: 38rem;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dictionary-offer-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius-md);
+  background: var(--paper-sunk);
+}
+
+.dictionary-offer-label {
+  flex: none;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.dictionary-offer-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+}
+
+.button.small {
+  height: 40px;
+  padding: 0 18px;
+}
+
+@media (max-width: 599px) {
+  .dictionary-offer-form {
+    flex-wrap: wrap;
+    padding: 10px 8px 8px 12px;
+  }
+
+  .dictionary-offer-label {
+    flex-basis: 100%;
+  }
+}

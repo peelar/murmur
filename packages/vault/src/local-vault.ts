@@ -136,6 +136,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "delete a note", (store) =>
             store.deleteNote(id)
           ),
+        editTranscript: (workspace, id, edit) =>
+          withStore(workspace, "save a transcript edit", (store) =>
+            store.editTranscript(id, edit)
+          ),
         findAudioKey: (workspace, id) =>
           withStore(workspace, "read an audio key", (store) =>
             store.findAudioKey(id)

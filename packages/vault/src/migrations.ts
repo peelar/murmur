@@ -201,4 +201,16 @@ export const migrations = Migrator.fromRecord({
     `;
     yield* sql`CREATE INDEX dictionary_by_position ON dictionary (position)`;
   }),
+  "0009_create_transcript_edits": Effect.gen(function* createTranscriptEdits() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE TABLE transcript_edits (
+        note_id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        edited_by TEXT,
+        edited_at INTEGER NOT NULL
+      )
+    `;
+  }),
 });

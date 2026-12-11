@@ -103,6 +103,7 @@ export {
   issuePasswordResetContract,
   resetPasswordContract,
   setNoteVisibilityContract,
+  editTranscriptContract,
   listPeopleContract,
   removePersonContract,
   deleteNoteContract,
@@ -123,6 +124,8 @@ export {
 export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 
 export { deleteNote } from "./delete-note.js";
+
+export { editTranscript } from "./edit-transcript.js";
 
 export { reprocessNote } from "./reprocess-note.js";
 
@@ -205,6 +208,8 @@ export {
   NotePageSchema,
   NoteSchema,
   NoteStateSchema,
+  MAX_TRANSCRIPT_LENGTH,
+  TranscriptTextSchema,
   PageLimit,
   VisibilitySchema,
   type Visibility,
@@ -232,6 +237,7 @@ export {
   recordedCapture,
   Vault,
   type NoteStateChange,
+  type TranscriptEdit,
   type RecordedCapture,
 } from "./vault.js";
 

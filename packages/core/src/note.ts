@@ -44,6 +44,12 @@ export const VisibilitySchema = Schema.Literals([
 
 export type Visibility = typeof VisibilitySchema.Type;
 
+export const MAX_TRANSCRIPT_LENGTH = 50_000;
+
+export const TranscriptTextSchema = Schema.Trim.check(
+  Schema.isMaxLength(MAX_TRANSCRIPT_LENGTH)
+).annotate({ description: "The transcript as the person corrected it" });
+
 export const NoteSchema = Schema.Struct({
   byteLength: Schema.Int,
   contentType: AudioContentTypeSchema,

@@ -25,6 +25,8 @@ import type {
   NoteCursor,
   NotePage,
   NoteStateChange,
+  Note,
+  TranscriptEdit,
   Transcription,
   Visibility,
 } from "@murmur/core";
@@ -58,7 +60,10 @@ const noteColumns = (sql: SqlClient.SqlClient) => sql`
     FROM (SELECT t.tag FROM note_tags t WHERE t.note_id = n.id ORDER BY t.tag) g
   ) AS "tags",
   (SELECT c.title FROM classifications c WHERE c.note_id = n.id) AS "title",
-  (SELECT t.text FROM transcripts t WHERE t.note_id = n.id) AS "transcript",
+  COALESCE(
+    (SELECT e.text FROM transcript_edits e WHERE e.note_id = n.id),
+    (SELECT t.text FROM transcripts t WHERE t.note_id = n.id)
+  ) AS "transcript",
   n.visibility AS "visibility"
 `;
 
@@ -242,11 +247,12 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* sql`
         INSERT INTO notes_fts (note_id, title, summary, transcript, tags)
         SELECT n.id, COALESCE(c.title, ''), COALESCE(c.summary, ''),
-               COALESCE(t.text, ''),
+               COALESCE(e.text, t.text, ''),
                COALESCE((SELECT group_concat(g.tag, ' ') FROM note_tags g WHERE g.note_id = n.id), '')
         FROM notes n
         LEFT JOIN classifications c ON c.note_id = n.id
         LEFT JOIN transcripts t ON t.note_id = n.id
+        LEFT JOIN transcript_edits e ON e.note_id = n.id
         WHERE n.id = ${id}
       `;
     });
@@ -264,7 +270,28 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
           text = excluded.text, language = excluded.language,
           model = excluded.model, created_at = excluded.created_at
       `;
+      yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
       yield* reindex(id);
+    }).pipe(sql.withTransaction);
+
+  const editTranscript = (id: NoteId, edit: TranscriptEdit) =>
+    Effect.gen(function* editTranscriptRow() {
+      const exists = yield* audioKeyOf(id);
+
+      if (Option.isNone(exists)) {
+        return Option.none<Note>();
+      }
+
+      yield* sql`
+        INSERT INTO transcript_edits (note_id, text, edited_by, edited_at)
+        VALUES (${id}, ${edit.text}, ${edit.editedBy}, ${edit.at})
+        ON CONFLICT (note_id) DO UPDATE SET
+          text = excluded.text, edited_by = excluded.edited_by,
+          edited_at = excluded.edited_at
+      `;
+      yield* reindex(id);
+
+      return yield* findById(id);
     }).pipe(sql.withTransaction);
 
   const saveClassification = (
@@ -318,6 +345,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* sql`DELETE FROM note_tags WHERE note_id = ${id}`;
       yield* sql`DELETE FROM classifications WHERE note_id = ${id}`;
       yield* sql`DELETE FROM transcripts WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
       yield* sql`DELETE FROM note_states WHERE note_id = ${id}`;
       yield* sql`DELETE FROM notes WHERE id = ${id}`;
 
@@ -474,6 +502,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
 
   return {
     deleteNote,
+    editTranscript,
     findAudioKey: (id: NoteId) =>
       audioKeyOf(id).pipe(Effect.map(Option.map(({ audioKey }) => audioKey))),
     findById,

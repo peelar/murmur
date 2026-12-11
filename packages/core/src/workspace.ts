@@ -62,3 +62,5 @@ export const canChangeVisibility = (caller: Caller, note: Owned) =>
   owns(caller, note) ||
   isOperator(caller) ||
   (caller.role === "admin" && note.ownerId === null);
+
+export const canEditTranscript = canChangeVisibility;

@@ -28,6 +28,7 @@ Every row is one contract with one handler, projected to every listed surface (D
 | `searchNotes` | `GET /search?query=&limit=` | HTTP, MCP, CLI | built | FTS5 with stemming and prefix match (D-14). |
 | `listTaxonomy` | `GET /taxonomy` | HTTP, MCP, CLI | built | Workspace tag names, descriptions, slugs, and stable colours in saved order (D-35). |
 | `setTaxonomy` | `PUT /taxonomy`, browser only | CLI, browser | built | Atomically replace workspace tags; empty disables classification. Devices and MCP cannot write (D-35). |
+| `editTranscript` | `PUT /browser/notes/:noteId/transcript` | CLI, browser | built | Store a person's correction beside the model's transcript; the note and search show it until a requested re-transcription. Author, or an admin for an authorless note (D-59). |
 | `listDictionary` | `GET /browser/admin/dictionary` | CLI, browser (admins) | built | Workspace terms the transcriber is asked to spell as written, in saved order (D-57). |
 | `setDictionary` | `PUT /browser/admin/dictionary` | CLI, browser (admins) | built | Replace the dictionary: up to 100 distinct terms of up to 100 characters; empty sends none. Devices and MCP cannot read or write it (D-57). |
 | `issueDeviceToken` | none | CLI | built | Approval-gated. Shows the secret once (D-18). |
@@ -68,6 +69,7 @@ transcripts      id PK, note_id FK, text, language, model, created_at
 classifications  id PK, note_id FK, title, summary, model, created_at
 taxonomy         tag PK, name, description, tone, position (indexed)
 dictionary       term PK, position (indexed)
+transcript_edits note_id PK, text, edited_by, edited_at
 note_tags        note_id FK, tag, classification_id FK
 links            from_note FK, to_note FK, kind (tag|similar), weight,
                  model, created_at

@@ -20,6 +20,12 @@ import type { Transcription } from "./transcriber.js";
 import type { VaultUnavailable } from "./vault-unavailable.js";
 import type { WorkspaceId } from "./workspace.js";
 
+export interface TranscriptEdit {
+  readonly at: number;
+  readonly editedBy: PersonId | null;
+  readonly text: string;
+}
+
 export interface NoteStateChange {
   readonly at: number;
   readonly attempt: number;
@@ -84,6 +90,11 @@ export class Vault extends Context.Service<
       workspace: WorkspaceId,
       terms: Dictionary
     ) => Effect.Effect<Dictionary, VaultUnavailable>;
+    readonly editTranscript: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      edit: TranscriptEdit
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
     readonly setVisibility: (
       workspace: WorkspaceId,
       id: NoteId,

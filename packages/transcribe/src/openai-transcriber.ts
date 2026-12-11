@@ -1,7 +1,7 @@
 import { Transcriber, TranscriptionFailed } from "@murmur/core";
 import type { Dictionary } from "@murmur/core";
 import type { Redacted } from "effect";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Data, Effect, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientError, HttpClientResponse } from "effect/http";
 
@@ -45,8 +45,17 @@ const ScoredBody = Schema.Struct({
 
 const REQUEST_TIMEOUT = "3 minutes";
 
-const failed = (cause: { readonly message: string }) =>
-  Schema.is(TranscriptionFailed)(cause)
+class KeytermsRefused extends Data.TaggedError("KeytermsRefused")<{
+  readonly detail: string;
+  readonly status: number;
+}> {
+  override get message(): string {
+    return `The speech provider answered ${String(this.status)} to a request with the dictionary: ${this.detail}`;
+  }
+}
+
+const failed = <E extends { readonly message: string }>(cause: E) =>
+  Schema.is(TranscriptionFailed)(cause) || cause instanceof KeytermsRefused
     ? cause
     : new TranscriptionFailed({ reason: cause.message });
 
@@ -65,25 +74,26 @@ const providerDetail = (body: string) =>
     (detail) => detail.slice(0, MAX_PROVIDER_DETAIL)
   );
 
-const DICTIONARY_HINT =
-  " Murmur sent the dictionary as keyterms. Choose a transcription model that supports keyterms, or clear the dictionary.";
-
 const refused = (
   response: HttpClientResponse.HttpClientResponse,
   sentDictionary: boolean
 ) =>
   response.text.pipe(
     Effect.orElseSucceed(() => ""),
-    Effect.flatMap((body) =>
-      Effect.fail(
-        new TranscriptionFailed({
-          reason: `The speech provider answered ${String(response.status)}: ${providerDetail(body)}${
-            sentDictionary && response.status >= 400 && response.status < 500
-              ? DICTIONARY_HINT
-              : ""
-          }`,
-        })
-      )
+    Effect.flatMap(
+      (body): Effect.Effect<never, KeytermsRefused | TranscriptionFailed> =>
+        sentDictionary && response.status >= 400 && response.status < 500
+          ? Effect.fail(
+              new KeytermsRefused({
+                detail: providerDetail(body),
+                status: response.status,
+              })
+            )
+          : Effect.fail(
+              new TranscriptionFailed({
+                reason: `The speech provider answered ${String(response.status)}: ${providerDetail(body)}`,
+              })
+            )
     )
   );
 
@@ -171,7 +181,9 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
                 response
               ): Effect.Effect<
                 unknown,
-                HttpClientError.HttpClientError | TranscriptionFailed
+                | HttpClientError.HttpClientError
+                | KeytermsRefused
+                | TranscriptionFailed
               > =>
                 response.status >= 200 && response.status < 300
                   ? response.json
@@ -231,44 +243,60 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
         };
       });
 
-      const transcribe = Effect.fn("Transcriber.transcribe")(
-        function* transcribe(
-          audio: Uint8Array,
-          contentType: string,
-          dictionary: Dictionary
-        ) {
-          const [only, ...others] = languages;
+      const attempt = Effect.fn("Transcriber.attempt")(function* attempt(
+        audio: Uint8Array,
+        contentType: string,
+        dictionary: Dictionary
+      ) {
+        const [only, ...others] = languages;
 
-          if (only === undefined) {
-            return yield* single(audio, contentType, dictionary);
-          }
-
-          if (others.length === 0) {
-            return yield* single(audio, contentType, dictionary, only);
-          }
-
-          let best = yield* candidate(audio, contentType, dictionary, only);
-
-          for (const language of others) {
-            const next = yield* candidate(
-              audio,
-              contentType,
-              dictionary,
-              language
-            );
-
-            if (next.score > best.score) {
-              best = next;
-            }
-          }
-
-          return {
-            language: best.language,
-            model: best.model,
-            text: best.text,
-          };
+        if (only === undefined) {
+          return yield* single(audio, contentType, dictionary);
         }
-      );
+
+        if (others.length === 0) {
+          return yield* single(audio, contentType, dictionary, only);
+        }
+
+        let best = yield* candidate(audio, contentType, dictionary, only);
+
+        for (const language of others) {
+          const next = yield* candidate(
+            audio,
+            contentType,
+            dictionary,
+            language
+          );
+
+          if (next.score > best.score) {
+            best = next;
+          }
+        }
+
+        return {
+          language: best.language,
+          model: best.model,
+          text: best.text,
+        };
+      });
+
+      const transcribe = (
+        audio: Uint8Array,
+        contentType: string,
+        dictionary: Dictionary
+      ) =>
+        attempt(audio, contentType, dictionary).pipe(
+          Effect.catchTag("KeytermsRefused", (refusal) =>
+            Effect.logWarning(
+              `${refusal.message}. Transcribing without the dictionary; choose a transcription model that supports keyterms to use it.`
+            ).pipe(
+              Effect.andThen(attempt(audio, contentType, [])),
+              Effect.catchTag("KeytermsRefused", (again) =>
+                Effect.fail(new TranscriptionFailed({ reason: again.message }))
+              )
+            )
+          )
+        );
 
       return Transcriber.of({ enabled: true, transcribe });
     })

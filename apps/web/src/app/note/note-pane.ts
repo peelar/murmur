@@ -9,7 +9,11 @@ import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import type { Session } from "../../client/domain/session.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
+import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
+import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
+import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
 import { DeleteNote } from "../../client/murmur-browser/commands/delete-note.js";
+import { EditTranscript } from "../../client/murmur-browser/commands/edit-transcript.js";
 import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note-visibility.js";
 import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
@@ -25,26 +29,39 @@ import { icon } from "../components/icon.js";
 import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
 import { recorderName } from "../timeline/timeline-view.js";
+import { dictionaryOffers } from "./dictionary-offers.js";
 import {
   AUDIENCES,
   audienceOf,
   canChangeAudience,
   canDelete,
+  canEditTranscript,
 } from "./note-view.js";
 import { Player } from "./player.js";
 
 const VisibilitySchema = Schema.Literals(["private", "workspace"]);
 
 export const NotePaneMessage = UiSchema.TaggedEnum({
+  AcceptedOffer: { term: Schema.String },
+  ChangedOffer: { index: Schema.Int, value: Schema.String },
+  ChangedTranscript: { value: Schema.String },
   ClosedDeleteDialog: {},
+  ClosedEditor: {},
   ClosedShare: {},
   ConfirmedDelete: {},
+  DismissedOffer: { index: Schema.Int },
   FailedDelete: { reason: Schema.String },
+  FailedEdit: { reason: Schema.String },
+  FailedOffer: { reason: Schema.String },
   FailedVisibility: { reason: Schema.String },
   OpenedDeleteDialog: {},
+  OpenedEditor: {},
   OpenedShare: {},
   PickedShare: { visibility: VisibilitySchema },
+  SubmittedTranscript: {},
   SucceededDelete: {},
+  SucceededEdit: { offers: Schema.Array(Schema.String) },
+  SucceededOffer: { term: Schema.String },
   SucceededVisibility: {},
 });
 
@@ -64,7 +81,9 @@ export const NotePaneNoDeps = Html.component({
   model: Schema.Struct({
     confirming: Schema.Boolean,
     deleting: Schema.Boolean,
+    draft: Schema.NullOr(Schema.String),
     error: Schema.NullOr(Schema.String),
+    offers: Schema.Array(Schema.String),
     shareOpen: Schema.Boolean,
   }),
   name: "NotePane",
@@ -74,6 +93,11 @@ export const NotePaneNoDeps = Html.component({
     viewer: SessionSchema,
   }),
   queries: {
+    dictionary: {
+      args: ({ props }) =>
+        props.viewer.role === "admin" ? { query: {} } : undefined,
+      query: ListDictionary,
+    },
     note: {
       args: ({ props }) => ({ params: { noteId: props.noteId }, query: {} }),
       query: GetNote,
@@ -92,12 +116,44 @@ export const NotePaneNoDeps = Html.component({
     $.set({
       confirming: false,
       deleting: false,
+      draft: null,
       error: null,
+      offers: [],
       shareOpen: false,
     }).run(MarkNoteOpened.make({ noteId: $.props.noteId })),
   update: {
+    AcceptedOffer: ($, { term }) => {
+      const saved = AsyncResult.isSuccess($.queries.dictionary)
+        ? $.queries.dictionary.value.terms
+        : null;
+
+      const trimmed = term.trim();
+
+      if (saved === null || trimmed === "") {
+        return $.model;
+      }
+
+      return $.evolve({ error: null }).run(
+        SetDictionary.make({
+          payload: { terms: [...new Set([...saved, trimmed])] },
+        }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              NotePaneMessage.FailedOffer({ reason: describeFailure(error) }),
+            onSuccess: () => NotePaneMessage.SucceededOffer({ term }),
+          })
+        )
+      );
+    },
+    ChangedOffer: ($, { index, value }) =>
+      $.evolve({
+        offers: (offers) =>
+          offers.map((offer, at) => (at === index ? value : offer)),
+      }),
+    ChangedTranscript: ($, { value }) => $.evolve({ draft: value }),
     ClosedDeleteDialog: ($) =>
       $.model.deleting ? $.model : $.evolve({ confirming: false }),
+    ClosedEditor: ($) => $.evolve({ draft: null, error: null }),
     ClosedShare: ($) => $.evolve({ shareOpen: false }),
     ConfirmedDelete: ($) =>
       $.model.deleting
@@ -116,15 +172,29 @@ export const NotePaneNoDeps = Html.component({
               })
             )
           ),
+    DismissedOffer: ($, { index }) =>
+      $.evolve({ offers: (offers) => offers.filter((_, at) => at !== index) }),
     FailedDelete: ($, { reason }) =>
       $.evolve({
         confirming: false,
         deleting: false,
         error: t.note.deleteFailed(reason),
       }),
+    FailedEdit: ($, { reason }) =>
+      $.evolve({ error: t.note.editFailed(reason) }),
+    FailedOffer: ($, { reason }) =>
+      $.evolve({ error: t.note.offerFailed(reason) }),
     FailedVisibility: ($, { reason }) =>
       $.evolve({ error: t.note.visibilityFailed(reason) }),
     OpenedDeleteDialog: ($) => $.evolve({ confirming: true, error: null }),
+    OpenedEditor: ($) =>
+      AsyncResult.isSuccess($.queries.note)
+        ? $.evolve({
+            draft: $.queries.note.value.transcript ?? "",
+            error: null,
+            offers: [],
+          })
+        : $.model,
     OpenedShare: ($) => $.evolve({ error: null, shareOpen: true }),
     PickedShare: ($, { visibility }) => {
       const current = AsyncResult.isSuccess($.queries.note)
@@ -152,10 +222,41 @@ export const NotePaneNoDeps = Html.component({
           )
         );
     },
+    SubmittedTranscript: ($) => {
+      const { draft } = $.model;
+
+      if (draft === null || !AsyncResult.isSuccess($.queries.note)) {
+        return $.model;
+      }
+
+      const before = $.queries.note.value.transcript ?? "";
+
+      const offers = AsyncResult.isSuccess($.queries.dictionary)
+        ? dictionaryOffers(before, draft, $.queries.dictionary.value.terms)
+        : [];
+
+      return $.evolve({ error: null }).run(
+        EditTranscript.make({
+          params: { noteId: $.props.noteId },
+          payload: { text: draft },
+        }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              NotePaneMessage.FailedEdit({ reason: describeFailure(error) }),
+            onSuccess: () => NotePaneMessage.SucceededEdit({ offers }),
+          })
+        )
+      );
+    },
     SucceededDelete: ($) =>
       $.evolve({ confirming: false, deleting: false }).emit(
         NotePaneEvents.Deleted()
       ),
+    SucceededEdit: ($, { offers }) => $.evolve({ draft: null, offers }),
+    SucceededOffer: ($, { term }) =>
+      $.evolve({
+        offers: (offers) => offers.filter((offer) => offer !== term),
+      }),
     SucceededVisibility: ($) => $.model,
   },
   view: (h, model) => {
@@ -337,7 +438,94 @@ export const NotePaneNoDeps = Html.component({
           .children(icon(h, "close", 22))
       );
 
+    const offers = () =>
+      model.offers.length === 0
+        ? null
+        : h.ul
+            .class("dictionary-offers")
+            .attr("aria-label", "Add to the dictionary")
+            .children(
+              model.offers.map((offer, index) =>
+                h.li
+                  .key(String(index))
+                  .class("dictionary-offer")
+                  .children(
+                    h.form
+                      .class("dictionary-offer-form")
+                      .on(
+                        "submit",
+                        NotePaneMessage.AcceptedOffer({ term: offer })
+                      )
+                      .children(
+                        h.label
+                          .class("dictionary-offer-label")
+                          .attr("for", `offer-${String(index)}`)
+                          .children(t.note.addToDictionary),
+                        h.input
+                          .class("dictionary-offer-input")
+                          .attrs({
+                            autocapitalize: "off",
+                            id: `offer-${String(index)}`,
+                            spellcheck: "false",
+                          })
+                          .value(offer)
+                          .on("input", ({ value }) =>
+                            NotePaneMessage.ChangedOffer({ index, value })
+                          ),
+                        h.button
+                          .class("button primary small")
+                          .attr("type", "submit")
+                          .disabled(h.isRunning(SetDictionary))
+                          .children(t.note.add),
+                        h.button
+                          .class("icon-button")
+                          .attrs({
+                            "aria-label": t.note.dontAdd(offer),
+                            type: "button",
+                          })
+                          .on(
+                            "click",
+                            NotePaneMessage.DismissedOffer({ index })
+                          )
+                          .children(icon(h, "close", 20))
+                      )
+                  )
+              )
+            );
+
+    const editor = (draft: string) =>
+      h.form
+        .class("transcript-editor")
+        .on("submit", NotePaneMessage.SubmittedTranscript())
+        .children(
+          h.textarea
+            .class("transcript-input")
+            .attrs({ "aria-label": t.note.transcript })
+            .value(draft)
+            .on("input", ({ value }) =>
+              NotePaneMessage.ChangedTranscript({ value })
+            ),
+          h.div.class("transcript-actions").children(
+            h.button
+              .class("button")
+              .attr("type", "button")
+              .on("click", NotePaneMessage.ClosedEditor())
+              .children(t.common.cancel),
+            h.button
+              .class("button primary")
+              .attr("type", "submit")
+              .disabled(h.isRunning(EditTranscript))
+              .children(
+                h.isRunning(EditTranscript) ? t.common.saving : t.common.save
+              )
+          )
+        );
+
     const transcript = (note: Note) => {
+      if (model.draft !== null) {
+        return editor(model.draft);
+      }
+
       const progress = progressLabel(note);
 
       if (progress !== null) {
@@ -411,6 +599,21 @@ export const NotePaneNoDeps = Html.component({
                     )
                   )
               ),
+          canEditTranscript(note, viewer) &&
+            model.draft === null &&
+            progressLabel(note) === null
+            ? h.div.class("transcript-head").children(
+                h.button
+                  .class("icon-button")
+                  .attrs({
+                    "aria-label": t.note.editTranscript,
+                    type: "button",
+                  })
+                  .on("click", NotePaneMessage.OpenedEditor())
+                  .children(icon(h, "pencil", 20))
+              )
+            : null,
+          offers(),
           transcript(note)
         ),
     });
@@ -421,10 +624,16 @@ export const NotePane = NotePaneNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       DeleteNote.layer,
+      EditTranscript.layer,
       GetNote.layer,
       ListTaxonomy.layer,
       SetNoteVisibility.layer
     ).pipe(Layer.provide(MurmurBrowser.layer))
+  ),
+  Component.provide(
+    Layer.mergeAll(ListDictionary.layer, SetDictionary.layer).pipe(
+      Layer.provide(MurmurAdmin.layer)
+    )
   ),
   Component.provide(
     MarkNoteOpened.layer.pipe(Layer.provide(NoteMarksStore.layer))

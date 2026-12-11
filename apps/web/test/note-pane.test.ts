@@ -8,7 +8,9 @@ import { Locator } from "effect/ui/testing";
 import { MarkNoteOpened } from "../src/app/note-marks/mark-note-opened.js";
 import { NotePaneEvents, NotePaneNoDeps } from "../src/app/note/note-pane.js";
 import type { Session } from "../src/client/domain/session.js";
+import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
 import { DeleteNote } from "../src/client/murmur-browser/commands/delete-note.js";
+import { EditTranscript } from "../src/client/murmur-browser/commands/edit-transcript.js";
 import { SetNoteVisibility } from "../src/client/murmur-browser/commands/set-note-visibility.js";
 import { makeNote } from "./fixtures.js";
 
@@ -52,7 +54,11 @@ const samsNote = makeNote(2, {
   visibility: "workspace",
 });
 
-const open = (viewer: Session, shown = privateNote) =>
+const open = (
+  viewer: Session,
+  shown = privateNote,
+  dictionary: readonly string[] = []
+) =>
   Effect.gen(function* openPane() {
     const s = yield* HtmlScene.make(NotePaneNoDeps, {
       closeHref: "#/",
@@ -60,11 +66,15 @@ const open = (viewer: Session, shown = privateNote) =>
       viewer,
     });
 
-    return s
+    const opened = s
       .expectExact(MarkNoteOpened.make({ noteId: shown.id }))
       .resolve(MarkNoteOpened, Component.noop)
       .loaded("taxonomy", { tags: [] })
       .loaded("note", shown);
+
+    return viewer.role === "admin"
+      ? opened.loaded("dictionary", { terms: dictionary })
+      : opened;
   });
 
 describe("the note pane", () => {
@@ -211,6 +221,79 @@ describe("the note pane", () => {
         .emitted(NotePaneEvents.Deleted());
 
       expect(s.pending).toEqual([]);
+    })
+  );
+
+  it.effect(
+    "lets the author fix the transcript, then offers the corrected name for the dictionary",
+    () =>
+      Effect.gen(function* editsAndOffers() {
+        const misheard = makeNote(1, {
+          ...privateNote,
+          transcript: "Nie pamiętał bezry. Jakie to słodkie.",
+        });
+
+        const s = yield* open(alex, misheard, ["Ignaś"]);
+        const editor = HtmlLocator.role("textbox", { name: "Transcript" });
+
+        s.click(HtmlLocator.role("button", { name: "Edit transcript" }))
+          .expect(editor)
+          .toHaveValue("Nie pamiętał bezry. Jakie to słodkie.")
+          .type(editor, "Nie pamiętał Ezry. Jakie to słodkie.")
+          .submit(Locator.className("transcript-editor"))
+          .expectExact(EditTranscript);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: misheard.id },
+          payload: { text: "Nie pamiętał Ezry. Jakie to słodkie." },
+        });
+
+        s.resolve(
+          EditTranscript,
+          makeNote(1, {
+            ...misheard,
+            transcript: "Nie pamiętał Ezry. Jakie to słodkie.",
+          })
+        )
+          .expect(HtmlLocator.role("textbox", { name: "Add to dictionary" }))
+          .toHaveValue("Ezry")
+          .submit(Locator.className("dictionary-offer-form"))
+          .expectExact(SetDictionary);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          payload: { terms: ["Ignaś", "Ezry"] },
+        });
+
+        s.resolve(SetDictionary, { terms: ["Ignaś", "Ezry"] })
+          .expect(HtmlLocator.role("textbox", { name: "Add to dictionary" }))
+          .toBeAbsent();
+      })
+  );
+
+  it.effect(
+    "lets a member edit their own transcript without offering the admins' dictionary",
+    () =>
+      Effect.gen(function* memberEdits() {
+        const s = yield* open(sam, samsNote);
+        const editor = HtmlLocator.role("textbox", { name: "Transcript" });
+
+        s.click(HtmlLocator.role("button", { name: "Edit transcript" }))
+          .type(editor, "Bedtime story about Ezra")
+          .submit(Locator.className("transcript-editor"))
+          .expectExact(EditTranscript)
+          .resolve(EditTranscript, samsNote)
+          .expect(HtmlLocator.role("textbox", { name: "Add to dictionary" }))
+          .toBeAbsent();
+      })
+  );
+
+  it.effect("offers no edit button on someone else's note", () =>
+    Effect.gen(function* readerOnly() {
+      const s = yield* open(sam, sharedNote);
+
+      s.expect(
+        HtmlLocator.role("button", { name: "Edit transcript" })
+      ).toBeAbsent();
     })
   );
 });

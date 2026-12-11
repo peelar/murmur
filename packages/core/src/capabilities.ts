@@ -1,6 +1,7 @@
 import { captureNote } from "./capture-note.js";
 import { deleteNote } from "./delete-note.js";
 import { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
+import { editTranscript } from "./edit-transcript.js";
 import { getNoteAudio } from "./get-note-audio.js";
 import { getNote } from "./get-note.js";
 import { listDictionary } from "./list-dictionary.js";
@@ -39,6 +40,7 @@ export const browserCapabilities = [
   ...noteCapabilities,
   deleteNote,
   setNoteVisibility,
+  editTranscript,
   ...deviceCapabilities,
 ] as const;
 

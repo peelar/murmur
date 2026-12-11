@@ -367,6 +367,83 @@ it.layer(
     );
   });
 
+  describe("transcript edits", () => {
+    test.effect(
+      "shows and searches the edit, and a new transcription replaces it",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* edits() {
+            const vault = yield* Vault;
+            const capture = yield* makeCapture(1000);
+            yield* vault.recordCapture(primary, capture);
+
+            const machine = (text: string) =>
+              vault.saveTranscript(
+                primary,
+                capture.id,
+                { language: "pl", model: "test", text },
+                2000
+              );
+
+            const found = (query: string) =>
+              vault
+                .search(primary, query, 10, Option.none())
+                .pipe(Effect.map((notes) => notes.map((note) => note.id)));
+
+            yield* machine("nie pamiętał bezry");
+
+            const edited = yield* vault.editTranscript(primary, capture.id, {
+              at: 3000,
+              editedBy: null,
+              text: "nie pamiętał Ezry",
+            });
+
+            expect(edited.pipe(Option.map((note) => note.transcript))).toEqual(
+              Option.some("nie pamiętał Ezry")
+            );
+            expect(yield* found("Ezry")).toEqual([capture.id]);
+            expect(yield* found("bezry")).toEqual([]);
+
+            yield* machine("nie pamiętał Ezry wcale");
+
+            const note = yield* vault.getNote(primary, capture.id);
+
+            expect(note.pipe(Option.map((shown) => shown.transcript))).toEqual(
+              Option.some("nie pamiętał Ezry wcale")
+            );
+            expect(yield* found("wcale")).toEqual([capture.id]);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+
+    test.effect("finds no note to edit after it is deleted", () =>
+      inTempVault((directory) =>
+        Effect.gen(function* missing() {
+          const vault = yield* Vault;
+          const capture = yield* makeCapture(1000);
+          yield* vault.recordCapture(primary, capture);
+          yield* vault.editTranscript(primary, capture.id, {
+            at: 3000,
+            editedBy: null,
+            text: "Ezry",
+          });
+          yield* vault.deleteNote(primary, capture.id);
+
+          const edited = yield* vault.editTranscript(primary, capture.id, {
+            at: 4000,
+            editedBy: null,
+            text: "Ezry",
+          });
+
+          expect(Option.isNone(edited)).toBe(true);
+          expect(
+            yield* vault.search(primary, "Ezry", 10, Option.none())
+          ).toEqual([]);
+        }).pipe(Effect.provide(vaultAt(directory)))
+      )
+    );
+  });
+
   describe("dictionary", () => {
     test.effect(
       "starts empty, keeps terms in order, and replaces them whole",

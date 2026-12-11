@@ -21,6 +21,7 @@ import {
   NotePageSchema,
   NoteSchema,
   PageLimit,
+  TranscriptTextSchema,
   VisibilitySchema,
 } from "./note.js";
 import { PasswordResetNotFound } from "./password-reset-not-found.js";
@@ -293,6 +294,16 @@ export const setNoteVisibilityContract = defineContract("setNoteVisibility", {
   output: NoteSchema,
 });
 
+export const editTranscriptContract = defineContract("editTranscript", {
+  annotations: { idempotent: true },
+  description:
+    "Replace a note's transcript with a corrected one. The note shows and searches the correction; the model's transcript is kept apart and a requested re-transcription replaces the correction. Only the note's author, or an admin for a note without one, can edit it.",
+  failure: Schema.Union([NoteNotFound, VaultUnavailable]),
+  http: { method: "PUT", path: "/notes/:noteId/transcript" },
+  input: Schema.Struct({ noteId: NoteIdSchema, text: TranscriptTextSchema }),
+  output: NoteSchema,
+});
+
 export const issuePasswordResetContract = defineContract("issuePasswordReset", {
   description:
     "Create a one-time link, valid for 24 hours, that lets a person choose a new password. Using it signs them out everywhere.",
@@ -330,6 +341,7 @@ export const browserApi = defineHttpApi(
     searchNotesContract,
     deleteNoteContract,
     setNoteVisibilityContract,
+    editTranscriptContract,
     issueDeviceTokenContract,
     listDevicesContract,
     revokeDeviceContract,
