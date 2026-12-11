@@ -10,7 +10,7 @@ import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js"
 import { icon } from "../components/icon.js";
 import { addition, addTerm, removeTerm } from "../dictionary/terms.js";
 
-export const DictionaryPageMessage = UiSchema.TaggedEnum({
+export const DictionarySettingsMessage = UiSchema.TaggedEnum({
   AddedTerm: {},
   ChangedTerm: { value: Schema.String },
   ClickedRemove: { term: Schema.String },
@@ -21,23 +21,25 @@ export const DictionaryPageMessage = UiSchema.TaggedEnum({
 
 const save = (
   terms: readonly string[],
-  onSuccess: () => typeof DictionaryPageMessage.Type
+  onSuccess: () => typeof DictionarySettingsMessage.Type
 ) =>
   SetDictionary.make({ payload: { terms } }).pipe(
     Command.match({
       onFailure: (error) =>
-        DictionaryPageMessage.FailedSave({ reason: describeFailure(error) }),
+        DictionarySettingsMessage.FailedSave({
+          reason: describeFailure(error),
+        }),
       onSuccess,
     })
   );
 
-export const DictionaryPageNoDeps = Html.component({
-  message: DictionaryPageMessage,
+export const DictionarySettingsNoDeps = Html.component({
+  message: DictionarySettingsMessage,
   model: Schema.Struct({
     error: Schema.NullOr(Schema.String),
     term: Schema.String,
   }),
-  name: "DictionaryPage",
+  name: "DictionarySettings",
   queries: {
     dictionary: { args: () => ({ query: {} }), query: ListDictionary },
   },
@@ -51,7 +53,7 @@ export const DictionaryPageNoDeps = Html.component({
       AsyncResult.isSuccess($.queries.dictionary)
         ? $.evolve({ error: null }).run(
             save(removeTerm($.queries.dictionary.value.terms, term), () =>
-              DictionaryPageMessage.RemovedTerm()
+              DictionarySettingsMessage.RemovedTerm()
             )
           )
         : $.model,
@@ -68,7 +70,7 @@ export const DictionaryPageNoDeps = Html.component({
         {
           Added: ({ terms }) =>
             $.evolve({ error: null }).run(
-              save(terms, () => DictionaryPageMessage.AddedTerm())
+              save(terms, () => DictionarySettingsMessage.AddedTerm())
             ),
           Refused: ({ problem }) => $.evolve({ error: problem }),
           Skipped: () => $.model,
@@ -77,7 +79,7 @@ export const DictionaryPageNoDeps = Html.component({
     },
   },
   view: (h, model) =>
-    h.main.class("dictionary").children(
+    h.div.class("dictionary").children(
       AsyncResult.match(h.queries.dictionary, {
         onFailure: () =>
           h.p
@@ -90,14 +92,14 @@ export const DictionaryPageNoDeps = Html.component({
           const pending = h.isRunning(SetDictionary);
 
           return h.section.class("dictionary-body").children(
-            h.h1.class("dictionary-title").children(t.dictionary.title),
+            h.h2.class("visually-hidden").children(t.dictionary.title),
             h.p
               .class("dictionary-note")
               .attr("id", "dictionary-hint")
               .children(t.dictionary.hint),
             h.form
               .class("dictionary-add")
-              .on("submit", DictionaryPageMessage.SubmittedTerm())
+              .on("submit", DictionarySettingsMessage.SubmittedTerm())
               .children(
                 h.input
                   .class("field-input dictionary-input")
@@ -112,7 +114,7 @@ export const DictionaryPageNoDeps = Html.component({
                   })
                   .value(model.term)
                   .on("input", ({ value }) =>
-                    DictionaryPageMessage.ChangedTerm({ value })
+                    DictionarySettingsMessage.ChangedTerm({ value })
                   ),
                 h.button
                   .class("button primary")
@@ -145,7 +147,7 @@ export const DictionaryPageNoDeps = Html.component({
                             .disabled(pending)
                             .on(
                               "click",
-                              DictionaryPageMessage.ClickedRemove({ term })
+                              DictionarySettingsMessage.ClickedRemove({ term })
                             )
                             .children(icon(h, "close", 18))
                         )
@@ -157,7 +159,7 @@ export const DictionaryPageNoDeps = Html.component({
     ),
 });
 
-export const DictionaryPage = DictionaryPageNoDeps.pipe(
+export const DictionarySettings = DictionarySettingsNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(ListDictionary.layer, SetDictionary.layer).pipe(
       Layer.provide(MurmurAdmin.layer)

@@ -6,8 +6,6 @@ import * as Arbitrary from "effect/Arbitrary";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import { AppNoDeps } from "../src/app/app.js";
-import { AppRoute } from "../src/app/routes.js";
 import {
   RetryTaxonomy,
   TagsSettingsNoDeps,
@@ -439,25 +437,3 @@ it.effect.prop(
       }
     })
 );
-
-describe("the app at #/tags", () => {
-  it.effect(
-    "shows the tags settings under the top bar instead of the old app",
-    () =>
-      Effect.gen(function* routes() {
-        const s = yield* HtmlScene.make(AppNoDeps, { route: AppRoute.Tags() });
-
-        s.loaded("session", {
-          email: "alex@example.com",
-          id: "alex",
-          name: "Alex",
-          role: "admin",
-        })
-          .expectNone()
-          .expect(Locator.className("topbar"))
-          .toExist()
-          .expect(Locator.attr("data-menu-item", "tags"))
-          .toHaveAttributes({ href: AppRoute.Tags.href(), rel: false });
-      })
-  );
-});

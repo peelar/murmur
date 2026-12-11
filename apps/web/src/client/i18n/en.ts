@@ -5,6 +5,7 @@ const plural = pluralOf("en-GB");
 export const en = {
   app: {
     account: (name: string) => `${name}'s account`,
+    accountSettings: "Account",
     dictionary: "Dictionary",
     goToNotes: "Go to your notes",
     notFound: "This page doesn't exist.",

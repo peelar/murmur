@@ -148,7 +148,7 @@ export const TagsSettingsNoDeps = Html.component({
           .class("tags-head")
           .children(
             h.h2
-              .class("tags-title")
+              .class("visually-hidden")
               .attr("id", "tags-title")
               .children(t.tags.title),
             h.p.class("tags-lede").children(t.tags.lede)

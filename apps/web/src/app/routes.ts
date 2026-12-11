@@ -3,6 +3,14 @@ import { Route } from "effect/ui";
 
 import { NoteIdSchema } from "../client/domain/note.js";
 
+export const SettingsTabSchema = Schema.Literals([
+  "people",
+  "tags",
+  "dictionary",
+]);
+
+export type SettingsTab = typeof SettingsTabSchema.Type;
+
 export const ShowSchema = Schema.Literals(["all", "private", "shared"]);
 
 export type Show = typeof ShowSchema.Type;
@@ -19,7 +27,7 @@ const timelineSearch = {
 };
 
 export const AppRoute = Route.union({
-  Dictionary: Route.make("/dictionary"),
+  Account: Route.make("/account"),
   Home: Route.make("/", { search: timelineSearch }),
   Invite: Route.make("/invite/:token", { params: { token: Schema.String } }),
   NotFound: Route.make("/*"),
@@ -30,7 +38,9 @@ export const AppRoute = Route.union({
   Record: Route.make("/record"),
   Reset: Route.make("/reset/:token", { params: { token: Schema.String } }),
   Settings: Route.make("/settings"),
-  Tags: Route.make("/tags"),
+  SettingsTab: Route.make("/settings/:tab", {
+    params: { tab: SettingsTabSchema },
+  }),
 });
 
 export const TimelineRoute = AppRoute.subset(["Home", "Note"]);

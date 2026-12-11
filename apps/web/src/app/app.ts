@@ -12,26 +12,26 @@ import { locale } from "../client/i18n/locale.js";
 import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
 import { LEGACY_PAGE, legacyHref, OpenLegacy } from "./legacy.js";
-import { DictionaryPage } from "./pages/dictionary-page.js";
+import { AccountPage } from "./pages/account-page.js";
 import { ResetPasswordPage } from "./pages/reset-password-page.js";
+import { settingsPage } from "./pages/settings-page.js";
 import { SignInPage } from "./pages/sign-in.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 import { WelcomePage } from "./pages/welcome-page.js";
 import type { TimelineRoute } from "./routes.js";
 import { AppRoute } from "./routes.js";
-import { TagsSettings } from "./settings/tags-settings.js";
 
 const legacyPath = (route: typeof AppRoute.Type) =>
   AppRoute.match(route, {
-    Dictionary: () => null,
+    Account: () => null,
     Home: () => null,
     Invite: () => null,
     NotFound: () => null,
     Note: () => null,
     Record: () => "/record",
     Reset: () => null,
-    Settings: () => "/settings",
-    Tags: () => null,
+    Settings: () => null,
+    SettingsTab: () => null,
   });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -45,14 +45,17 @@ export const AppMessage = UiSchema.TaggedEnum({
 });
 
 const menuItems = (viewer: Session) => [
-  { href: legacyHref("/settings"), label: t.app.settings, value: "settings" },
+  {
+    href: AppRoute.Account.href(),
+    label: t.app.accountSettings,
+    value: "account",
+  },
   ...(viewer.role === "admin"
     ? [
-        { href: AppRoute.Tags.href(), label: t.app.tags, value: "tags" },
         {
-          href: AppRoute.Dictionary.href(),
-          label: t.app.dictionary,
-          value: "dictionary",
+          href: AppRoute.Settings.href(),
+          label: t.app.settings,
+          value: "settings",
         },
       ]
     : []),
@@ -301,21 +304,30 @@ export const AppNoDeps = Html.component({
 
         const { route } = model;
 
-        if (Predicate.isTagged(route, "Dictionary")) {
+        if (Predicate.isTagged(route, "Account")) {
           return h.div
             .class("app")
             .children(
               topBar(h, null, value, model),
-              DictionaryPage(h, { key: "dictionary" })
+              AccountPage(h, { key: "account", props: { viewer: value } })
             );
         }
 
-        if (Predicate.isTagged(route, "Tags")) {
+        if (
+          Predicate.isTagged(route, "Settings") ||
+          Predicate.isTagged(route, "SettingsTab")
+        ) {
           return h.div
             .class("app")
             .children(
               topBar(h, null, value, model),
-              h.main.class("tags").children(TagsSettings(h, { key: "tags" }))
+              settingsPage(
+                h,
+                Predicate.isTagged(route, "SettingsTab")
+                  ? route.params.tab
+                  : "people",
+                value
+              )
             );
         }
 

@@ -10,7 +10,7 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
 import { addition, addTerm, removeTerm } from "../src/app/dictionary/terms.js";
-import { DictionaryPageNoDeps } from "../src/app/pages/dictionary-page.js";
+import { DictionarySettingsNoDeps } from "../src/app/settings/dictionary-settings.js";
 import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
 
 const newTerm = HtmlLocator.role("textbox", { name: "New term" });
@@ -23,12 +23,12 @@ const form = Locator.tag("form");
 
 const open = (saved: readonly string[]) =>
   Effect.gen(function* openPage() {
-    const s = yield* HtmlScene.make(DictionaryPageNoDeps, {});
+    const s = yield* HtmlScene.make(DictionarySettingsNoDeps, {});
 
     return s.loaded("dictionary", { terms: saved });
   });
 
-describe("the dictionary page", () => {
+describe("the dictionary settings", () => {
   it.effect("lists each saved term on its own", () =>
     Effect.gen(function* listsTerms() {
       const s = yield* open(["Ignaś", "Pilarczyk"]);
@@ -104,7 +104,7 @@ describe("the dictionary page", () => {
 
   it.effect("tells a member the dictionary is for admins", () =>
     Effect.gen(function* member() {
-      const s = yield* HtmlScene.make(DictionaryPageNoDeps, {});
+      const s = yield* HtmlScene.make(DictionarySettingsNoDeps, {});
 
       s.loadFailed(
         "dictionary",

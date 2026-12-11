@@ -14,6 +14,7 @@ const characters = (count: number) =>
 export const pl: Messages = {
   app: {
     account: (name: string) => `Konto: ${name}`,
+    accountSettings: "Konto",
     dictionary: "Słownik",
     goToNotes: "Przejdź do swoich notatek",
     notFound: "Ta strona nie istnieje.",
