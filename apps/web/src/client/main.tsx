@@ -1,8 +1,8 @@
 import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource-variable/newsreader/opsz-italic.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
-import "../features/design/tokens.css";
-import "../features/design/base.css";
+import "../app/styles/tokens.css";
+import "../app/styles/base.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

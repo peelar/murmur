@@ -282,7 +282,9 @@ export const AppNoDeps = Html.component({
           return SignInPage(h, {});
         }
 
-        if (Predicate.isTagged(model.route, "Dictionary")) {
+        const { route } = model;
+
+        if (Predicate.isTagged(route, "Dictionary")) {
           return h.div
             .class("app")
             .children(
@@ -291,12 +293,12 @@ export const AppNoDeps = Html.component({
             );
         }
 
-        return isTimeline(model.route)
+        return isTimeline(route)
           ? h.div.class("app").children(
-              topBar(h, model.route.search.q ?? "", value, model),
+              topBar(h, route.search.q ?? "", value, model),
               TimelinePage(h, {
                 key: "timeline",
-                props: { route: model.route, viewer: value },
+                props: { route, viewer: value },
               })
             )
           : SignInPage(h, {});
