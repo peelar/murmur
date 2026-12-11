@@ -63,7 +63,10 @@ export const segmented = <M, V extends string>(
               })
               .children(
                 segment.icon === undefined ? null : icon(h, segment.icon, 18),
-                h.span.class("segment-label").children(segment.label),
+                h.span
+                  .class("segment-label")
+                  .attr("data-label", segment.label)
+                  .children(segment.label),
                 segment.short === undefined
                   ? null
                   : h.span
