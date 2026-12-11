@@ -1,0 +1,231 @@
+.record-sheet-anchor {
+  display: contents;
+}
+
+.record-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  min-height: 100dvh;
+  background: var(--backdrop);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 420ms var(--ease-settle);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
+}
+
+.record-sheet-viewport {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+
+  @media (min-width: 720px) {
+    align-items: center;
+  }
+}
+
+.record-sheet {
+  --bleed: 3rem;
+  width: 100%;
+  max-height: calc(88dvh + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding: var(--space-3) var(--space-5)
+    calc(var(--space-6) + env(safe-area-inset-bottom, 0px) + var(--bleed));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  outline: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 420ms var(--ease-settle);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    transform: translateY(calc(100% - var(--bleed) + 2px));
+  }
+
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
+
+  @media (min-width: 720px) {
+    width: 26rem;
+    margin-bottom: 0;
+    padding-bottom: var(--space-6);
+    border-radius: var(--radius-lg);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+  }
+}
+
+.record-sheet-handle {
+  width: 2.5rem;
+  height: 4px;
+  margin: 0 auto var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+
+  @media (min-width: 720px) {
+    display: none;
+  }
+}
+
+.record-sheet-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  max-width: 24rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.record-sheet-take {
+  display: contents;
+}
+
+.record-sheet-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 450;
+}
+
+.record-sheet-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 11rem;
+  height: 11rem;
+}
+
+.record-sheet-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-wash), transparent);
+  opacity: 0.9;
+  animation: record-sheet-breathe 6s var(--ease-calm) infinite;
+}
+
+.record-sheet-orb,
+.record-sheet-resting {
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 50%;
+  opacity: 0.88;
+}
+
+.record-sheet-orb {
+  background: var(--accent);
+  transform: scale(calc(0.82 + var(--level, 0) * 0.55));
+  transition: transform 140ms linear;
+}
+
+.record-sheet-resting {
+  background: var(--line-strong);
+  transform: scale(0.82);
+  animation: record-sheet-breathe 6s var(--ease-calm) infinite;
+}
+
+.record-sheet-clock {
+  color: var(--ink-soft);
+  font-size: var(--text-lg);
+  letter-spacing: 0.02em;
+}
+
+.record-sheet-status,
+.record-sheet-error {
+  max-width: 20rem;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.record-sheet-error {
+  color: var(--danger);
+}
+
+.record-sheet-preview {
+  width: 100%;
+}
+
+.record-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+
+  & > * {
+    flex: 1;
+    max-width: 11rem;
+  }
+}
+
+.record-sheet-stop {
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper-sunk);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  transition: background-color var(--duration-state) var(--ease-calm);
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--paper-hover);
+    }
+  }
+
+  & span {
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 5px;
+    background: var(--accent);
+  }
+}
+
+.record-sheet-rescue {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.record-sheet-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  & input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+@keyframes record-sheet-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
+}

@@ -11,13 +11,14 @@ import type { Session } from "../client/domain/session.js";
 import { locale } from "../client/i18n/locale.js";
 import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
-import { LEGACY_PAGE, legacyHref, OpenLegacy } from "./legacy.js";
+import { LEGACY_PAGE, OpenLegacy } from "./legacy.js";
 import { AccountPage } from "./pages/account-page.js";
 import { ResetPasswordPage } from "./pages/reset-password-page.js";
 import { settingsPage } from "./pages/settings-page.js";
 import { SignInPage } from "./pages/sign-in.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 import { WelcomePage } from "./pages/welcome-page.js";
+import { Recorder } from "./record/recorder.js";
 import type { TimelineRoute } from "./routes.js";
 import { AppRoute } from "./routes.js";
 
@@ -28,7 +29,7 @@ const legacyPath = (route: typeof AppRoute.Type) =>
     Invite: () => null,
     NotFound: () => null,
     Note: () => null,
-    Record: () => "/record",
+    Record: () => null,
     Reset: () => null,
     Settings: () => null,
     SettingsTab: () => null,
@@ -116,8 +117,7 @@ const topBar = <M>(
         .class("record")
         .attrs({
           "aria-label": t.app.recordNote,
-          href: legacyHref("/record"),
-          rel: "external",
+          href: AppRoute.Record.href(),
         })
         .children(
           h.i.class("record-dot"),
@@ -303,6 +303,20 @@ export const AppNoDeps = Html.component({
         }
 
         const { route } = model;
+
+        if (Predicate.isTagged(route, "Record")) {
+          return h.div.class("app").children(
+            topBar(h, "", value, model),
+            TimelinePage(h, {
+              key: "timeline",
+              props: {
+                route: AppRoute.Home({ search: { show: "all", tag: [] } }),
+                viewer: value,
+              },
+            }),
+            Recorder(h, { key: "recorder" })
+          );
+        }
 
         if (Predicate.isTagged(route, "Account")) {
           return h.div
