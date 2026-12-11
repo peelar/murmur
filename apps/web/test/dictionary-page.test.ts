@@ -1,21 +1,23 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Forbidden } from "@murmur/core/contracts";
+import {
+  Forbidden,
+  MAX_DICTIONARY_TERM_LENGTH,
+  MAX_DICTIONARY_TERMS,
+} from "@murmur/core/contracts";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import {
-  termsFromText,
-  termsProblem,
-  textFromTerms,
-} from "../src/app/dictionary/terms.js";
+import { addition, addTerm, removeTerm } from "../src/app/dictionary/terms.js";
 import { DictionaryPageNoDeps } from "../src/app/pages/dictionary-page.js";
 import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
 
-const terms = HtmlLocator.role("textbox", { name: "Dictionary terms" });
+const newTerm = HtmlLocator.role("textbox", { name: "New term" });
 
-const save = HtmlLocator.role("button", { name: "Save" });
+const add = HtmlLocator.role("button", { name: "Add" });
+
+const terms = HtmlLocator.role("list", { name: "Dictionary terms" });
 
 const form = Locator.tag("form");
 
@@ -27,54 +29,76 @@ const open = (saved: readonly string[]) =>
   });
 
 describe("the dictionary page", () => {
-  it.effect("shows the saved terms one per line, with nothing to save", () =>
-    Effect.gen(function* showsSaved() {
+  it.effect("lists each saved term on its own", () =>
+    Effect.gen(function* listsTerms() {
       const s = yield* open(["Ignaś", "Pilarczyk"]);
 
       s.expect(terms)
-        .toHaveValue("Ignaś\nPilarczyk")
-        .expect(save)
+        .toHaveText(/Ignaś.*Pilarczyk/u)
+        .expect(HtmlLocator.role("button", { name: "Remove “Ignaś”" }))
+        .toBeDisabled(false)
+        .expect(add)
         .toBeDisabled();
     })
   );
 
-  it.effect(
-    "saves the edited lines trimmed, without blanks or repeats, and confirms",
-    () =>
-      Effect.gen(function* savesEdits() {
-        const s = yield* open(["Ignaś"]);
+  it.effect("adds one trimmed term to the end and clears the field", () =>
+    Effect.gen(function* addsTerm() {
+      const s = yield* open(["Ignaś"]);
 
-        s.type(terms, "Ignaś\n  Gabi \n\nIgnaś\nżłobek")
-          .expect(save)
-          .toBeDisabled(false)
-          .submit(form)
-          .expectExact(SetDictionary);
+      s.type(newTerm, "  żłobek ").submit(form).expectExact(SetDictionary);
 
-        expect(s.pending[0]?.command.args).toEqual({
-          payload: { terms: ["Ignaś", "Gabi", "żłobek"] },
-        });
+      expect(s.pending[0]?.command.args).toEqual({
+        payload: { terms: ["Ignaś", "żłobek"] },
+      });
 
-        s.resolve(SetDictionary, { terms: ["Ignaś", "Gabi", "żłobek"] })
-          .expect(Locator.className("dictionary-status"))
-          .toHaveText("Saved.")
-          .expect(terms)
-          .toHaveValue("Ignaś\nGabi\nżłobek")
-          .expect(save)
-          .toBeDisabled();
-      })
+      s.resolve(SetDictionary, { terms: ["Ignaś", "żłobek"] })
+        .expect(newTerm)
+        .toHaveValue("");
+    })
   );
 
-  it.effect("says why a list was refused and keeps the draft", () =>
-    Effect.gen(function* refuses() {
-      const s = yield* open([]);
+  it.effect("removes only the term whose button was pressed", () =>
+    Effect.gen(function* removesTerm() {
+      const s = yield* open(["Ignaś", "Gabi", "żłobek"]);
 
-      s.type(terms, "x".repeat(101))
+      s.click(
+        HtmlLocator.role("button", { name: "Remove “Gabi”" })
+      ).expectExact(SetDictionary);
+
+      expect(s.pending[0]?.command.args).toEqual({
+        payload: { terms: ["Ignaś", "żłobek"] },
+      });
+
+      s.resolve(SetDictionary, { terms: ["Ignaś", "żłobek"] });
+    })
+  );
+
+  it.effect("refuses a term already there, says so, and keeps it typed", () =>
+    Effect.gen(function* refusesRepeat() {
+      const s = yield* open(["Ignaś"]);
+
+      s.type(newTerm, "Ignaś")
         .submit(form)
         .expectNone()
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/Shorten/u)
-        .expect(terms)
-        .toHaveValue("x".repeat(101));
+        .toHaveText(/already in the dictionary/u)
+        .expect(newTerm)
+        .toHaveValue("Ignaś");
+    })
+  );
+
+  it.effect("keeps the typed term when saving fails", () =>
+    Effect.gen(function* keepsOnFailure() {
+      const s = yield* open([]);
+
+      s.type(newTerm, "Gabi")
+        .submit(form)
+        .fail(SetDictionary, new Forbidden({ reason: "Only admins." }))
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/wasn't saved/u)
+        .expect(newTerm)
+        .toHaveValue("Gabi");
     })
   );
 
@@ -92,24 +116,56 @@ describe("the dictionary page", () => {
   );
 });
 
-const Line = Schema.Literals(["Ignaś", " Ignaś ", "Gabi", "", "  ", "żłobek"]);
+const Word = Schema.Literals(["Ignaś", "Gabi", "żłobek", "Pilarczyk", "Ola"]);
+
+const Typed = Schema.Literals([
+  "Ignaś",
+  " Gabi ",
+  "",
+  "   ",
+  "Nowak",
+  "x".repeat(MAX_DICTIONARY_TERM_LENGTH + 1),
+]);
 
 it.effect.prop(
-  "reads lines as trimmed, distinct, nonblank terms in first-seen order",
-  { lines: Arbitrary.schema(Schema.Array(Line)) },
-  ({ lines }) =>
+  "adding keeps the list distinct and within limits, and removing undoes it",
+  {
+    saved: Arbitrary.schema(Schema.Array(Word)),
+    typed: Arbitrary.schema(Typed),
+  },
+  ({ saved, typed }) =>
     Effect.sync(() => {
-      const read = termsFromText(lines.join("\n"));
-      const expected: string[] = [];
+      const distinct: readonly string[] = [...new Set(saved)];
+      const added = addTerm(distinct, typed);
+      const trimmed = typed.trim();
 
-      for (const line of lines.map((value) => value.trim())) {
-        if (line !== "" && !expected.includes(line)) {
-          expected.push(line);
-        }
-      }
-
-      expect(read).toEqual(expected);
-      expect(termsFromText(textFromTerms(read))).toEqual(read);
-      expect(termsProblem(read)).toBeNull();
+      addition.$match(added, {
+        Added: ({ terms: next }) => {
+          expect(next).toEqual([...distinct, trimmed]);
+          expect(new Set(next).size).toBe(next.length);
+          expect(next.length).toBeLessThanOrEqual(MAX_DICTIONARY_TERMS);
+          expect(removeTerm(next, trimmed)).toEqual(distinct);
+        },
+        Refused: () => {
+          expect(
+            distinct.includes(trimmed) ||
+              trimmed.length > MAX_DICTIONARY_TERM_LENGTH
+          ).toBe(true);
+        },
+        Skipped: () => {
+          expect(trimmed).toBe("");
+        },
+      });
     })
+);
+
+it.effect("refuses a new term once the dictionary is full", () =>
+  Effect.sync(() => {
+    const full: string[] = Array.from(
+      { length: MAX_DICTIONARY_TERMS },
+      (_, i) => `t${i}`
+    );
+
+    expect(addition.$is("Refused")(addTerm(full, "one more"))).toBe(true);
+  })
 );

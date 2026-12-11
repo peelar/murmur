@@ -68,18 +68,22 @@ export const en = {
     tryAgain: "Try again",
   },
   dictionary: {
+    add: "Add",
     adminOnly:
       "Only admins can see the dictionary. If you are one, reload the page.",
-    hint: "Names and words transcripts should spell exactly as written, one per line. Reprocess a note to apply them to it.",
+    alreadyThere: (term: string) => `“${term}” is already in the dictionary.`,
+    empty: "No terms yet.",
+    full: (max: number) =>
+      `The dictionary holds up to ${max} terms. Remove one first.`,
+    hint: "Names and words transcripts should spell exactly as written. Reprocess a note to apply them to it.",
     loading: "Loading…",
+    newTerm: "New term",
+    remove: (term: string) => `Remove “${term}”`,
     saveFailed: (reason: string) => `The dictionary wasn't saved: ${reason}`,
-    saved: "Saved.",
     terms: "Dictionary terms",
     title: "Dictionary",
     tooLong: (term: string, max: number) =>
       `Shorten “${term}…” to ${max} characters or fewer.`,
-    tooMany: (max: number, extra: number) =>
-      `The dictionary holds up to ${max} terms. Remove ${extra}.`,
   },
   errors: {
     adminOnly: "Only an admin can do that.",

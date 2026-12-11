@@ -1298,18 +1298,11 @@ body {
   padding: 28px 28px calc(28px + env(safe-area-inset-bottom, 0px));
 }
 
-.dictionary-form {
+.dictionary-body {
   width: min(560px, 100%);
   margin: 0 auto;
   display: grid;
   gap: 12px;
-}
-
-.dictionary-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
 }
 
 .dictionary-title {
@@ -1323,21 +1316,44 @@ body {
   font-size: 15px;
 }
 
-.dictionary-input {
-  min-height: 320px;
-  padding: 12px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--paper-raised);
-  font: inherit;
-  line-height: 1.6;
-  resize: vertical;
+.dictionary-add {
+  display: flex;
+  gap: 8px;
 }
 
-.dictionary-status {
-  min-height: 1.5em;
-  color: var(--ink-soft);
-  font-size: 15px;
+.dictionary-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dictionary-terms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dictionary-term {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding-left: 14px;
+  border-radius: 999px;
+  background: var(--paper-raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.dictionary-term-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dictionary-term .icon-button {
+  width: 36px;
+  height: 36px;
 }
 
 @media (max-width: 1023px) {

@@ -7,26 +7,35 @@ import { describeFailure, t } from "../../client/i18n/messages.js";
 import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
 import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
-import {
-  termsFromText,
-  termsProblem,
-  textFromTerms,
-} from "../dictionary/terms.js";
+import { icon } from "../components/icon.js";
+import { addition, addTerm, removeTerm } from "../dictionary/terms.js";
 
 export const DictionaryPageMessage = UiSchema.TaggedEnum({
-  ChangedText: { value: Schema.String },
+  AddedTerm: {},
+  ChangedTerm: { value: Schema.String },
+  ClickedRemove: { term: Schema.String },
   FailedSave: { reason: Schema.String },
-  SubmittedForm: {},
-  SucceededSave: { terms: Schema.Array(Schema.String) },
+  RemovedTerm: {},
+  SubmittedTerm: {},
 });
+
+const save = (
+  terms: readonly string[],
+  onSuccess: () => typeof DictionaryPageMessage.Type
+) =>
+  SetDictionary.make({ payload: { terms } }).pipe(
+    Command.match({
+      onFailure: (error) =>
+        DictionaryPageMessage.FailedSave({ reason: describeFailure(error) }),
+      onSuccess,
+    })
+  );
 
 export const DictionaryPageNoDeps = Html.component({
   message: DictionaryPageMessage,
   model: Schema.Struct({
-    changed: Schema.Boolean,
-    draft: Schema.NullOr(Schema.String),
     error: Schema.NullOr(Schema.String),
-    saved: Schema.Boolean,
+    term: Schema.String,
   }),
   name: "DictionaryPage",
   queries: {
@@ -34,41 +43,38 @@ export const DictionaryPageNoDeps = Html.component({
   },
 }).make({
   head: () => [Head.title(t.dictionary.title)],
-  init: () => ({ changed: false, draft: null, error: null, saved: false }),
+  init: () => ({ error: null, term: "" }),
   update: {
-    ChangedText: ($, { value }) =>
-      $.evolve({ changed: true, draft: value, error: null, saved: false }),
+    AddedTerm: ($) => $.evolve({ term: "" }),
+    ChangedTerm: ($, { value }) => $.evolve({ error: null, term: value }),
+    ClickedRemove: ($, { term }) =>
+      AsyncResult.isSuccess($.queries.dictionary)
+        ? $.evolve({ error: null }).run(
+            save(removeTerm($.queries.dictionary.value.terms, term), () =>
+              DictionaryPageMessage.RemovedTerm()
+            )
+          )
+        : $.model,
     FailedSave: ($, { reason }) =>
       $.evolve({ error: t.dictionary.saveFailed(reason) }),
-    SubmittedForm: ($) => {
-      if ($.model.draft === null || !$.model.changed) {
+    RemovedTerm: ($) => $.model,
+    SubmittedTerm: ($) => {
+      if (!AsyncResult.isSuccess($.queries.dictionary)) {
         return $.model;
       }
 
-      const terms = termsFromText($.model.draft);
-      const problem = termsProblem(terms);
-
-      return problem === null
-        ? $.evolve({ error: null }).run(
-            SetDictionary.make({ payload: { terms } }).pipe(
-              Command.match({
-                onFailure: (error) =>
-                  DictionaryPageMessage.FailedSave({
-                    reason: describeFailure(error),
-                  }),
-                onSuccess: (result) =>
-                  DictionaryPageMessage.SucceededSave({ terms: result.terms }),
-              })
-            )
-          )
-        : $.evolve({ error: problem });
+      return addition.$match(
+        addTerm($.queries.dictionary.value.terms, $.model.term),
+        {
+          Added: ({ terms }) =>
+            $.evolve({ error: null }).run(
+              save(terms, () => DictionaryPageMessage.AddedTerm())
+            ),
+          Refused: ({ problem }) => $.evolve({ error: problem }),
+          Skipped: () => $.model,
+        }
+      );
     },
-    SucceededSave: ($, { terms }) =>
-      $.evolve({
-        changed: false,
-        draft: textFromTerms(terms),
-        saved: true,
-      }),
   },
   view: (h, model) =>
     h.main.class("dictionary").children(
@@ -81,47 +87,71 @@ export const DictionaryPageNoDeps = Html.component({
         onInitial: () =>
           h.p.class("dictionary-note").children(t.dictionary.loading),
         onSuccess: ({ value: saved }) => {
-          const text = model.draft ?? textFromTerms(saved.terms);
           const pending = h.isRunning(SetDictionary);
 
-          return h.form
-            .class("dictionary-form")
-            .on("submit", DictionaryPageMessage.SubmittedForm())
-            .children(
-              h.header.class("dictionary-head").children(
-                h.h1.class("dictionary-title").children(t.dictionary.title),
+          return h.section.class("dictionary-body").children(
+            h.h1.class("dictionary-title").children(t.dictionary.title),
+            h.p
+              .class("dictionary-note")
+              .attr("id", "dictionary-hint")
+              .children(t.dictionary.hint),
+            h.form
+              .class("dictionary-add")
+              .on("submit", DictionaryPageMessage.SubmittedTerm())
+              .children(
+                h.input
+                  .class("field-input dictionary-input")
+                  .attrs({
+                    "aria-describedby": "dictionary-hint",
+                    "aria-label": t.dictionary.newTerm,
+                    autocapitalize: "off",
+                    autocomplete: "off",
+                    enterkeyhint: "done",
+                    placeholder: t.dictionary.newTerm,
+                    spellcheck: "false",
+                  })
+                  .value(model.term)
+                  .on("input", ({ value }) =>
+                    DictionaryPageMessage.ChangedTerm({ value })
+                  ),
                 h.button
                   .class("button primary")
                   .attr("type", "submit")
-                  .disabled(!model.changed || pending)
-                  .children(pending ? t.common.saving : t.common.save)
+                  .disabled(pending || model.term.trim() === "")
+                  .children(t.dictionary.add)
               ),
-              h.p
-                .class("dictionary-note")
-                .attr("id", "dictionary-hint")
-                .children(t.dictionary.hint),
-              h.textarea
-                .class("dictionary-input")
-                .attrs({
-                  "aria-describedby": "dictionary-hint",
-                  "aria-label": t.dictionary.terms,
-                  autocapitalize: "off",
-                  autocomplete: "off",
-                  placeholder: "Ignaś\nPilarczyk",
-                  spellcheck: "false",
-                })
-                .value(text)
-                .on("input", ({ value }) =>
-                  DictionaryPageMessage.ChangedText({ value })
-                ),
-              h.p
-                .class("form-error")
-                .attr("role", "alert")
-                .children(model.error ?? ""),
-              h.output
-                .class("dictionary-status")
-                .children(model.saved ? t.dictionary.saved : "")
-            );
+            h.p
+              .class("form-error")
+              .attr("role", "alert")
+              .children(model.error ?? ""),
+            saved.terms.length === 0
+              ? h.p.class("dictionary-note").children(t.dictionary.empty)
+              : h.ul
+                  .class("dictionary-terms")
+                  .attr("aria-label", t.dictionary.terms)
+                  .children(
+                    saved.terms.map((term) =>
+                      h.li
+                        .class("dictionary-term")
+                        .key(term)
+                        .children(
+                          h.span.class("dictionary-term-text").children(term),
+                          h.button
+                            .class("icon-button")
+                            .attrs({
+                              "aria-label": t.dictionary.remove(term),
+                              type: "button",
+                            })
+                            .disabled(pending)
+                            .on(
+                              "click",
+                              DictionaryPageMessage.ClickedRemove({ term })
+                            )
+                            .children(icon(h, "close", 18))
+                        )
+                    )
+                  )
+          );
         },
       })
     ),

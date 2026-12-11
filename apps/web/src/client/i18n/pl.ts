@@ -77,23 +77,27 @@ export const pl: Messages = {
     tryAgain: "Spróbuj ponownie",
   },
   dictionary: {
+    add: "Dodaj",
     adminOnly:
       "Tylko administratorzy widzą słownik. Jeśli nim jesteś, odśwież stronę.",
-    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj, po jednym w wierszu. Przetwórz notatkę ponownie, aby je do niej zastosować.",
-    loading: "Wczytywanie…",
-    saveFailed: (reason: string) => `Nie zapisano słownika: ${reason}`,
-    saved: "Zapisano.",
-    terms: "Hasła słownika",
-    title: "Słownik",
-    tooLong: (term: string, max: number) =>
-      `Skróć „${term}…” do ${characters(max)} lub mniej.`,
-    tooMany: (max: number, extra: number) =>
+    alreadyThere: (term: string) => `„${term}” już jest w słowniku.`,
+    empty: "Brak haseł.",
+    full: (max: number) =>
       `Słownik mieści najwyżej ${plural(max, {
         few: "{n} hasła",
         many: "{n} haseł",
         one: "{n} hasło",
         other: "{n} hasła",
-      })}. Usuń ${extra}.`,
+      })}. Najpierw usuń jedno.`,
+    hint: "Imiona i słowa, które transkrypcja ma zapisywać dokładnie tak jak tutaj. Przetwórz notatkę ponownie, aby je do niej zastosować.",
+    loading: "Wczytywanie…",
+    newTerm: "Nowe hasło",
+    remove: (term: string) => `Usuń „${term}”`,
+    saveFailed: (reason: string) => `Nie zapisano słownika: ${reason}`,
+    terms: "Hasła słownika",
+    title: "Słownik",
+    tooLong: (term: string, max: number) =>
+      `Skróć „${term}…” do ${characters(max)} lub mniej.`,
   },
   errors: {
     adminOnly: "Tylko administrator może to zrobić.",
