@@ -220,7 +220,6 @@ export const en = {
       "Send this password reset link. It works once, for 24 hours, and signs that person out everywhere.",
     resetPassword: "Reset password",
     revoke: "Revoke",
-    revoked: "revoked",
     role: "Role",
     signOut: "Sign out",
     title: "Settings",

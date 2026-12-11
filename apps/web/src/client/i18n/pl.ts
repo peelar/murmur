@@ -240,7 +240,6 @@ export const pl: Messages = {
       "Wyślij ten link do zmiany hasła. Działa jeden raz, przez 24 godziny, i wylogowuje tę osobę wszędzie.",
     resetPassword: "Zresetuj hasło",
     revoke: "Unieważnij",
-    revoked: "unieważnione",
     role: "Rola",
     signOut: "Wyloguj się",
     title: "Ustawienia",

@@ -125,16 +125,16 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
         message={devices.error?.message ?? revoke.error?.message ?? null}
       />
       <ul className={styles.list}>
-        {(devices.data ?? []).map((device) => (
-          <li className={styles.row} key={device.id}>
-            <span className={styles.grow}>
-              {device.name}
-              <span className={styles.meta}>
-                {t.settings.added(dayLabel(device.createdAt, currentTime()))}
-                {device.revokedAt === null ? "" : ` · ${t.settings.revoked}`}
+        {(devices.data ?? [])
+          .filter((device) => device.revokedAt === null)
+          .map((device) => (
+            <li className={styles.row} key={device.id}>
+              <span className={styles.grow}>
+                {device.name}
+                <span className={styles.meta}>
+                  {t.settings.added(dayLabel(device.createdAt, currentTime()))}
+                </span>
               </span>
-            </span>
-            {device.revokedAt === null ? (
               <Button
                 disabled={revoke.isPending}
                 onClick={() => {
@@ -145,9 +145,8 @@ const DevicesSection = ({ session }: { readonly session: Session }) => {
               >
                 {t.settings.revoke}
               </Button>
-            ) : null}
-          </li>
-        ))}
+            </li>
+          ))}
       </ul>
     </section>
   );
