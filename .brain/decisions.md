@@ -504,3 +504,13 @@ Each entry records one decision, the rule that drove it, and what would reverse 
 - With D-57, a provider that refuses `keyterms` with a 4xx no longer fails the note: the adapter logs a warning and transcribes once more without the dictionary. Any other failure, or a 4xx without a dictionary, fails as before with the provider's reason.
 - Rejected: overwriting the model's row with the correction (loses which model said what and mixes a person's fact into derived data); recomputing title, summary, and tags on every correction (extra provider calls on each save, and tagging is optional); offering every new word (adding a sentence would offer each of its words).
 - Reverse when: corrections need history (keep every version instead of one row), or a re-transcription should keep a correction (then show both and let the person choose).
+
+## D-60 Without MURMUR_WEB_URL, sign-in trusts the address each request arrived on
+
+- Status: accepted, requested by owner (2026-12-11); corrects D-45's "otherwise each request's own address is used".
+- Problem: with `MURMUR_WEB_URL` unset, Better Auth 1.6 fixed its base URL to the first `/api/auth` request after start and refused sign-ins from every other address with 403 "Invalid origin". A server reached by two names (Tailscale Serve and a reverse proxy) let in whichever name was used first after a restart. The browser showed "murmur's server didn't answer" for that 403.
+- Decision: when `MURMUR_WEB_URL` is unset, Better Auth's `trustedOrigins` is the request's own origin (`x-forwarded-proto`, else the URL's scheme, plus `host`), the same rule as `sameOrigin` in `apps/cli/src/browser-auth.ts`. A cross-site origin is still refused. Set `MURMUR_WEB_URL` to make one address canonical.
+- `advanced.disableOriginCheck` is pinned to `false`: Better Auth turns the origin check off when `NODE_ENV` is `test`, so tests did not exercise the check production runs.
+- Sign-in errors name the cause: 403 says the address was refused, 429 says to wait, other statuses show the HTTP status, and "server didn't answer" is kept for requests that got no answer.
+- Rejected: Better Auth's dynamic `baseURL` with `allowedHosts: ["*"]` (adds `https://*` to trusted origins, which trusts every site); making `MURMUR_WEB_URL` required (local development runs without it).
+- Reverse when: Better Auth resolves the base URL per request without trusting wildcard origins.

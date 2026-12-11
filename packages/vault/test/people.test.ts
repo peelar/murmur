@@ -21,7 +21,8 @@ const PASSWORD = "correct horse battery";
 const NOW = 1_800_000_000_000;
 
 const inTempVault = <A, E, R>(
-  use: Effect.Effect<A, E, R | People | WorkspaceAuth>
+  use: Effect.Effect<A, E, R | People | WorkspaceAuth>,
+  baseUrl: Option.Option<string> = Option.some(ORIGIN)
 ) =>
   Effect.gen(function* provisionTempVault() {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -31,7 +32,7 @@ const inTempVault = <A, E, R>(
       Effect.provide(
         localVaultLayer({
           auth: {
-            baseUrl: Option.some(ORIGIN),
+            baseUrl,
             secret: Redacted.make(
               "test-secret-that-is-long-enough-for-better-auth"
             ),
@@ -90,6 +91,27 @@ const signIn = (email: string, password: string, client: string) =>
           "content-type": "application/json",
           origin: ORIGIN,
           "x-forwarded-for": client,
+        },
+        method: "POST",
+      })
+    )
+  );
+
+const signInFrom = (host: string, origin: string) =>
+  WorkspaceAuth.use((auth) =>
+    auth.handle(
+      workspace,
+      new Request(`http://${host}/api/auth/sign-in/email`, {
+        body: JSON.stringify({
+          email: "nobody@example.com",
+          password: PASSWORD,
+        }),
+        headers: {
+          "content-type": "application/json",
+          cookie: "murmur.stale=1",
+          host,
+          origin,
+          "x-forwarded-proto": "https",
         },
         method: "POST",
       })
@@ -321,6 +343,34 @@ it.layer(
             (yield* signIn("ada@example.com", PASSWORD, "10.0.0.2")).status
           ).toBe(401);
         })
+      )
+    );
+  });
+
+  describe("without a canonical address", () => {
+    test.effect(
+      "accept sign-ins from every address the server is reached on",
+      () =>
+        inTempVault(
+          Effect.gen(function* everyAddress() {
+            const first = yield* signInFrom("a.test", "https://a.test");
+            const second = yield* signInFrom("b.test", "https://b.test");
+
+            expect(first.status).toBe(401);
+            expect(second.status).toBe(401);
+          }),
+          Option.none()
+        )
+    );
+
+    test.effect("refuse a sign-in sent from another site", () =>
+      inTempVault(
+        Effect.gen(function* crossSite() {
+          const refused = yield* signInFrom("a.test", "https://evil.test");
+
+          expect(refused.status).toBe(403);
+        }),
+        Option.none()
       )
     );
   });

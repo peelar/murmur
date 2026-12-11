@@ -15,16 +15,32 @@ export const AUTH_BASE_PATH = "/api/auth";
 
 const SESSION_DAYS = 30;
 
+const ownOrigin = (request: Request | undefined) => {
+  if (request === undefined) {
+    return [];
+  }
+
+  const url = new URL(request.url);
+
+  const protocol =
+    request.headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+
+  return [`${protocol}://${request.headers.get("host") ?? url.host}`];
+};
+
 const makeAuthWith = (
   options: AuthOptions,
   database: ReturnType<typeof drizzle>
 ) =>
   betterAuth({
-    advanced: { database: { generateId: "uuid" } },
+    advanced: {
+      database: { generateId: "uuid" },
+      disableOriginCheck: false,
+    },
     appName: "Murmur",
     basePath: AUTH_BASE_PATH,
     ...Option.match(options.baseUrl, {
-      onNone: () => ({}),
+      onNone: () => ({ trustedOrigins: ownOrigin }),
       onSome: (baseURL) => ({ baseURL }),
     }),
     database: drizzleAdapter(database, {
