@@ -2,6 +2,18 @@ import { pluralOf } from "./plural.js";
 
 const plural = pluralOf("en-GB");
 
+const YEAR_WORDS = [
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+];
+
 export const en = {
   app: {
     account: (name: string) => `${name}'s account`,
@@ -126,6 +138,20 @@ export const en = {
     vaultUnavailable: "Murmur's notes aren't answering. Try again in a moment.",
     wrongAddress:
       "murmur refused this address. Open murmur at the address your admin shared.",
+  },
+  feed: {
+    fromBefore: "From before",
+    monthAgo: "A month ago",
+    newFromFamily: "New from the family",
+    pause: (title: string) => `Pause ${title}`,
+    play: (title: string) => `Play ${title}`,
+    sixMonthsAgo: "Six months ago",
+    threeMonthsAgo: "Three months ago",
+    weekAgo: "A week ago",
+    yearsAgo: (count: number) =>
+      count === 1
+        ? "A year ago today"
+        : `${YEAR_WORDS[count - 2] ?? String(count)} years ago today`,
   },
   importing: {
     alreadyImported: "Already imported",

@@ -287,6 +287,7 @@ export const AppNoDeps = Html.component({
             TimelinePage(h, {
               key: "timeline",
               props: {
+                quiet: true,
                 route: AppRoute.Home({ search: { show: "all", tag: [] } }),
                 viewer: value,
               },

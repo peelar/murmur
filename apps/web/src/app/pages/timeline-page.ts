@@ -5,13 +5,18 @@ import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 
 import { NoteIdSchema } from "../../client/domain/note.js";
-import type { Note } from "../../client/domain/note.js";
+import type { Note, NoteId } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import { t } from "../../client/i18n/messages.js";
+import {
+  GetNotePlayback,
+  PlaybackSource,
+} from "../../client/murmur-browser/queries/get-note-playback.js";
 import { ListNotePages } from "../../client/murmur-browser/queries/list-note-pages.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
 import { SearchNotes } from "../../client/murmur-browser/queries/search-notes.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
+import { MurmurShared } from "../../client/murmur-shared/services/murmur-shared.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
 import { headingOf, progressLabel } from "../lib/notes.js";
@@ -19,11 +24,16 @@ import { buildTags, displayName } from "../lib/tags.js";
 import type { TagInfo } from "../lib/tags.js";
 import { currentTime, durationLabel, timeLabel } from "../lib/time.js";
 import { GetNoteMarks } from "../note-marks/get-note-marks.js";
+import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
+import type { NoteMarks } from "../note-marks/note-marks.js";
+import { AttachAudio, AudioReport } from "../note/attach-audio.js";
 import { NotePane } from "../note/note-pane.js";
 import { audienceOf } from "../note/note-view.js";
 import { AppRoute, ShowSchema, TimelineRoute } from "../routes.js";
 import type { TimelineSearch } from "../routes.js";
+import { feed } from "../timeline/feed-view.js";
+import { familyNews, feedOf } from "../timeline/feed.js";
 import {
   filterNotes,
   groupByMonth,
@@ -49,15 +59,77 @@ export const TimelinePageMessage = UiSchema.TaggedEnum({
   ChangedBottom: { visible: Schema.Boolean },
   ChangedNoteVisibility: { noteId: NoteIdSchema },
   ClearedFilters: {},
+  ClickedListen: { noteId: NoteIdSchema },
+  ClickedListenPause: {},
   ClickedLoadMore: {},
   ClosedTags: {},
   DeletedNote: {},
   JumpedToMonth: { key: Schema.String },
+  OpenedNote: { noteId: NoteIdSchema },
   OpenedTags: {},
   PickedRecorder: { by: Schema.String },
   PickedShow: { show: ShowSchema },
   PickedTag: { checked: Schema.optional(Schema.Boolean), value: Schema.String },
+  ReportedAudio: { noteId: NoteIdSchema, report: AudioReport },
 });
+
+const ListeningSchema = Schema.Struct({
+  noteId: NoteIdSchema,
+  playing: Schema.Boolean,
+  positionMs: Schema.Finite,
+  seekRequest: Schema.Int,
+});
+
+type Listening = typeof ListeningSchema.Type;
+
+const afterReport = (
+  listening: Listening,
+  report: typeof AudioReport.Type
+): Listening =>
+  AudioReport.match(report, {
+    Ended: () => ({
+      ...listening,
+      playing: false,
+      positionMs: 0,
+      seekRequest: listening.seekRequest + 1,
+    }),
+    Measured: () => listening,
+    Paused: () => ({ ...listening, playing: false }),
+    Playing: () => ({ ...listening, playing: true }),
+    Progressed: ({ ms }) => ({ ...listening, positionMs: ms }),
+  });
+
+const paused = (listening: Listening | null) =>
+  listening === null ? null : { ...listening, playing: false };
+
+const inPlaceAudio = (
+  h: Html.H<typeof TimelinePageMessage.Type>,
+  listening: Listening | null,
+  playback: { readonly url: string } | undefined,
+  audible: boolean
+) =>
+  listening === null || playback === undefined
+    ? null
+    : h.audio
+        .key(listening.noteId)
+        .class("player-audio")
+        .attr("preload", "auto")
+        .onMount(
+          AttachAudio({
+            playing: listening.playing && audible,
+            rate: 1,
+            seekMs: 0,
+            seekRequest: listening.seekRequest,
+            src: playback.url,
+          }).pipe(
+            Mount.map((report) =>
+              TimelinePageMessage.ReportedAudio({
+                noteId: listening.noteId,
+                report,
+              })
+            )
+          )
+        );
 
 const successValue = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) ? result.value : undefined;
@@ -158,6 +230,37 @@ const keptNoteId = (
     ? openId
     : null;
 
+const holding = (
+  held: readonly NoteId[],
+  noteId: NoteId,
+  shown: {
+    readonly marks: NoteMarks | undefined;
+    readonly notes: readonly Note[];
+    readonly viewerId: string;
+  }
+) =>
+  held.includes(noteId) ||
+  !familyNews(shown.notes, { ...shown, held }).some(
+    (note) => note.id === noteId
+  )
+    ? held
+    : [...held, noteId];
+
+const shownTo = <E1, E2>($: {
+  readonly props: { readonly viewer: { readonly id: string } };
+  readonly queries: {
+    readonly marks: AsyncResult.AsyncResult<NoteMarks, E1>;
+    readonly pages: AsyncResult.AsyncResult<
+      { readonly items: readonly Note[] },
+      E2
+    >;
+  };
+}) => ({
+  marks: successValue($.queries.marks),
+  notes: successValue($.queries.pages)?.items ?? [],
+  viewerId: $.props.viewer.id,
+});
+
 const SHOWS = [
   { label: t.timeline.showAll, value: "all" as const },
   { label: t.timeline.showPrivate, value: "private" as const },
@@ -189,19 +292,35 @@ const quietWave = <M>(h: Html.H<M>) =>
 export const TimelinePageNoDeps = Html.component({
   message: TimelinePageMessage,
   model: Schema.Struct({
+    held: Schema.Array(NoteIdSchema),
     kept: Schema.NullOr(
       Schema.Struct({ noteId: NoteIdSchema, show: ShowSchema })
     ),
+    listening: Schema.NullOr(ListeningSchema),
+    replayed: Schema.NullOr(NoteIdSchema),
     tagsOpen: Schema.Boolean,
   }),
   name: "TimelinePage",
-  props: Schema.Struct({ route: TimelineRoute, viewer: SessionSchema }),
+  props: Schema.Struct({
+    quiet: Schema.optional(Schema.Boolean),
+    route: TimelineRoute,
+    viewer: SessionSchema,
+  }),
   queries: {
     marks: { args: () => ({}), query: GetNoteMarks },
     pages: {
       args: ({ props }) =>
         searchText(props.route.search) === "" ? {} : undefined,
       query: ListNotePages,
+    },
+    playback: {
+      args: ({ model }) =>
+        model.listening === null
+          ? undefined
+          : { source: PlaybackSource.Note({ noteId: model.listening.noteId }) },
+      dropPrevious: true,
+      query: GetNotePlayback,
+      restore: false,
     },
     search: {
       args: ({ props }) => {
@@ -216,6 +335,12 @@ export const TimelinePageNoDeps = Html.component({
     },
     taxonomy: { args: () => ({ query: {} }), query: ListTaxonomy },
   },
+  restore: (model) => ({
+    ...model,
+    held: [],
+    listening: null,
+    replayed: null,
+  }),
 }).make({
   head: ({ props }) => [
     Head.title(
@@ -224,7 +349,13 @@ export const TimelinePageNoDeps = Html.component({
         : t.timeline.search
     ),
   ],
-  init: () => ({ kept: null, tagsOpen: false }),
+  init: () => ({
+    held: [],
+    kept: null,
+    listening: null,
+    replayed: null,
+    tagsOpen: false,
+  }),
   update: {
     ChangedBottom: ($, { visible }) => {
       const { pages } = $.queries;
@@ -247,6 +378,19 @@ export const TimelinePageNoDeps = Html.component({
           tag: [],
         }).pipe(Command.asNoop)
       ),
+    ClickedListen: ($, { noteId }) => {
+      const held = holding($.model.held, noteId, shownTo($));
+
+      return $.evolve({
+        held: () => held,
+        listening: (listening) =>
+          listening?.noteId === noteId
+            ? { ...listening, playing: true }
+            : { noteId, playing: true, positionMs: 0, seekRequest: 0 },
+        replayed: (replayed) => (held.includes(noteId) ? replayed : noteId),
+      }).run(MarkNoteOpened.make({ noteId }));
+    },
+    ClickedListenPause: ($) => $.evolve({ listening: paused }),
     ClickedLoadMore: ($) => $.loadMore("pages"),
     ClosedTags: ($) => $.evolve({ tagsOpen: false }),
     DeletedNote: ($) =>
@@ -262,6 +406,11 @@ export const TimelinePageNoDeps = Html.component({
           ref: MonthHead.at(key),
         }).pipe(Command.asNoop)
       ),
+    OpenedNote: ($, { noteId }) =>
+      $.evolve({
+        held: (held) => holding(held, noteId, shownTo($)),
+        listening: paused,
+      }),
     OpenedTags: ($) => $.evolve({ tagsOpen: true }),
     PickedRecorder: ($, { by }) =>
       $.evolve({ kept: null }).run(
@@ -281,6 +430,13 @@ export const TimelinePageNoDeps = Html.component({
           tag: nextTags($.props.route.search.tag, value, checked === true),
         }).pipe(Command.asNoop)
       ),
+    ReportedAudio: ($, { noteId, report }) =>
+      $.evolve({
+        listening: (listening) =>
+          listening?.noteId === noteId
+            ? afterReport(listening, report)
+            : listening,
+      }),
   },
   view: (h, model) => {
     const { route, viewer } = h.props;
@@ -322,6 +478,23 @@ export const TimelinePageNoDeps = Html.component({
       search.show !== "all" || search.by !== undefined || search.tag.length > 0;
 
     const recorder = pickedRecorderOf(search.by, recorders);
+    const plain = !searching && !filtered;
+
+    const top = plain
+      ? feedOf(loaded, {
+          held: model.held,
+          marks,
+          now,
+          replayed: model.replayed,
+          viewerId: viewer.id,
+        })
+      : null;
+
+    const playback = successValue(h.queries.playback);
+    const { listening } = model;
+
+    const noteHref = (note: Note) =>
+      AppRoute.Note.href({ params: { noteId: note.id }, search });
 
     const row = (note: Note) => {
       const opened = note.id === openId;
@@ -333,8 +506,9 @@ export const TimelinePageNoDeps = Html.component({
           .class(opened ? "row open" : "row")
           .attrs({
             "aria-current": opened ? "page" : undefined,
-            href: AppRoute.Note.href({ params: { noteId: note.id }, search }),
+            href: noteHref(note),
           })
+          .on("click", TimelinePageMessage.OpenedNote({ noteId: note.id }))
           .children(
             h.div.class("row-main").children(
               h.h3
@@ -442,6 +616,7 @@ export const TimelinePageNoDeps = Html.component({
       .class("list")
       .attr("aria-label", t.timeline.notes)
       .children(
+        inPlaceAudio(h, listening, playback, plain && h.props.quiet !== true),
         h.div.class("list-head").children(
           h.div.class("filters").children(
             segmented(h, {
@@ -594,6 +769,19 @@ export const TimelinePageNoDeps = Html.component({
           .class("list-scroll")
           .attr("aria-busy", source.waiting ? "true" : "false")
           .children(
+            feed(h, {
+              failed: AsyncResult.isFailure(h.queries.playback),
+              hrefOf: noteHref,
+              listening,
+              marks,
+              now,
+              onOpen: (note) =>
+                TimelinePageMessage.OpenedNote({ noteId: note.id }),
+              onPause: () => TimelinePageMessage.ClickedListenPause(),
+              onPlay: (note) =>
+                TimelinePageMessage.ClickedListen({ noteId: note.id }),
+              top,
+            }),
             months.map((month) =>
               h.section
                 .key(month.key)
@@ -704,6 +892,13 @@ export const TimelinePage = TimelinePageNoDeps.pipe(
     ).pipe(Layer.provide(MurmurBrowser.layer))
   ),
   Component.provide(
-    GetNoteMarks.layer.pipe(Layer.provide(NoteMarksStore.layer))
+    GetNotePlayback.layer.pipe(
+      Layer.provide(Layer.mergeAll(MurmurBrowser.layer, MurmurShared.layer))
+    )
+  ),
+  Component.provide(
+    Layer.mergeAll(GetNoteMarks.layer, MarkNoteOpened.layer).pipe(
+      Layer.provide(NoteMarksStore.layer)
+    )
   )
 );

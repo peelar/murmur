@@ -66,4 +66,23 @@ describe("Polish counts", () => {
       expect(CATALOGS.pl.auth.passwordHint(12)).toBe("Co najmniej 12 znaków.");
     })
   );
+
+  it.effect("names how many years ago a note was recorded", () =>
+    Effect.sync(() => {
+      expect([1, 2, 4, 5, 12, 22, 25].map(CATALOGS.pl.feed.yearsAgo)).toEqual([
+        "Dokładnie rok temu",
+        "Dokładnie dwa lata temu",
+        "Dokładnie cztery lata temu",
+        "Dokładnie pięć lat temu",
+        "Dokładnie 12 lat temu",
+        "Dokładnie 22 lata temu",
+        "Dokładnie 25 lat temu",
+      ]);
+      expect([1, 3, 11].map(CATALOGS.en.feed.yearsAgo)).toEqual([
+        "A year ago today",
+        "Three years ago today",
+        "11 years ago today",
+      ]);
+    })
+  );
 });

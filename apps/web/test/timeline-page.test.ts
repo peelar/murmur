@@ -1,11 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
-import { Router } from "effect/ui";
+import { DateTime, Effect } from "effect";
+import { Component, Router } from "effect/ui";
 import { HtmlMount } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Menu, MenuEvents, RadioGroup, RadioGroupEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 
+import { MarkNoteOpened } from "../src/app/note-marks/mark-note-opened.js";
+import { AttachAudio, AudioReport } from "../src/app/note/attach-audio.js";
 import { NotePane, NotePaneEvents } from "../src/app/note/note-pane.js";
 import {
   ALL_TAGS,
@@ -84,6 +86,189 @@ const start = (
     route: AppRoute.Home({ search: { show: "all", tag: [], ...search } }),
     viewer,
   });
+
+const today = DateTime.makeZonedUnsafe(DateTime.nowUnsafe(), {
+  timeZone: DateTime.zoneMakeLocal(),
+});
+
+const daysAgo = (days: number) =>
+  today.pipe(
+    DateTime.subtract({ days }),
+    DateTime.setParts({ hour: 12, millisecond: 0, minute: 0, second: 0 }),
+    DateTime.toEpochMillis
+  );
+
+const fromSam = (index: number, title: string, days: number) =>
+  makeNote(100 + index, {
+    ownerId: "sam",
+    ownerName: "Sam",
+    recordedAt: daysAgo(days),
+    title,
+    visibility: "workspace",
+  });
+
+const lullaby = fromSam(1, "Lullaby", 1);
+
+const firstSteps = fromSam(2, "First steps", 2);
+
+const weekOld = makeNote(103, {
+  ownerId: "alex",
+  ownerName: "Alex",
+  recordedAt: daysAgo(7),
+  title: "Walk by the river",
+  visibility: "private",
+});
+
+const feedNotes = [lullaby, firstSteps, weekOld];
+
+const family = Locator.className("feed-family");
+
+const replay = Locator.className("feed-replay");
+
+const familyTitles = Locator.inside(
+  family,
+  Locator.className("feed-title-text")
+);
+
+const playing = (noteId: string, patch: { readonly playing?: boolean } = {}) =>
+  AttachAudio({
+    playing: true,
+    rate: 1,
+    seekMs: 0,
+    seekRequest: 0,
+    src: `blob:${noteId}`,
+    ...patch,
+  });
+
+const playbackOf = (noteId: string) => ({
+  durationMs: 12_000,
+  peaks: [],
+  url: `blob:${noteId}`,
+});
+
+describe("the top of the timeline", () => {
+  it.effect(
+    "plays a family note in place, keeps it there once heard, and stops it for the next",
+    () =>
+      Effect.gen(function* playsInPlace() {
+        const s = yield* start();
+
+        s.loaded("marks", { opened: [], since: 0 })
+          .loaded("taxonomy", { tags: [] })
+          .loaded("pages", [page(feedNotes, true)])
+          .mounted(HtmlMount.OnScreen, false)
+          .expect(familyTitles)
+          .toHaveCount(2)
+          .expect(
+            Locator.inside(family, HtmlLocator.role("img", { name: "New" }))
+          )
+          .toHaveCount(2)
+          .click(HtmlLocator.role("button", { name: "Play Lullaby" }))
+          .expectExact(MarkNoteOpened.make({ noteId: lullaby.id }))
+          .resolve(MarkNoteOpened, Component.noop)
+          .loaded("marks", { opened: [lullaby.id], since: 0 })
+          .loaded("playback", playbackOf(lullaby.id))
+          .expectMount(playing(lullaby.id))
+          .mounted(AttachAudio, AudioReport.Playing())
+          .mounted(AttachAudio, AudioReport.Progressed({ ms: 3000 }))
+          .expect(HtmlLocator.role("button", { name: "Pause Lullaby" }))
+          .toExist()
+          .expect(Locator.inside(family, Locator.text("0:03 / 0:12")))
+          .toExist()
+          .expect(familyTitles)
+          .toHaveCount(2)
+          .expect(
+            Locator.inside(family, HtmlLocator.role("img", { name: "New" }))
+          )
+          .toHaveCount(1)
+          .click(HtmlLocator.role("button", { name: "Play First steps" }))
+          .expectExact(MarkNoteOpened.make({ noteId: firstSteps.id }))
+          .resolve(MarkNoteOpened, Component.noop)
+          .expect(HtmlLocator.role("button", { name: "Play Lullaby" }))
+          .toExist()
+          .loaded("playback", playbackOf(firstSteps.id))
+          .expectMount(playing(firstSteps.id))
+          .click(HtmlLocator.role("button", { name: "Pause First steps" }))
+          .expectMount(playing(firstSteps.id, { playing: false }));
+      })
+  );
+
+  it.effect("brings back the note recorded a week ago and plays it", () =>
+    Effect.gen(function* replays() {
+      const s = yield* start();
+
+      s.loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", { tags: [] })
+        .loaded("pages", [page(feedNotes, true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .expect(Locator.inside(replay, Locator.tag("h2")))
+        .toHaveText("A week ago")
+        .expect(Locator.inside(replay, Locator.className("feed-title-text")))
+        .toHaveText("Walk by the river")
+        .expect(
+          Locator.inside(replay, HtmlLocator.role("img", { name: "New" }))
+        )
+        .toHaveCount(0)
+        .click(HtmlLocator.role("button", { name: "Play Walk by the river" }))
+        .expectExact(MarkNoteOpened.make({ noteId: weekOld.id }))
+        .resolve(MarkNoteOpened, Component.noop)
+        .loaded("playback", playbackOf(weekOld.id))
+        .expectMount(playing(weekOld.id))
+        .expect(familyTitles)
+        .toHaveCount(2);
+    })
+  );
+
+  it.effect("is absent while the timeline is searched or filtered", () =>
+    Effect.gen(function* hidesWhenNarrowed() {
+      const narrowed = [
+        { show: "shared" as const },
+        { show: "private" as const },
+        { by: "sam" },
+        { tag: ["kids"] },
+      ];
+
+      for (const search of narrowed) {
+        const s = yield* start(search);
+
+        s.loaded("marks", { opened: [], since: 0 })
+          .loaded("taxonomy", taxonomy)
+          .loaded("pages", [page(feedNotes, true)])
+          .mounted(HtmlMount.OnScreen, false)
+          .expect(family)
+          .toBeAbsent()
+          .expect(replay)
+          .toBeAbsent();
+      }
+
+      const searched = yield* start({ q: "river" });
+
+      searched
+        .loaded("marks", { opened: [], since: 0 })
+        .loaded("taxonomy", taxonomy)
+        .loaded("search", { notes: feedNotes })
+        .expect(family)
+        .toBeAbsent()
+        .expect(replay)
+        .toBeAbsent();
+    })
+  );
+
+  it.effect("is absent when nothing is new and no day comes back", () =>
+    Effect.gen(function* staysAway() {
+      const s = yield* start();
+
+      s.loaded("marks", { opened: [lullaby.id], since: 0 })
+        .loaded("taxonomy", { tags: [] })
+        .loaded("pages", [page([lullaby], true)])
+        .mounted(HtmlMount.OnScreen, false)
+        .expect(rowTitles)
+        .toHaveText("Lullaby")
+        .expect(Locator.className("feed"))
+        .toBeAbsent();
+    })
+  );
+});
 
 describe("the timeline", () => {
   it.effect(

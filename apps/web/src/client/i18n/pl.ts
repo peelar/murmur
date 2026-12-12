@@ -11,6 +11,21 @@ const characters = (count: number) =>
     other: "{n} znaku",
   });
 
+const years = (count: number) =>
+  plural(count, { few: "lata", many: "lat", one: "rok", other: "roku" });
+
+const YEAR_WORDS = [
+  "dwa",
+  "trzy",
+  "cztery",
+  "pięć",
+  "sześć",
+  "siedem",
+  "osiem",
+  "dziewięć",
+  "dziesięć",
+];
+
 export const pl: Messages = {
   app: {
     account: (name: string) => `Konto: ${name}`,
@@ -141,6 +156,20 @@ export const pl: Messages = {
       "Notatki Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
     wrongAddress:
       "murmur odrzucił ten adres. Otwórz murmur pod adresem udostępnionym przez administratora.",
+  },
+  feed: {
+    fromBefore: "Wspomnienie",
+    monthAgo: "Miesiąc temu",
+    newFromFamily: "Nowe od rodziny",
+    pause: (title: string) => `Wstrzymaj: ${title}`,
+    play: (title: string) => `Odtwórz: ${title}`,
+    sixMonthsAgo: "Pół roku temu",
+    threeMonthsAgo: "Trzy miesiące temu",
+    weekAgo: "Tydzień temu",
+    yearsAgo: (count: number) =>
+      count === 1
+        ? "Dokładnie rok temu"
+        : `Dokładnie ${YEAR_WORDS[count - 2] ?? String(count)} ${years(count)} temu`,
   },
   importing: {
     alreadyImported: "Już zaimportowane",

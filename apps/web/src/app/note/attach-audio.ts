@@ -51,6 +51,12 @@ export const AttachAudio = Mount.makeStream(
         };
 
         yield* listen(node, "play", () => {
+          for (const other of node.ownerDocument.querySelectorAll("audio")) {
+            if (other !== node) {
+              other.pause();
+            }
+          }
+
           report(AudioReport.Playing());
         });
         yield* listen(node, "pause", () => {

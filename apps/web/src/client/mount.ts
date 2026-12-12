@@ -5,6 +5,7 @@ import "../app/styles/tokens.css";
 import "../app/styles/base.css";
 import "../app/styles/app.css";
 import "../app/styles/auth-links.css";
+import "../app/styles/feed.css";
 import "../app/styles/tags.css";
 import "../app/styles/settings.css";
 import "../app/styles/record.css";
