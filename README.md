@@ -54,7 +54,7 @@ Not every moment waits for a phone to unlock. murmur takes audio from any device
 
 ### It learns your family's names
 
-Speech models mishear names. Add the ones that matter to the workspace dictionary and murmur asks the transcriber to spell them as written. Correct a transcript by hand and your correction is kept beside the model's text, not over it. Set the languages you speak and murmur picks the right one for each note. The app itself speaks English and Polish.
+Speech models mishear names. Add the ones that matter to the workspace dictionary, and murmur passes them to transcribers that accept a word list and lets an optional correction model fix the names it misheard. The local Whisper server in the quick start ignores the list, so turn on dictionary correction if names matter. Correct a transcript by hand and your correction is kept beside the model's text, not over it. Set the languages you speak and murmur picks the right one for each note. The app itself speaks English and Polish.
 
 ### The recordings you already have
 
@@ -94,10 +94,10 @@ You need Docker with Compose 2.24 or newer (`docker compose version` shows it) a
 ```sh
 mkdir murmur && cd murmur
 curl -O https://raw.githubusercontent.com/peelar/murmur/main/compose.yaml
-docker compose up -d
+docker compose up -d --wait
 ```
 
-This starts murmur and [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. The first start downloads about 4 GB of images and a multilingual speech model of about 500 MB, so it can take several minutes. Recordings and transcripts stay on that machine: nothing is sent anywhere unless you add a hosted model yourself. A mini PC without a GPU is enough; murmur's own home install runs this pair on an Intel N100.
+This starts murmur and [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. The first start downloads about 4 GB of images and a multilingual speech model of about 500 MB, so it can take several minutes. `--wait` returns once murmur answers, and fails if it cannot start; `docker compose logs murmur` then says why. Recordings and transcripts stay on that machine: nothing is sent anywhere unless you add a hosted model yourself. A mini PC without a GPU is enough; murmur's own home install runs this pair on an Intel N100.
 
 murmur listens only on the machine it runs on, at `http://localhost:3000`. Browsers allow the microphone there, and elsewhere only over HTTPS.
 
@@ -107,16 +107,15 @@ murmur listens only on the machine it runs on, at `http://localhost:3000`. Brows
 docker compose logs murmur
 ```
 
-**If murmur runs on a home server** that you reach from your phone and other computers, give it an HTTPS address first. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on the server, run this in the same folder; `tailscale serve` prints the address to use:
+**If murmur runs on a home server** that you reach from your phone and other computers, give it an HTTPS address first. Any HTTPS reverse proxy on the server that forwards to `http://127.0.0.1:3000` works, such as Caddy, nginx, or [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve). Then tell murmur that address, in the same folder:
 
 ```sh
-tailscale serve --bg http://127.0.0.1:3000
-echo "MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net" >> .env
-docker compose up -d
+echo "MURMUR_WEB_URL=https://murmur.example.com" >> .env
+docker compose up -d --wait
 docker compose logs murmur
 ```
 
-The setup link now starts with that address. Everyone who opens murmur this way needs Tailscale on their device, signed in to your tailnet.
+The setup link now starts with that address. Who can open it is up to your proxy: a public domain reaches anyone, Tailscale Serve only the devices in your tailnet.
 
 From there, invite your household from **Settings → People** and connect a recorder under **Account → Devices**.
 

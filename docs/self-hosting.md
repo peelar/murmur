@@ -11,22 +11,20 @@ Run Murmur on your own server, connect a speech provider, then use the browser t
 ```sh
 mkdir murmur && cd murmur
 curl -O https://raw.githubusercontent.com/peelar/murmur/main/compose.yaml
-docker compose up -d
+docker compose up -d --wait
 docker compose logs murmur
 ```
 
 The first start downloads the multilingual model `Systran/faster-whisper-small` into the `speech-models` volume, then starts Murmur with it. The Speaches port is not published; only Murmur reaches it. This install needs no API key, so skip [Connect a speech provider](#connect-a-speech-provider). Murmur listens on `127.0.0.1:3000` of the host only; to open it from other devices, follow [Open the browser](#open-the-browser).
 
-Until you set `MURMUR_WEB_URL`, the log also shows a Better Auth warning that the base URL could not be determined. Sign-in on `http://localhost:3000` works without it.
-
-Put settings in a `.env` file beside `compose.yaml` and run `docker compose up -d` again. Every `MURMUR_` variable in this guide works there, including the provider keys under [Choose optional processing modules](#choose-optional-processing-modules):
+Put settings in a `.env` file beside `compose.yaml` and run `docker compose up -d --wait` again. Every `MURMUR_` variable in this guide works there, including the provider keys under [Choose optional processing modules](#choose-optional-processing-modules):
 
 ```dotenv
-MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
+MURMUR_WEB_URL=https://murmur.example.com
 MURMUR_TRANSCRIBER_LANGUAGES=en,pl
 ```
 
-`docker compose up -d` reports the container as started even when Murmur rejects a setting and keeps restarting. If the page does not load, run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d` again.
+`--wait` returns once Murmur answers its health check. When Murmur rejects a setting it keeps restarting, and `--wait` fails with `container murmur-murmur-1 is unhealthy`. Run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d --wait` again. Without `--wait`, Compose reports the container as started either way.
 
 To use a larger model, set `MURMUR_TRANSCRIBER_MODEL` in `.env` and change the model name at the end of the `speech-model` service to match. To use a hosted provider instead, set `MURMUR_TRANSCRIBER_URL`, `MURMUR_TRANSCRIBER_API_KEY`, and `MURMUR_TRANSCRIBER_MODEL`.
 
@@ -93,18 +91,15 @@ Murmur has accounts. Nobody can sign up on their own: the first account is creat
 
 On the machine that runs Murmur, `http://localhost:3000` works without the first two steps: browsers allow the microphone on `localhost`. Every other device needs them.
 
-1. Put Murmur behind HTTPS. Microphone recording needs it. With [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on the host:
+1. Put Murmur behind HTTPS. Microphone recording needs it. Any reverse proxy on the host that terminates HTTPS and forwards to `http://127.0.0.1:3000` works; which one, and who can reach it, is your choice. Two examples:
 
-   ```sh
-   tailscale serve --bg http://127.0.0.1:3000
-   ```
-
-   The first time, Tailscale may ask you to enable HTTPS certificates for your tailnet and print a link to approve it. When it is done it prints the address, such as `https://your-server.your-tailnet.ts.net`; `tailscale serve status` shows it again. Only devices signed in to your tailnet can open that address, so each person you invite needs Tailscale on their phone or computer.
+   - [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) with a domain that points at the host gets a certificate by itself: `caddy reverse-proxy --from murmur.example.com --to 127.0.0.1:3000`. Anyone who can reach that domain sees the sign-in page.
+   - [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) keeps Murmur inside your tailnet: `tailscale serve --bg http://127.0.0.1:3000`. The first time, Tailscale may ask you to enable HTTPS certificates for your tailnet. It prints the address, such as `https://your-server.your-tailnet.ts.net`; `tailscale serve status` shows it again. Only devices signed in to your tailnet can open it, so each person you invite needs Tailscale on their phone or computer.
 
 2. Tell Murmur its address, so sign-in cookies, origin checks, and links use it. With Docker Compose, add it to `.env`; for a release install, export it:
 
    ```sh
-   export MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
+   export MURMUR_WEB_URL=https://murmur.example.com
    ```
 
    Once it is set, `http://localhost:3000` redirects to that address.
@@ -136,7 +131,7 @@ To delete a saved note and its recording, open it and choose the trash icon. Mur
 | Titles and summaries | `MURMUR_SUMMARIZER_API_KEY` | DeepSeek V4.1 Flash through the chat API |
 | Dictionary correction | `MURMUR_CORRECTOR_API_KEY` | Gemini 3.6 Flash through the chat API |
 
-Dictionary correction runs after transcription when the workspace dictionary under **Settings → Dictionary** has words. It may only rewrite words that look like dictionary terms; any other change is discarded and the note keeps the speech model's text. Its defaults are `MURMUR_CORRECTOR_URL=https://openrouter.ai/api/v1` and `MURMUR_CORRECTOR_MODEL=google/gemini-3.6-flash`. It receives the transcript and the dictionary, never the audio.
+Dictionary correction runs after transcription when the workspace dictionary under **Settings → Dictionary** has words. It may only rewrite words that look like dictionary terms; any other change is discarded and the note keeps the speech model's text. Its defaults are `MURMUR_CORRECTOR_URL=https://openrouter.ai/api/v1` and `MURMUR_CORRECTOR_MODEL=google/gemini-3.6-flash`. It receives the transcript and the dictionary, never the audio. The dictionary is also sent to the speech provider as `keyterms[]`; providers that do not support it, such as Speaches in the Docker Compose install, ignore it, so there correction is the only thing the dictionary changes.
 
 ### Jev tags without LLM summaries
 

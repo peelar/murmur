@@ -15,6 +15,16 @@ services:
       - MURMUR_TRANSCRIBER_MODEL=${MURMUR_TRANSCRIBER_MODEL:-Systran/faster-whisper-small}
     volumes:
       - murmur-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'require("net").connect(3000, "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
 
   speaches:
     image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
