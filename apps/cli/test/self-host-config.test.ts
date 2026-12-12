@@ -139,17 +139,19 @@ for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
   );
 }
 
-it.effect("sends the dictionary as keyterms unless told otherwise", () =>
-  Effect.gen(function* dictionaryDefault() {
-    expect((yield* SelfHostConfig).transcriberDictionary).toBe("keyterms");
-  }).pipe(Effect.provide(configFor({})))
+it.effect(
+  "sends the dictionary as a Whisper prompt unless told otherwise",
+  () =>
+    Effect.gen(function* dictionaryDefault() {
+      expect((yield* SelfHostConfig).transcriberDictionary).toBe("prompt");
+    }).pipe(Effect.provide(configFor({})))
 );
 
-it.effect("sends the dictionary as a Whisper prompt when asked", () =>
-  Effect.gen(function* dictionaryPrompt() {
-    expect((yield* SelfHostConfig).transcriberDictionary).toBe("prompt");
+it.effect("sends the dictionary as keyterms when asked", () =>
+  Effect.gen(function* dictionaryKeyterms() {
+    expect((yield* SelfHostConfig).transcriberDictionary).toBe("keyterms");
   }).pipe(
-    Effect.provide(configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "prompt" }))
+    Effect.provide(configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "keyterms" }))
   )
 );
 

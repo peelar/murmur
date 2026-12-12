@@ -374,7 +374,7 @@ const keytermsSent = (
   languages: readonly string[],
   reply: () => Response,
   sent: string[][],
-  dictionaryField?: "keyterms" | "prompt"
+  dictionaryField: "keyterms" | "prompt" = "keyterms"
 ) =>
   openAiTranscriberLayer({
     apiKey: undefined,

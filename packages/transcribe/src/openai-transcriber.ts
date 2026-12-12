@@ -155,9 +155,9 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
       const dictionaryFields = (
         dictionary: Dictionary
       ): Readonly<Record<string, string | readonly string[]>> =>
-        options.dictionaryField === "prompt"
-          ? { prompt: `${dictionary.join(", ")}.` }
-          : { "keyterms[]": dictionary };
+        options.dictionaryField === "keyterms"
+          ? { "keyterms[]": dictionary }
+          : { prompt: `${dictionary.join(", ")}.` };
 
       const send = (
         audio: Uint8Array,

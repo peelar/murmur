@@ -150,7 +150,7 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
     transcriberDictionary: Config.schema(
       DictionaryFieldSchema,
       "MURMUR_TRANSCRIBER_DICTIONARY"
-    ).pipe(Config.withDefault("keyterms" as const)),
+    ).pipe(Config.withDefault("prompt" as const)),
     transcriberLanguages: Config.schema(
       LanguagesFromStringSchema,
       "MURMUR_TRANSCRIBER_LANGUAGES"

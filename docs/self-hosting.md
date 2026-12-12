@@ -194,8 +194,8 @@ Restart the server after changing the list. A malformed list prevents startup.
 
 Murmur sends the words in **Settings → Dictionary** with every transcription request, so the model spells them as written. `MURMUR_TRANSCRIBER_DICTIONARY` says how:
 
-- `keyterms` (the default) sends a `keyterms[]` field. Use it with hosted models that support keyterms, such as Voxtral. Whisper servers, Speaches included, accept the field and ignore it.
-- `prompt` sends the terms as a Whisper prompt, `Ignaś, Ezra, Gabi.`. Use it with Speaches and other Whisper servers. The Docker Compose install sets it for you. Whisper reads only the last couple of hundred tokens of a prompt, so with a very long dictionary the first words may be dropped.
+- `prompt` (the default) sends the terms as a Whisper prompt, `Ignaś, Ezra, Gabi.`. Speaches, other Whisper servers, and OpenAI's `whisper-1` read it. Whisper reads only the last couple of hundred tokens of a prompt, so with a very long dictionary the first words may be dropped.
+- `keyterms` sends a `keyterms[]` field instead. Set it for hosted models that support keyterms, such as Voxtral through OpenRouter; some hosted models ignore a prompt or copy it into the transcript. Whisper servers accept `keyterms[]` and ignore it.
 
 If the provider refuses the field, Murmur logs a warning and transcribes the note without the dictionary.
 
