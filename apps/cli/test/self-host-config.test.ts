@@ -133,6 +133,7 @@ for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
         ).pipe(Effect.flip);
 
         expect(error._tag).toBe("ConfigError");
+        expect(error.message).toContain("such as en,pl");
       })
   );
 }

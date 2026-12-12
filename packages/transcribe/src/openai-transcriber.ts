@@ -6,7 +6,10 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientError, HttpClientResponse } from "effect/http";
 
 export const LanguageSchema = Schema.Trim.check(
-  Schema.isPattern(/^[a-z]{2}$/u)
+  Schema.isPattern(/^[a-z]{2}$/u, {
+    message:
+      "Expected two-letter language codes separated by commas, such as en,pl",
+  })
 );
 
 export const LanguagesSchema = Schema.Array(LanguageSchema).check(

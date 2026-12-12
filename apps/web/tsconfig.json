@@ -37,6 +37,7 @@
           "effect/ui/testing/Locator",
           "effect/ui/testing/Scene",
           "effect/ui/testing/Story",
+          "effect/ui/testing/TestQuery",
           "effect/ui/html/BrowserHost",
           "effect/ui/html/BrowserRouter",
           "effect/ui/html/Html",
