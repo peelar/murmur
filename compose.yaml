@@ -13,6 +13,7 @@ services:
     environment:
       - MURMUR_TRANSCRIBER_URL=${MURMUR_TRANSCRIBER_URL:-http://speaches:8000/v1}
       - MURMUR_TRANSCRIBER_MODEL=${MURMUR_TRANSCRIBER_MODEL:-Systran/faster-whisper-small}
+      - MURMUR_TRANSCRIBER_DICTIONARY=${MURMUR_TRANSCRIBER_DICTIONARY:-prompt}
     volumes:
       - murmur-data:/data
     healthcheck:

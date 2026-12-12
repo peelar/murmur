@@ -27,9 +27,14 @@ export const LanguagesFromStringSchema = Schema.String.pipe(
   })
 );
 
+export const DictionaryFieldSchema = Schema.Literals(["keyterms", "prompt"]);
+
+export type DictionaryField = typeof DictionaryFieldSchema.Type;
+
 export interface OpenAiTranscriberOptions {
   readonly apiKey: Redacted.Redacted | undefined;
   readonly baseUrl: string;
+  readonly dictionaryField?: DictionaryField | undefined;
   readonly languages?: readonly string[] | undefined;
   readonly model: string;
   readonly vadFilter?: boolean | undefined;
@@ -147,6 +152,13 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
         options.languages ?? []
       );
 
+      const dictionaryFields = (
+        dictionary: Dictionary
+      ): Readonly<Record<string, string | readonly string[]>> =>
+        options.dictionaryField === "prompt"
+          ? { prompt: `${dictionary.join(", ")}.` }
+          : { "keyterms[]": dictionary };
+
       const send = (
         audio: Uint8Array,
         contentType: string,
@@ -172,7 +184,7 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
         const biased =
           dictionary.length === 0
             ? filtered
-            : { ...filtered, "keyterms[]": dictionary };
+            : { ...filtered, ...dictionaryFields(dictionary) };
 
         return client
           .execute(
@@ -298,7 +310,7 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
         attempt(audio, contentType, dictionary).pipe(
           Effect.catchTag("KeytermsRefused", (refusal) =>
             Effect.logWarning(
-              `${refusal.message}. Transcribing without the dictionary; choose a transcription model that supports keyterms to use it.`
+              `${refusal.message}. Transcribing without the dictionary; choose a transcription model that accepts it, or change MURMUR_TRANSCRIBER_DICTIONARY.`
             ).pipe(
               Effect.andThen(attempt(audio, contentType, [])),
               Effect.catchTag("KeytermsRefused", (again) =>

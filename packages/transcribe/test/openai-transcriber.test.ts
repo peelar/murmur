@@ -373,11 +373,13 @@ for (const vadFilter of [undefined, true, false]) {
 const keytermsSent = (
   languages: readonly string[],
   reply: () => Response,
-  sent: string[][]
+  sent: string[][],
+  dictionaryField?: "keyterms" | "prompt"
 ) =>
   openAiTranscriberLayer({
     apiKey: undefined,
     baseUrl: "https://stt.test/v1/",
+    dictionaryField,
     languages,
     model: "voxtral-test",
   }).pipe(
@@ -390,11 +392,14 @@ const keytermsSent = (
               ? request.body.formData
               : new FormData();
 
-            sent.push(
-              fields
+            const prompt = fields.get("prompt");
+
+            sent.push([
+              ...fields
                 .getAll("keyterms[]")
-                .filter((value) => Predicate.isString(value))
-            );
+                .filter((value) => Predicate.isString(value)),
+              ...(Predicate.isString(prompt) ? [`prompt: ${prompt}`] : []),
+            ]);
 
             return HttpClientResponse.fromWeb(request, reply());
           })
@@ -430,6 +435,79 @@ for (const languages of [[], ["pl"], ["en", "pl"]]) {
     }
   );
 }
+
+for (const languages of [[], ["en", "pl"]]) {
+  it.effect(
+    `sends the dictionary as a Whisper prompt instead when asked (languages ${JSON.stringify(languages)})`,
+    () => {
+      const sent: string[][] = [];
+
+      return Effect.gen(function* sendsPrompt() {
+        const transcriber = yield* Transcriber;
+
+        yield* transcriber.transcribe(audio, "audio/wav", ["Ignaś", "Gabi"]);
+
+        expect(sent).toEqual(
+          Array.from({ length: Math.max(languages.length, 1) }, () => [
+            "prompt: Ignaś, Gabi.",
+          ])
+        );
+      }).pipe(
+        Effect.provide(
+          keytermsSent(
+            languages,
+            () => fitted({ en: -0.5, pl: -0.1 }, "pl"),
+            sent,
+            "prompt"
+          )
+        )
+      );
+    }
+  );
+}
+
+it.effect("sends no prompt when the dictionary is empty", () => {
+  const sent: string[][] = [];
+
+  return Effect.gen(function* sendsNoPrompt() {
+    const transcriber = yield* Transcriber;
+
+    yield* transcriber.transcribe(audio, "audio/wav", []);
+
+    expect(sent).toEqual([[]]);
+  }).pipe(
+    Effect.provide(
+      keytermsSent([], () => Response.json({ text: "hello" }), sent, "prompt")
+    )
+  );
+});
+
+it.effect("transcribes without the prompt when the provider refuses it", () => {
+  const sent: string[][] = [];
+
+  return Effect.gen(function* promptFallsBack() {
+    const transcriber = yield* Transcriber;
+
+    const result = yield* transcriber.transcribe(audio, "audio/wav", ["Ignaś"]);
+
+    expect(result.text).toBe("Ignasz said hello");
+    expect(sent).toEqual([["prompt: Ignaś."], []]);
+  }).pipe(
+    Effect.provide(
+      keytermsSent(
+        [],
+        () =>
+          sent.length === 1
+            ? new Response('{"error":{"message":"prompt is not supported"}}', {
+                status: 400,
+              })
+            : Response.json({ text: "Ignasz said hello" }),
+        sent,
+        "prompt"
+      )
+    )
+  );
+});
 
 it.effect("sends no keyterms when the dictionary is empty", () => {
   const sent: string[][] = [];

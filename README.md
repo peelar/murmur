@@ -54,7 +54,7 @@ Not every moment waits for a phone to unlock. murmur takes audio from any device
 
 ### It learns your family's names
 
-Speech models mishear names. Add the ones that matter to the workspace dictionary, and murmur passes them to transcribers that accept a word list and lets an optional correction model fix the names it misheard. The local Whisper server in the quick start ignores the list, so turn on dictionary correction if names matter. Correct a transcript by hand and your correction is kept beside the model's text, not over it. Set the languages you speak and murmur picks the right one for each note. The app itself speaks English and Polish.
+Speech models mishear names. Add the ones that matter to the workspace dictionary and murmur hands them to the speech model, so "Ignash" comes back as "Ignaś". An optional correction model can fix the names it still mishears. Correct a transcript by hand and your correction is kept beside the model's text, not over it. Set the languages you speak and murmur picks the right one for each note. The app itself speaks English and Polish.
 
 ### The recordings you already have
 

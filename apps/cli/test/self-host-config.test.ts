@@ -139,6 +139,30 @@ for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
   );
 }
 
+it.effect("sends the dictionary as keyterms unless told otherwise", () =>
+  Effect.gen(function* dictionaryDefault() {
+    expect((yield* SelfHostConfig).transcriberDictionary).toBe("keyterms");
+  }).pipe(Effect.provide(configFor({})))
+);
+
+it.effect("sends the dictionary as a Whisper prompt when asked", () =>
+  Effect.gen(function* dictionaryPrompt() {
+    expect((yield* SelfHostConfig).transcriberDictionary).toBe("prompt");
+  }).pipe(
+    Effect.provide(configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "prompt" }))
+  )
+);
+
+it.effect("refuses an unknown way to send the dictionary", () =>
+  Effect.gen(function* dictionaryUnknown() {
+    const error = yield* Layer.build(
+      configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "keyterm" })
+    ).pipe(Effect.flip);
+
+    expect(error.message).toContain("MURMUR_TRANSCRIBER_DICTIONARY");
+  })
+);
+
 it.effect("preserves the provider speech filter default when unset", () =>
   Effect.gen(function* unsetFilter() {
     expect((yield* SelfHostConfig).transcriberVadFilter).toBeUndefined();

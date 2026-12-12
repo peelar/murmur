@@ -17,9 +17,11 @@ import type { WorkspaceId } from "@murmur/core";
 import { openAiCorrectorLayer } from "@murmur/correct";
 import { openAiSummarizerLayer } from "@murmur/summarize";
 import {
+  DictionaryFieldSchema,
   LanguagesFromStringSchema,
   openAiTranscriberLayer,
 } from "@murmur/transcribe";
+import type { DictionaryField } from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
 import {
   Config,
@@ -145,6 +147,10 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
     jev: jevProvider,
     summarizer: summarizerProvider,
     transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
+    transcriberDictionary: Config.schema(
+      DictionaryFieldSchema,
+      "MURMUR_TRANSCRIBER_DICTIONARY"
+    ).pipe(Config.withDefault("keyterms" as const)),
     transcriberLanguages: Config.schema(
       LanguagesFromStringSchema,
       "MURMUR_TRANSCRIBER_LANGUAGES"
@@ -167,6 +173,7 @@ export interface SelfHostOptions {
   readonly jev?: Option.Option<JevClassifierOptions> | undefined;
   readonly publicUrl?: Option.Option<URL> | undefined;
   readonly transcriber?: Option.Option<ProviderOptions> | undefined;
+  readonly transcriberDictionary?: DictionaryField | undefined;
   readonly transcriberLanguages?: readonly string[] | undefined;
   readonly transcriberVadFilter?: boolean | undefined;
   readonly workspace: WorkspaceId;
@@ -174,15 +181,19 @@ export interface SelfHostOptions {
 
 const transcriberLayerFor = (
   options: Option.Option<ProviderOptions>,
+  dictionaryField: DictionaryField | undefined,
   languages: readonly string[],
   vadFilter: boolean | undefined
 ) =>
   Option.match(options, {
     onNone: () => Transcriber.disabledLayer,
     onSome: (configured) =>
-      openAiTranscriberLayer({ ...configured, languages, vadFilter }).pipe(
-        Layer.provide(FetchHttpClient.layer)
-      ),
+      openAiTranscriberLayer({
+        ...configured,
+        dictionaryField,
+        languages,
+        vadFilter,
+      }).pipe(Layer.provide(FetchHttpClient.layer)),
   });
 
 const summarizerLayerFor = (options: Option.Option<ProviderOptions>) =>
@@ -225,6 +236,7 @@ export const selfHostLayer = (options: SelfHostOptions) => {
     localAudioArchiveLayer({ directory: options.directory }),
     transcriberLayerFor(
       options.transcriber ?? Option.none(),
+      options.transcriberDictionary,
       options.transcriberLanguages ?? [],
       options.transcriberVadFilter
     ),

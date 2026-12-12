@@ -1,4 +1,6 @@
 export {
+  DictionaryFieldSchema,
+  type DictionaryField,
   LanguageSchema,
   LanguagesFromStringSchema,
   LanguagesSchema,

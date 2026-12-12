@@ -26,7 +26,7 @@ MURMUR_TRANSCRIBER_LANGUAGES=en,pl
 
 `--wait` returns once Murmur answers its health check. When Murmur rejects a setting it keeps restarting, and `--wait` fails with `container murmur-murmur-1 is unhealthy`. Run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d --wait` again. Without `--wait`, Compose reports the container as started either way.
 
-To use a larger model, set `MURMUR_TRANSCRIBER_MODEL` in `.env` and change the model name at the end of the `speech-model` service to match. To use a hosted provider instead, set `MURMUR_TRANSCRIBER_URL`, `MURMUR_TRANSCRIBER_API_KEY`, and `MURMUR_TRANSCRIBER_MODEL`.
+To use a larger model, set `MURMUR_TRANSCRIBER_MODEL` in `.env` and change the model name at the end of the `speech-model` service to match. To use a hosted provider instead, set `MURMUR_TRANSCRIBER_URL`, `MURMUR_TRANSCRIBER_API_KEY`, and `MURMUR_TRANSCRIBER_MODEL`, and set `MURMUR_TRANSCRIBER_DICTIONARY=keyterms` if the model supports keyterms (see [the dictionary](#send-the-dictionary-to-the-speech-model)).
 
 Run CLI commands in a separate container: replace `node murmur/dist/cli.js` below with `docker compose run --rm --no-deps murmur`. Your data is in the `murmur-data` volume.
 
@@ -131,7 +131,7 @@ To delete a saved note and its recording, open it and choose the trash icon. Mur
 | Titles and summaries | `MURMUR_SUMMARIZER_API_KEY` | DeepSeek V4.1 Flash through the chat API |
 | Dictionary correction | `MURMUR_CORRECTOR_API_KEY` | Gemini 3.6 Flash through the chat API |
 
-Dictionary correction runs after transcription when the workspace dictionary under **Settings → Dictionary** has words. It may only rewrite words that look like dictionary terms; any other change is discarded and the note keeps the speech model's text. Its defaults are `MURMUR_CORRECTOR_URL=https://openrouter.ai/api/v1` and `MURMUR_CORRECTOR_MODEL=google/gemini-3.6-flash`. It receives the transcript and the dictionary, never the audio. The dictionary is also sent to the speech provider as `keyterms[]`; providers that do not support it, such as Speaches in the Docker Compose install, ignore it, so there correction is the only thing the dictionary changes.
+Dictionary correction runs after transcription when the workspace dictionary under **Settings → Dictionary** has words. It may only rewrite words that look like dictionary terms; any other change is discarded and the note keeps the speech model's text. Its defaults are `MURMUR_CORRECTOR_URL=https://openrouter.ai/api/v1` and `MURMUR_CORRECTOR_MODEL=google/gemini-3.6-flash`. It receives the transcript and the dictionary, never the audio. The speech model also gets the dictionary; see [below](#send-the-dictionary-to-the-speech-model).
 
 ### Jev tags without LLM summaries
 
@@ -189,6 +189,15 @@ export MURMUR_TRANSCRIBER_LANGUAGES=en,pl
 - Unset lets the provider detect the language.
 
 Restart the server after changing the list. A malformed list prevents startup.
+
+## Send the dictionary to the speech model
+
+Murmur sends the words in **Settings → Dictionary** with every transcription request, so the model spells them as written. `MURMUR_TRANSCRIBER_DICTIONARY` says how:
+
+- `keyterms` (the default) sends a `keyterms[]` field. Use it with hosted models that support keyterms, such as Voxtral. Whisper servers, Speaches included, accept the field and ignore it.
+- `prompt` sends the terms as a Whisper prompt, `Ignaś, Ezra, Gabi.`. Use it with Speaches and other Whisper servers. The Docker Compose install sets it for you. Whisper reads only the last couple of hundred tokens of a prompt, so with a very long dictionary the first words may be dropped.
+
+If the provider refuses the field, Murmur logs a warning and transcribes the note without the dictionary.
 
 ## Speech filtering and empty transcripts
 
