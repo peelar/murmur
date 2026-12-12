@@ -34,6 +34,7 @@
           "effect/ui/Subscription",
           "effect/ui/UiHttpApi",
           "effect/ui/UiSchema",
+          "effect/ui/View",
           "effect/ui/testing/Locator",
           "effect/ui/testing/Scene",
           "effect/ui/testing/Story",

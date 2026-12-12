@@ -301,6 +301,94 @@ it.layer(
     );
   });
 
+  describe("search", () => {
+    const noteWith = Effect.fn("noteWith")(function* noteWith(
+      title: string,
+      text: string,
+      owner: PersonId | null = null,
+      visibility: Visibility = "workspace"
+    ) {
+      const vault = yield* Vault;
+      const capture = yield* makeCapture(1000, owner, visibility);
+      yield* vault.recordCapture(primary, capture);
+      yield* vault.saveTranscript(
+        primary,
+        capture.id,
+        { language: "pl", model: "test", text },
+        2000
+      );
+      yield* vault.saveClassification(
+        primary,
+        capture.id,
+        { model: "test", summary: "", tags: [], title },
+        2000
+      );
+
+      return capture.id;
+    });
+
+    test.effect(
+      "puts notes with the words as typed first, then near spellings and other forms, ignoring accents and hidden notes",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* fuzzySearch() {
+            const vault = yield* Vault;
+            const [ada, grace] = owners;
+
+            if (ada === undefined || grace === undefined) {
+              throw new Error("Expected two test owners.");
+            }
+
+            const rug = yield* noteWith(
+              "Wpadka w salonie",
+              "Dziecko zrobiło kupę na dywan"
+            );
+
+            const leaves = yield* noteWith("Jesień", "Wielka kupa liści");
+            yield* noteWith("Zakupy", "Kupiłem chleb i mleko");
+            const budget = yield* noteWith("Budget", "The quarterly budget");
+
+            const hidden = yield* noteWith(
+              "Spacer",
+              "Pies zostawił kupą",
+              grace,
+              "private"
+            );
+
+            const ids = (query: string, reader = Option.some(ada)) =>
+              vault
+                .search(primary, query, 10, reader)
+                .pipe(Effect.map((hits) => hits.map((hit) => hit.id)));
+
+            expect(yield* ids("kupa")).toEqual([leaves, rug]);
+            expect(yield* ids("kupę")).toEqual([rug, leaves]);
+            expect(yield* ids("kupa", Option.none())).toContain(hidden);
+            expect(yield* ids("budzet")).toEqual([budget]);
+            expect(yield* ids("bugdet")).toEqual([budget]);
+            expect(yield* ids("dywanu salon")).toEqual([rug]);
+            expect(yield* ids("kupa budget")).toEqual([]);
+            expect(yield* ids("zzz")).toEqual([]);
+
+            const [first, second] = yield* vault.search(
+              primary,
+              "kupa",
+              10,
+              Option.some(ada)
+            );
+
+            expect(first?.excerpt).toEqual([
+              { match: false, text: "Wielka " },
+              { match: true, text: "kupa" },
+              { match: false, text: " liści" },
+            ]);
+            expect(
+              second?.excerpt?.filter((part) => part.match).map((p) => p.text)
+            ).toEqual(["kupę"]);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+  });
+
   describe("deleting", () => {
     test.effect(
       "removes a note with its derivations, keeps its neighbours, and is idempotent",

@@ -391,6 +391,8 @@ export const pl: Messages = {
     new: "Nowa",
     noMatch: "Brak pasujących notatek.",
     noMatchFilters: "Żadna notatka nie pasuje do tych filtrów. ",
+    noMatchQuery: (query: string) =>
+      `Nic nie pasuje do „${query}”. Spróbuj mniej słów albo innej pisowni.`,
     noNotesYet:
       "Nie ma jeszcze notatek. Naciśnij Nagraj, aby utworzyć pierwszą.",
     note: "Notatka",
@@ -401,6 +403,14 @@ export const pl: Messages = {
     olderFailed: "Starsze notatki się nie wczytały. ",
     recordedBy: "Nagrane przez",
     search: "Szukaj",
+    searchCount: (count: number) =>
+      plural(count, {
+        few: "{n} notatki",
+        many: "{n} notatek",
+        one: "{n} notatka",
+        other: "{n} notatki",
+      }),
+    searching: "Szukam…",
     show: "Pokaż",
     showAll: "Wszystkie",
     showPrivate: "Prywatne",

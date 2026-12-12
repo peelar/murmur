@@ -11,6 +11,7 @@ import type {
   NewCapture,
   NewShareLink,
   Note,
+  SearchHit,
   NoteCursor,
   NoteId,
   NotePage,
@@ -165,7 +166,7 @@ export class Vault extends Context.Service<
       query: string,
       limit: number,
       reader: Option.Option<PersonId | null>
-    ) => Effect.Effect<readonly Note[], VaultUnavailable>;
+    ) => Effect.Effect<readonly SearchHit[], VaultUnavailable>;
     readonly listNotes: (
       workspace: WorkspaceId,
       limit: number,

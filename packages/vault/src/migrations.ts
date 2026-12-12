@@ -245,4 +245,22 @@ export const migrations = Migrator.fromRecord({
       )
     `;
   }),
+  "0012_fold_search_index": Effect.gen(function* foldSearchIndex() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE VIRTUAL TABLE notes_search USING fts5(
+        note_id UNINDEXED, title, summary, transcript, tags,
+        tokenize = 'unicode61 remove_diacritics 2'
+      )
+    `;
+    yield* sql`
+      CREATE VIRTUAL TABLE notes_search_vocab USING fts5vocab(notes_search, 'row')
+    `;
+    yield* sql`
+      INSERT INTO notes_search (note_id, title, summary, transcript, tags)
+      SELECT note_id, title, summary, transcript, tags FROM notes_fts
+    `;
+    yield* sql`DROP TABLE notes_fts`;
+  }),
 });

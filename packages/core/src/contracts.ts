@@ -22,6 +22,7 @@ import {
   NotePageSchema,
   NoteSchema,
   PageLimit,
+  SearchHitSchema,
   SharedNoteSchema,
   ShareTokenSchema,
   TranscriptTextSchema,
@@ -223,14 +224,14 @@ export const setDictionaryContract = defineContract("setDictionary", {
 export const searchNotesContract = defineContract("searchNotes", {
   annotations: { idempotent: true, readOnly: true },
   description:
-    "Full-text search over transcripts, titles, summaries, and tags. Words match by stem, and the last word matches as a prefix.",
+    "Search transcripts, titles, summaries, and tags, forgiving typos and word endings. Notes that contain every word as typed come first, with the last word matching as a prefix; then notes where each word matches a near spelling or another form of it. Accents never matter. Each note carries an excerpt with the matching words marked.",
   failure: VaultUnavailable,
   http: { method: "GET", path: "/search" },
   input: Schema.Struct({
     limit: PageLimit,
     query: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   }),
-  output: Schema.Struct({ notes: Schema.Array(NoteSchema) }),
+  output: Schema.Struct({ notes: Schema.Array(SearchHitSchema) }),
 });
 
 export const invitePersonContract = defineContract("invitePerson", {

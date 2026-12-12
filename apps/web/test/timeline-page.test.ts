@@ -246,7 +246,9 @@ describe("the top of the timeline", () => {
       searched
         .loaded("marks", { opened: [], since: 0 })
         .loaded("taxonomy", taxonomy)
-        .loaded("search", { notes: feedNotes })
+        .loaded("search", {
+          notes: feedNotes.map((note) => ({ ...note, excerpt: null })),
+        })
         .expect(family)
         .toBeAbsent()
         .expect(replay)
@@ -308,16 +310,48 @@ describe("the timeline", () => {
     })
   );
 
-  it.effect("searches instead of paging while there is a query", () =>
-    Effect.gen(function* searches() {
-      const s = yield* start({ q: "  blueberries " });
+  it.effect(
+    "says it is searching, then lists hits by relevance with the matching words marked",
+    () =>
+      Effect.gen(function* searches() {
+        const s = yield* start({ q: "  river " });
+        const hits = Locator.className("hits");
+
+        s.loaded("marks", { opened: [], since: 0 })
+          .loaded("taxonomy", { tags: [] })
+          .expect(HtmlLocator.role("status"))
+          .toHaveText("Searching…")
+          .loaded("search", {
+            notes: [
+              {
+                ...weekOld,
+                excerpt: [
+                  { match: false, text: "a walk by the " },
+                  { match: true, text: "river" },
+                ],
+              },
+              { ...lullaby, excerpt: null },
+            ],
+          })
+          .expectNone()
+          .expect(hits)
+          .toHaveText(/Walk by the river.*Lullaby/u)
+          .expect(Locator.inside(hits, Locator.tag("mark")))
+          .toHaveText("river")
+          .expect(Locator.className("hits-count"))
+          .toHaveText("2 notes");
+      })
+  );
+
+  it.effect("names the query when nothing matches", () =>
+    Effect.gen(function* noHits() {
+      const s = yield* start({ q: "kupa" });
 
       s.loaded("marks", { opened: [], since: 0 })
         .loaded("taxonomy", { tags: [] })
-        .loaded("search", { notes: [noteAt(0)] })
-        .expectNone()
-        .expect(rowTitles)
-        .toHaveText("Note 1");
+        .loaded("search", { notes: [] })
+        .expect(Locator.className("list-status"))
+        .toHaveText(/Nothing matches “kupa”/u);
     })
   );
 

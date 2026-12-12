@@ -1,11 +1,17 @@
 import { Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
+import type { View } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 
 import { NoteIdSchema } from "../../client/domain/note.js";
-import type { Note, NoteId } from "../../client/domain/note.js";
+import type {
+  Excerpt,
+  Note,
+  NoteId,
+  SearchHit,
+} from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import { t } from "../../client/i18n/messages.js";
 import {
@@ -22,7 +28,12 @@ import { segmented } from "../components/segmented.js";
 import { headingOf, progressLabel } from "../lib/notes.js";
 import { buildTags, displayName } from "../lib/tags.js";
 import type { TagInfo } from "../lib/tags.js";
-import { currentTime, durationLabel, timeLabel } from "../lib/time.js";
+import {
+  currentTime,
+  durationLabel,
+  momentLabel,
+  timeLabel,
+} from "../lib/time.js";
 import { GetNoteMarks } from "../note-marks/get-note-marks.js";
 import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
@@ -163,6 +174,63 @@ const listOf = <E1, E2, M>(
     source: searching ? loadState(searched) : loadState(paged),
   };
 };
+
+const excerptsOf = <E>(
+  searching: boolean,
+  searched: AsyncResult.AsyncResult<{ readonly notes: readonly SearchHit[] }, E>
+) =>
+  new Map(
+    searching
+      ? (successValue(searched)?.notes ?? []).map((hit) => [
+          hit.id,
+          hit.excerpt,
+        ])
+      : []
+  );
+
+const excerptView = <M>(h: Html.H<M>, excerpt: Excerpt | null | undefined) =>
+  excerpt === null || excerpt === undefined
+    ? null
+    : h.p
+        .class("row-excerpt")
+        .children(
+          excerpt.map((part) =>
+            part.match ? h.mark.children(part.text) : part.text
+          )
+        );
+
+const whenLabel = (note: Note, searching: boolean, now: number) =>
+  searching ? momentLabel(note.recordedAt, now) : timeLabel(note.recordedAt);
+
+const emptyText = (query: string) =>
+  query === "" ? t.timeline.noNotesYet : t.timeline.noMatchQuery(query);
+
+const waitingStatus = <M>(h: Html.H<M>, searching: boolean) =>
+  h.p
+    .class("list-status")
+    .attrs({ "aria-busy": "true", role: "status" })
+    .children(searching ? t.timeline.searching : "");
+
+const hitsCount = <M>(h: Html.H<M>, count: number) =>
+  count === 0
+    ? null
+    : h.p
+        .class("hits-count")
+        .attr("role", "status")
+        .children(t.timeline.searchCount(count));
+
+const resultsView = <M, A extends View.Children<M>, B extends View.Children<M>>(
+  h: Html.H<M>,
+  searching: boolean,
+  rows: A,
+  months: B
+) =>
+  searching
+    ? h.section
+        .class("hits")
+        .attr("aria-label", t.timeline.search)
+        .children(hitsCount(h, rows.length), h.ul.class("rows").children(rows))
+    : months;
 
 const pickedRecorderOf = (
   by: string | undefined,
@@ -330,7 +398,7 @@ export const TimelinePageNoDeps = Html.component({
           ? undefined
           : { query: { limit: SEARCH_LIMIT, query } };
       },
-      debounce: "250 millis",
+      debounce: "150 millis",
       query: SearchNotes,
     },
     taxonomy: { args: () => ({ query: {} }), query: ListTaxonomy },
@@ -496,6 +564,8 @@ export const TimelinePageNoDeps = Html.component({
     const noteHref = (note: Note) =>
       AppRoute.Note.href({ params: { noteId: note.id }, search });
 
+    const excerpts = excerptsOf(searching, h.queries.search);
+
     const row = (note: Note) => {
       const opened = note.id === openId;
       const audience = audienceOf(note);
@@ -523,7 +593,7 @@ export const TimelinePageNoDeps = Html.component({
                 ),
               h.div.class("row-meta").children(
                 h.span.children(
-                  `${recorderName(note)} · ${timeLabel(note.recordedAt)}`
+                  `${recorderName(note)} · ${whenLabel(note, searching, now)}`
                 ),
                 progress === null
                   ? note.tags.map((tag) =>
@@ -537,7 +607,8 @@ export const TimelinePageNoDeps = Html.component({
                         .children(displayName(tag))
                     )
                   : h.span.class("row-progress").children(`${progress}…`)
-              )
+              ),
+              excerptView(h, excerpts.get(note.id))
             ),
             h.div
               .class("row-side")
@@ -562,7 +633,7 @@ export const TimelinePageNoDeps = Html.component({
       }
 
       if (source.initial) {
-        return h.p.class("list-status").attr("aria-busy", "true").children("");
+        return waitingStatus(h, searching);
       }
 
       if (notes.length === 0 && loaded.length > 0 && filtered) {
@@ -579,13 +650,7 @@ export const TimelinePageNoDeps = Html.component({
       }
 
       if (notes.length === 0) {
-        return h.p
-          .class("list-status")
-          .children(
-            loaded.length === 0 && !searching
-              ? t.timeline.noNotesYet
-              : t.timeline.noMatch
-          );
+        return h.p.class("list-status").children(emptyText(searchText(search)));
       }
 
       if (more !== undefined && Predicate.isTagged(more, "Failed")) {
@@ -781,54 +846,61 @@ export const TimelinePageNoDeps = Html.component({
                 TimelinePageMessage.ClickedListen({ noteId: note.id }),
               top,
             }),
-            months.map((month) =>
-              h.section
-                .key(month.key)
-                .class("month")
-                .children(
-                  h.header
-                    .ref(MonthHead.at(month.key))
-                    .class("month-head")
-                    .children(
-                      h.h2.children(month.label),
-                      h.label.class("pill select-pill jump").children(
-                        icon(h, "calendar", 18),
-                        h.span
-                          .class("pill-text")
-                          .children(month.key.slice(0, 4)),
-                        icon(h, "caret", 16),
-                        h.select
-                          .class("select-native")
-                          .attr("aria-label", t.timeline.jumpToMonth)
-                          .value(month.key)
-                          .on("change", ({ value }) =>
-                            TimelinePageMessage.JumpedToMonth({ key: value })
-                          )
-                          .children(
-                            months.map((option) =>
-                              h.option
-                                .key(option.key)
-                                .attr("value", option.key)
-                                .children(option.longLabel)
-                            )
-                          )
-                      )
-                    ),
-                  month.days.map((day) =>
-                    h.div
-                      .key(day.key)
-                      .class("day")
+            resultsView(
+              h,
+              searching,
+              notes.map(row),
+              months.map((month) =>
+                h.section
+                  .key(month.key)
+                  .class("month")
+                  .children(
+                    h.header
+                      .ref(MonthHead.at(month.key))
+                      .class("month-head")
                       .children(
-                        h.div
-                          .class("day-gutter")
-                          .children(
-                            h.b.children(day.day),
-                            h.span.children(day.weekday)
-                          ),
-                        h.ul.class("rows").children(day.notes.map(row))
-                      )
+                        h.h2.children(month.label),
+                        h.label.class("pill select-pill jump").children(
+                          icon(h, "calendar", 18),
+                          h.span
+                            .class("pill-text")
+                            .children(month.key.slice(0, 4)),
+                          icon(h, "caret", 16),
+                          h.select
+                            .class("select-native")
+                            .attr("aria-label", t.timeline.jumpToMonth)
+                            .value(month.key)
+                            .on("change", ({ value }) =>
+                              TimelinePageMessage.JumpedToMonth({
+                                key: value,
+                              })
+                            )
+                            .children(
+                              months.map((option) =>
+                                h.option
+                                  .key(option.key)
+                                  .attr("value", option.key)
+                                  .children(option.longLabel)
+                              )
+                            )
+                        )
+                      ),
+                    month.days.map((day) =>
+                      h.div
+                        .key(day.key)
+                        .class("day")
+                        .children(
+                          h.div
+                            .class("day-gutter")
+                            .children(
+                              h.b.children(day.day),
+                              h.span.children(day.weekday)
+                            ),
+                          h.ul.class("rows").children(day.notes.map(row))
+                        )
+                    )
                   )
-                )
+              )
             ),
             searching || source.initial
               ? h.div.class("list-end").children(status())

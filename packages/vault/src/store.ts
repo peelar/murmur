@@ -38,6 +38,15 @@ import type {
 import { Array as Arr, Context, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import {
+  exactMatch,
+  excerptOf,
+  nearMatch,
+  nearTerms,
+  queryWords,
+  SNIPPET_MARKS,
+} from "./search.js";
+
 const PAGE_PROBE = 1;
 
 const noteColumns = (sql: SqlClient.SqlClient) => sql`
@@ -89,17 +98,20 @@ const NoteRowSchema = Schema.Struct({
   tags: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 
-const searchPattern = (query: string): string | null => {
-  const words = query.match(/[\p{L}\p{N}]+/gu) ?? [];
+const SearchRowSchema = Schema.Struct({
+  ...NoteRowSchema.fields,
+  snippet: Schema.NullOr(Schema.String),
+});
 
-  return words.length === 0
-    ? null
-    : words
-        .map((word, index) =>
-          index === words.length - 1 ? `"${word}"*` : `"${word}"`
-        )
-        .join(" ");
-};
+const VocabularyRowSchema = Schema.Struct({
+  docs: Schema.Int,
+  term: Schema.String,
+});
+
+const VOCABULARY_LIMIT = 20_000;
+
+const nextCharacter = (character: string) =>
+  String.fromCodePoint((character.codePointAt(0) ?? 0) + 1);
 
 type OwnerFilter = Option.Option<PersonId | null>;
 
@@ -250,20 +262,44 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
   ) =>
     SqlSchema.findAll({
       Request: Schema.Struct({ limit: Schema.Int, match: Schema.String }),
-      Result: NoteRowSchema,
+      Result: SearchRowSchema,
       execute: ({ limit, match }) => sql`
-        SELECT ${noteColumns(sql)}
+        SELECT ${noteColumns(sql)}, f.snippet AS "snippet"
         FROM (
-          SELECT f.note_id, bm25(notes_fts) AS rank
-          FROM notes_fts f
+          SELECT
+            f.note_id,
+            bm25(notes_search, 0, 6, 2, 1, 3) AS rank,
+            snippet(
+              notes_search, -1, ${SNIPPET_MARKS.start}, ${SNIPPET_MARKS.end},
+              '…', 14
+            ) AS snippet
+          FROM notes_search f
           JOIN notes o ON o.id = f.note_id
-          WHERE notes_fts MATCH ${match} AND ${readableBy("o", owner)}
+          WHERE notes_search MATCH ${match} AND ${readableBy("o", owner)}
           ORDER BY rank LIMIT ${limit}
         ) f
         JOIN notes n ON n.id = f.note_id
         ORDER BY f.rank
       `,
-    })(request);
+    })(request).pipe(
+      Effect.map((rows) =>
+        rows.map(({ snippet, ...note }) => ({
+          ...note,
+          excerpt: excerptOf(snippet),
+        }))
+      )
+    );
+
+  const vocabularyFrom = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: VocabularyRowSchema,
+    execute: (first) => sql`
+      SELECT v.term AS "term", v.doc AS "docs"
+      FROM notes_search_vocab v
+      WHERE v.term >= ${first} AND v.term < ${nextCharacter(first)}
+      LIMIT ${VOCABULARY_LIMIT}
+    `,
+  });
 
   const unfinishedIds = SqlSchema.findAll({
     Request: Schema.Int,
@@ -290,9 +326,9 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
 
   const reindex = (id: NoteId) =>
     Effect.gen(function* reindexNote() {
-      yield* sql`DELETE FROM notes_fts WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM notes_search WHERE note_id = ${id}`;
       yield* sql`
-        INSERT INTO notes_fts (note_id, title, summary, transcript, tags)
+        INSERT INTO notes_search (note_id, title, summary, transcript, tags)
         SELECT n.id, COALESCE(c.title, ''), COALESCE(c.summary, ''),
                COALESCE(e.text, r.text, t.text, ''),
                COALESCE((SELECT group_concat(g.tag, ' ') FROM note_tags g WHERE g.note_id = n.id), '')
@@ -460,7 +496,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
         return Option.none<string>();
       }
 
-      yield* sql`DELETE FROM notes_fts WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM notes_search WHERE note_id = ${id}`;
       yield* sql`DELETE FROM note_tags WHERE note_id = ${id}`;
       yield* sql`DELETE FROM classifications WHERE note_id = ${id}`;
       yield* sql`DELETE FROM transcripts WHERE note_id = ${id}`;
@@ -536,13 +572,46 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       return validated;
     }).pipe(sql.withTransaction);
 
-  const search = (query: string, limit: number, owner: OwnerFilter) => {
-    const match = searchPattern(query);
+  const search = (query: string, limit: number, owner: OwnerFilter) =>
+    Effect.gen(function* searchNotes() {
+      const words = queryWords(query);
 
-    return match === null
-      ? Effect.succeed([])
-      : matchingNotes({ limit, match }, owner);
-  };
+      if (!Arr.isReadonlyArrayNonEmpty(words)) {
+        return [];
+      }
+
+      const exact = yield* matchingNotes(
+        { limit, match: exactMatch(words) },
+        owner
+      );
+
+      if (exact.length >= limit) {
+        return exact;
+      }
+
+      const firsts = [...new Set(words.map((word) => word.slice(0, 1)))];
+
+      const vocabularies = yield* Effect.all(firsts.map(vocabularyFrom));
+
+      const vocabulary = vocabularies.flat();
+
+      const match = nearMatch(
+        words,
+        new Map(words.map((word) => [word, nearTerms(word, vocabulary)]))
+      );
+
+      if (match === null) {
+        return exact;
+      }
+
+      const seen = new Set(exact.map((hit) => hit.id));
+      const near = yield* matchingNotes({ limit, match }, owner);
+
+      return [...exact, ...near.filter((hit) => !seen.has(hit.id))].slice(
+        0,
+        limit
+      );
+    });
 
   const insertCapture = (capture: NewCapture) =>
     sql<{ readonly id: string }>`

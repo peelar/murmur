@@ -629,6 +629,42 @@ body {
   white-space: nowrap;
 }
 
+.row-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.row-excerpt mark {
+  padding: 0 2px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hits {
+  padding: 4px 8px 0;
+  transition: opacity var(--duration-state) var(--ease-calm);
+}
+
+.list-scroll[aria-busy="true"] .hits {
+  opacity: 0.55;
+}
+
+.hits-count {
+  padding: 10px 12px 4px;
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
 .list-end {
   min-height: calc(72px + env(safe-area-inset-bottom, 0px));
 }

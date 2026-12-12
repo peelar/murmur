@@ -81,6 +81,22 @@ export const NoteSchema = Schema.Struct({
 
 export type Note = typeof NoteSchema.Type;
 
+export const ExcerptSchema = Schema.Array(
+  Schema.Struct({ match: Schema.Boolean, text: Schema.String })
+).annotate({
+  description:
+    "Where the note matched: a passage of its transcript or summary, split into parts, with the parts that matched the query marked",
+});
+
+export type Excerpt = typeof ExcerptSchema.Type;
+
+export const SearchHitSchema = Schema.Struct({
+  ...NoteSchema.fields,
+  excerpt: Schema.NullOr(ExcerptSchema),
+});
+
+export type SearchHit = typeof SearchHitSchema.Type;
+
 export const ShareTokenSchema = Schema.String.check(
   Schema.isPattern(/^[0-9a-f]{64}$/u)
 ).annotate({ description: "The secret from a note's share link" });

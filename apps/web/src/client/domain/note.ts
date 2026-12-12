@@ -1,3 +1,4 @@
+import type { searchNotesContract } from "@murmur/core/contracts";
 import { getNoteContract, listNotesContract } from "@murmur/core/contracts";
 import { Query } from "effect/ui";
 
@@ -14,3 +15,8 @@ export type Note = typeof NoteSchema.Type;
 export const NoteCursorSchema = listNotesContract.input.fields.after.schema;
 
 export type NoteCursor = typeof NoteCursorSchema.Type;
+
+export type SearchHit =
+  (typeof searchNotesContract.output.Type)["notes"][number];
+
+export type Excerpt = NonNullable<SearchHit["excerpt"]>;

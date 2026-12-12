@@ -367,6 +367,8 @@ export const en = {
     new: "New",
     noMatch: "No notes match.",
     noMatchFilters: "No notes match these filters. ",
+    noMatchQuery: (query: string) =>
+      `Nothing matches “${query}”. Try fewer words or another spelling.`,
     noNotesYet: "No notes yet. Press Record to make the first one.",
     note: "Note",
     noteCouldntShow: "This note couldn't be shown.",
@@ -376,6 +378,9 @@ export const en = {
     olderFailed: "Older notes didn't load. ",
     recordedBy: "Recorded by",
     search: "Search",
+    searchCount: (count: number) =>
+      plural(count, { one: "{n} note", other: "{n} notes" }),
+    searching: "Searching…",
     show: "Show",
     showAll: "All",
     showPrivate: "Private",
