@@ -131,7 +131,7 @@ const fitted = (
   language: string | null
 ) =>
   Response.json({
-    segments: [{ avg_logprob: scores[language ?? ""] ?? -9, end: 3, start: 0 }],
+    segments: [{ avg_logprob: scores[language ?? ""] ?? -9, end: 1, start: 0 }],
     text: `said in ${language}`,
   });
 
