@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off asyncFunction:off newPromise:off globalTimers:off -- Black-box tests of the built binary: they spawn dist/cli.js as a child process and assert on stdout, stderr, and exit codes. Node built-ins and a Promise-based stdio conversation are the right tools at that boundary, so the Effect-native diagnostics are off here.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -170,6 +170,69 @@ describe("built CLI", () => {
     expect(document.paths["/notes/{noteId}"]?.get).toBeDefined();
     expect(document.paths["/notes/{noteId}"]?.delete).toBeUndefined();
     expect(document.paths["/taxonomy"]?.put).toBeUndefined();
+  });
+});
+
+describe("built vault export", () => {
+  it("tells the operator that private notes are included", () => {
+    const result = runCli(["exportVault", "--help"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Private notes are included");
+    expect(result.stdout).toContain("--excludePrivate");
+  });
+
+  it("writes nothing without approval, and exports with --yes", () => {
+    const target = path.join(
+      mkdtempSync(path.join(tmpdir(), "murmur-e2e-export-")),
+      "export"
+    );
+
+    const refused = runCli(["exportVault", target]);
+
+    expect(refused.status).not.toBe(0);
+    expect(`${refused.stdout}${refused.stderr}`).toContain(
+      "Use --yes for explicit approval"
+    );
+    expect(existsSync(target)).toBe(false);
+
+    const approved = runCli(["exportVault", target, "--yes"]);
+
+    expect(approved.status).toBe(0);
+    expect(approved.stdout).toContain(`Exported 0 notes to ${target}`);
+    expect(existsSync(target)).toBe(true);
+  });
+
+  it("is not a REST route or an MCP tool", async () => {
+    const document = decodeOpenApi(runCli(["openapi"]).stdout);
+
+    const responses = await mcpConversation([
+      {
+        id: 1,
+        jsonrpc: "2.0",
+        method: "initialize",
+        params: {
+          capabilities: {},
+          clientInfo: { name: "e2e", version: "0.0.0" },
+          protocolVersion: "2025-06-18",
+        },
+      },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { id: 2, jsonrpc: "2.0", method: "tools/list", params: {} },
+    ]);
+
+    const listing = decodeToolsList(
+      responses.find((response) => response.id === 2)?.result
+    );
+
+    expect(Object.keys(document.paths)).toContain("/listNotes");
+    expect(
+      Object.keys(document.paths).filter((route) => /export/iu.test(route))
+    ).toEqual([]);
+    expect(listing.tools.map((tool) => tool.name)).toContain("listNotes");
+    expect(listing.tools.filter((tool) => /export/iu.test(tool.name))).toEqual(
+      []
+    );
   });
 });
 

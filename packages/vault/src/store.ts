@@ -8,6 +8,7 @@ import {
   MAX_DICTIONARY_TERMS,
   MAX_TAXONOMY_TAGS,
   NoteIdSchema,
+  NoteProvenanceSchema,
   NoteSchema,
   planTaxonomy,
   TaxonomyEntrySchema,
@@ -140,6 +141,25 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       FROM share_links l
       JOIN notes n ON n.id = l.note_id
       WHERE l.token_sha256 = ${tokenSha256}
+    `,
+  });
+
+  const findProvenance = SqlSchema.findOneOption({
+    Request: NoteIdSchema,
+    Result: NoteProvenanceSchema,
+    execute: (id) => sql`
+      SELECT
+        k.model AS "classificationModel",
+        c.model AS "correctionModel",
+        e.edited_at AS "editedAt",
+        t.language AS "language",
+        t.model AS "transcriptModel"
+      FROM notes n
+      LEFT JOIN transcripts t ON t.note_id = n.id
+      LEFT JOIN corrections c ON c.note_id = n.id
+      LEFT JOIN classifications k ON k.note_id = n.id
+      LEFT JOIN transcript_edits e ON e.note_id = n.id
+      WHERE n.id = ${id}
     `,
   });
 
@@ -611,6 +631,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     findByKey: (key: IdempotencyKey) => findByKey(key),
     findByShareToken: (tokenSha256: string) => findByShareToken(tokenSha256),
     findDevice: (id: DeviceId) => findDeviceById(id),
+    findProvenance,
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
     getDictionary,

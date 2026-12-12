@@ -2,6 +2,7 @@ import { toCommand } from "@murmur/capability";
 import {
   CurrentWorkspace,
   ensureSetupInvitation,
+  exportVault,
   NoteProcessor,
 } from "@murmur/core";
 import { Console, Effect, Layer, Option } from "effect";
@@ -19,11 +20,45 @@ import { VERSION } from "./version.js";
 
 export { VERSION } from "./version.js";
 
-const capabilityCommands = commandCapabilities.map((capability) =>
-  capability.contract.needsApproval
-    ? toCommand(capability, { promptForApproval: true })
-    : toCommand(capability)
-);
+const notes = (count: number) => `${count} ${count === 1 ? "note" : "notes"}`;
+
+const describeExport = (result: typeof exportVault.contract.output.Type) =>
+  [
+    `Exported ${notes(result.exported)} to ${result.directory}`,
+    ...(result.privateLeftOut === 0
+      ? []
+      : [`Left out ${notes(result.privateLeftOut)} marked private, as asked`]),
+    ...(result.skipped === 0
+      ? []
+      : [
+          `Skipped ${notes(result.skipped)}:`,
+          ...result.skippedNotes.map(
+            (skipped) => `  ${skipped.noteId}: ${skipped.reason}`
+          ),
+          ...(result.skipped > result.skippedNotes.length
+            ? [
+                `  and ${result.skipped - result.skippedNotes.length} more, not listed`,
+              ]
+            : []),
+        ]),
+  ].join("\n");
+
+const exportVaultCommand = toCommand(exportVault, {
+  positional: ["directory"],
+  promptForApproval: true,
+  render: describeExport,
+});
+
+const capabilityCommands = [
+  ...commandCapabilities
+    .filter((capability) => capability !== exportVault)
+    .map((capability) =>
+      capability.contract.needsApproval
+        ? toCommand(capability, { promptForApproval: true })
+        : toCommand(capability)
+    ),
+  exportVaultCommand,
+];
 
 const openapiCommand = Command.make("openapi", {}, () =>
   Console.log(JSON.stringify(http.openApi(), null, 2))

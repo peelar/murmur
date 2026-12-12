@@ -583,6 +583,74 @@ it.layer(
     );
   });
 
+  describe("provenance", () => {
+    test.effect(
+      "names the models and language behind a note's text, and nothing for a note that has none",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* provenance() {
+            const vault = yield* Vault;
+            const capture = yield* makeCapture(1000);
+            const stranger = yield* makeCapture(1000);
+            yield* vault.recordCapture(primary, capture);
+
+            const bare = yield* vault.findProvenance(primary, capture.id);
+
+            yield* vault.saveTranscript(
+              primary,
+              capture.id,
+              { language: "pl", model: "stt-1", text: "nie pamiętał bezry" },
+              2000
+            );
+            yield* vault.saveCorrection(
+              primary,
+              capture.id,
+              { model: "fixer-2", text: "nie pamiętał Ezry" },
+              2500
+            );
+            yield* vault.saveClassification(
+              primary,
+              capture.id,
+              {
+                model: "text:writer-3;tagger-4",
+                summary: "O Ezrze.",
+                tags: ["family"],
+                title: "Ezra",
+              },
+              3000
+            );
+            yield* vault.editTranscript(primary, capture.id, {
+              at: 4000,
+              editedBy: null,
+              text: "Nie pamiętał Ezry.",
+            });
+
+            expect(bare).toEqual(
+              Option.some({
+                classificationModel: null,
+                correctionModel: null,
+                editedAt: null,
+                language: null,
+                transcriptModel: null,
+              })
+            );
+            expect(yield* vault.findProvenance(primary, capture.id)).toEqual(
+              Option.some({
+                classificationModel: "text:writer-3;tagger-4",
+                correctionModel: "fixer-2",
+                editedAt: 4000,
+                language: "pl",
+                transcriptModel: "stt-1",
+              })
+            );
+            expect(
+              Option.isNone(yield* vault.findProvenance(primary, stranger.id))
+            ).toBe(true);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+  });
+
   describe("workspace settings", () => {
     test.effect("start with correction on and keep what is saved", () =>
       inTempVault((directory) =>

@@ -9,6 +9,7 @@ import { DeviceIdSchema, DeviceNameSchema, DeviceSchema } from "./device.js";
 import { DictionarySchema } from "./dictionary.js";
 import { EmailTaken } from "./email-taken.js";
 import { EmptyAudio } from "./empty-audio.js";
+import { ExportFailed } from "./export-failed.js";
 import { ForbiddenResponse } from "./forbidden.js";
 import { InvitationEmailMismatch } from "./invitation-email-mismatch.js";
 import { InvitationNotFound } from "./invitation-not-found.js";
@@ -415,6 +416,34 @@ export const resetPasswordContract = defineContract("resetPassword", {
     token: InvitationTokenSchema,
   }),
   output: PersonSchema,
+});
+
+export const exportVaultContract = defineContract("exportVault", {
+  annotations: { idempotent: true },
+  description:
+    "Write every note as a Markdown file with its recording beside it, in a folder per year, for reading in a file manager or Obsidian. Private notes are included, because whoever runs this command on the server can already read every note; pass --excludePrivate to leave them out. Running it again into the same directory rewrites the same files and renames a note whose title changed. The vault stays the system of record.",
+  failure: Schema.Union([ExportFailed, ArchiveUnavailable, VaultUnavailable]),
+  input: Schema.Struct({
+    directory: Schema.NonEmptyString.annotate({
+      description:
+        "Directory to write into, created when missing. A relative path starts where the command runs",
+    }),
+    excludePrivate: Schema.Boolean.annotate({
+      description: "Leave out notes marked private",
+    }),
+  }),
+  needsApproval: true,
+  output: Schema.Struct({
+    directory: Schema.String,
+    exported: Schema.Int,
+    privateLeftOut: Schema.Int,
+    skipped: Schema.Int,
+    skippedNotes: Schema.Array(
+      Schema.Struct({ noteId: NoteIdSchema, reason: Schema.String })
+    ).annotate({
+      description: "The first 100 notes that were not written, with the reason",
+    }),
+  }),
 });
 
 export const browserApi = defineHttpApi(

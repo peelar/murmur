@@ -156,6 +156,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "read a device", (store) =>
             store.findDevice(id)
           ),
+        findProvenance: (workspace, id) =>
+          withStore(workspace, "read a note's provenance", (store) =>
+            store.findProvenance(id)
+          ),
         findSharedNote: (workspace, tokenSha256) =>
           withStore(workspace, "find a shared note", (store) =>
             store.findByShareToken(tokenSha256)

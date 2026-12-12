@@ -5,6 +5,7 @@ import type { Classification } from "./classifier.js";
 import type { Correction } from "./corrector.js";
 import type { Device, DeviceId, DeviceRecord } from "./device.js";
 import type { Dictionary } from "./dictionary.js";
+import type { NoteProvenance } from "./note-provenance.js";
 import type {
   IdempotencyKey,
   NewCapture,
@@ -134,6 +135,10 @@ export class Vault extends Context.Service<
       workspace: WorkspaceId,
       id: NoteId
     ) => Effect.Effect<Option.Option<string>, VaultUnavailable>;
+    readonly findProvenance: (
+      workspace: WorkspaceId,
+      id: NoteId
+    ) => Effect.Effect<Option.Option<NoteProvenance>, VaultUnavailable>;
     readonly recordState: (
       workspace: WorkspaceId,
       id: NoteId,

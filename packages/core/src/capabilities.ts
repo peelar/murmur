@@ -3,6 +3,7 @@ import { deleteNote } from "./delete-note.js";
 import { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 import { discardTranscriptEdit } from "./discard-transcript-edit.js";
 import { editTranscript } from "./edit-transcript.js";
+import { exportVault } from "./export-vault.js";
 import { getNoteAudio } from "./get-note-audio.js";
 import { getNote } from "./get-note.js";
 import { listDictionary } from "./list-dictionary.js";
@@ -79,9 +80,12 @@ export const sharedNoteCapabilities = [
   getSharedNoteAudio,
 ] as const;
 
+export const operatorCapabilities = [exportVault] as const;
+
 export const capabilities = [
   ...browserCapabilities,
   ...workspaceAdminCapabilities,
   ...invitationCapabilities,
   ...sharedNoteCapabilities,
+  ...operatorCapabilities,
 ] as const;

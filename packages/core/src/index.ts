@@ -141,6 +141,19 @@ export { issueDeviceToken, listDevices, revokeDevice } from "./devices.js";
 
 export { deleteNote } from "./delete-note.js";
 
+export { exportVault } from "./export-vault.js";
+
+export { exportVaultContract } from "./contracts.js";
+
+export { ExportFailed } from "./export-failed.js";
+
+export { noteTitle } from "./note-title.js";
+
+export {
+  NoteProvenanceSchema,
+  type NoteProvenance,
+} from "./note-provenance.js";
+
 export { editTranscript } from "./edit-transcript.js";
 
 export { discardTranscriptEdit } from "./discard-transcript-edit.js";
