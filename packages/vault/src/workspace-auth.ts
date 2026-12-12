@@ -28,9 +28,21 @@ const ownOrigin = (request: Request | undefined) => {
   return [`${protocol}://${request.headers.get("host") ?? url.host}`];
 };
 
+type AuthLogLevel = "debug" | "error" | "info" | "warn";
+
+const SEVERITY = {
+  debug: "Debug",
+  error: "Error",
+  info: "Info",
+  warn: "Warn",
+} as const;
+
+const UNSET_BASE_URL_WARNING = "[better-auth] Base URL could not be determined";
+
 const makeAuthWith = (
   options: AuthOptions,
-  database: ReturnType<typeof drizzle>
+  database: ReturnType<typeof drizzle>,
+  log: (level: AuthLogLevel, message: string) => void
 ) =>
   betterAuth({
     advanced: {
@@ -52,6 +64,13 @@ const makeAuthWith = (
       enabled: true,
       maxPasswordLength: 128,
       minPasswordLength: 12,
+    },
+    logger: {
+      log: (level, message) => {
+        if (!message.startsWith(UNSET_BASE_URL_WARNING)) {
+          log(level, message);
+        }
+      },
     },
     rateLimit: { enabled: true, storage: "memory" },
     secret: Redacted.value(options.secret),
@@ -96,7 +115,11 @@ const buildWorkspaceAuth = Effect.fn("WorkspaceAuthInstance.build")(
       }
     );
 
-    return makeAuthWith(options, database);
+    const fork = Effect.runForkWith(context);
+
+    return makeAuthWith(options, database, (level, message) => {
+      fork(Effect.logWithLevel(SEVERITY[level])(message));
+    });
   }
 );
 

@@ -59,6 +59,8 @@ export const en = {
     createAccount: "Create account",
     creatingAccount: "Creating your account",
     email: "Email",
+    firstAccount:
+      "Nobody has an account yet. Create the admin account; you'll invite everyone else from Settings.",
     invited: "You’ve been invited. Choose how you’ll sign in.",
     name: "Name",
     newPassword: "New password",

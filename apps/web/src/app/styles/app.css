@@ -1131,6 +1131,12 @@ body {
   background: var(--paper-raised);
 }
 
+.field-input[readonly] {
+  border-color: var(--line);
+  background: var(--paper-sunk);
+  color: var(--ink-soft);
+}
+
 .form-error {
   min-height: 1.5em;
   color: var(--danger);

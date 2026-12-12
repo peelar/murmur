@@ -5,6 +5,7 @@ import { SecureRandom } from "effect/crypto";
 import { CannotRemoveYourself } from "./cannot-remove-yourself.js";
 import {
   acceptInvitationContract,
+  describeInvitationContract,
   invitePersonContract,
   issuePasswordResetContract,
   listPeopleContract,
@@ -122,6 +123,31 @@ const runAcceptInvitation = Effect.fn("acceptInvitation")(
   }
 );
 
+type DescribeInput = typeof describeInvitationContract.input.Type;
+
+const runDescribeInvitation = Effect.fn("describeInvitation")(
+  function* describeInvitation({ token }: DescribeInput) {
+    const { id: workspace } = yield* CurrentWorkspace;
+    const people = yield* People;
+    const at = yield* Clock.currentTimeMillis;
+
+    const invited = yield* people.invitedEmail(
+      workspace,
+      yield* digest(token),
+      at
+    );
+
+    if (Option.isNone(invited)) {
+      return yield* new InvitationNotFound({ workspace });
+    }
+
+    return {
+      email: invited.value,
+      firstAccount: (yield* people.count(workspace)) === 0,
+    };
+  }
+);
+
 const PEOPLE_LIMIT = 100;
 
 const runListPeople = Effect.fn("listPeople")(function* listPeople() {
@@ -223,6 +249,11 @@ export const invitePerson = implement(invitePersonContract, runInvitePerson);
 export const acceptInvitation = implement(
   acceptInvitationContract,
   runAcceptInvitation
+);
+
+export const describeInvitation = implement(
+  describeInvitationContract,
+  runDescribeInvitation
 );
 
 export const listPeople = implement(listPeopleContract, runListPeople);

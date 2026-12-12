@@ -121,6 +121,24 @@ const acceptOverHttp = Effect.fn("acceptOverHttp")(function* acceptOverHttp(
   );
 });
 
+const describeOverHttp = Effect.fn("describeOverHttp")(
+  function* describeOverHttp(token: string) {
+    const origin = yield* originOf;
+
+    return yield* send(
+      HttpClientRequest.post("/browser/welcome/invitations/describe").pipe(
+        HttpClientRequest.bodyJsonUnsafe({ token })
+      ),
+      { origin }
+    );
+  }
+);
+
+const Described = Schema.Struct({
+  email: Schema.NullOr(Schema.String),
+  firstAccount: Schema.Boolean,
+});
+
 const clients = { issued: 0 };
 
 const nextClient = () => {
@@ -593,9 +611,27 @@ describe("browser sessions", () => {
         .handler({ email: "ada@example.com", role: "member" })
         .pipe(Effect.provide(Approval.allowAll));
 
+      const described = yield* describeOverHttp(token);
       const wrong = yield* acceptOverHttp(token, "eve@example.com");
       const first = yield* acceptOverHttp(token, "ada@example.com");
       const again = yield* acceptOverHttp(token, "ada@example.com");
+      const used = yield* describeOverHttp(token);
+
+      const next = yield* invitePerson
+        .handler({ role: "member" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      const nextDescribed = yield* describeOverHttp(next.token);
+
+      expect(
+        yield* Schema.decodeUnknownEffect(Described)(yield* described.json)
+      ).toEqual({ email: "ada@example.com", firstAccount: true });
+      expect(
+        yield* Schema.decodeUnknownEffect(Described)(yield* nextDescribed.json)
+      ).toEqual({ email: null, firstAccount: false });
+      expect(
+        (yield* Schema.decodeUnknownEffect(Tagged)(yield* used.json))._tag
+      ).toBe("InvitationNotFound");
 
       expect(
         (yield* Schema.decodeUnknownEffect(Tagged)(yield* wrong.json))._tag
@@ -615,6 +651,14 @@ describe("browser sessions", () => {
         const replaced = yield* ensureSetupInvitation(DEFAULT_WORKSPACE);
 
         expect(Option.isSome(first)).toBe(true);
+
+        const described = yield* describeOverHttp(
+          Option.getOrThrow(replaced).token
+        );
+
+        expect(
+          yield* Schema.decodeUnknownEffect(Described)(yield* described.json)
+        ).toEqual({ email: null, firstAccount: true });
 
         const stale = yield* acceptOverHttp(
           Option.getOrThrow(first).token,

@@ -1,7 +1,7 @@
 import { Transcriber, TranscriptionFailed } from "@murmur/core";
 import type { Dictionary } from "@murmur/core";
 import type { Redacted } from "effect";
-import { Data, Effect, Layer, Option, Schema } from "effect";
+import { Data, Effect, Layer, Option, Schema, SchemaGetter } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientError, HttpClientResponse } from "effect/http";
 
@@ -18,6 +18,13 @@ export const LanguagesSchema = Schema.Array(LanguageSchema).check(
       ? undefined
       : "Languages must be distinct two-letter codes"
   )
+);
+
+export const LanguagesFromStringSchema = Schema.String.pipe(
+  Schema.decodeTo(LanguagesSchema, {
+    decode: SchemaGetter.split(),
+    encode: SchemaGetter.transform((languages) => languages.join(",")),
+  })
 );
 
 export interface OpenAiTranscriberOptions {

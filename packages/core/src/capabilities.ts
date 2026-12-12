@@ -11,6 +11,7 @@ import { listNotes } from "./list-notes.js";
 import { listTaxonomy } from "./list-taxonomy.js";
 import {
   acceptInvitation,
+  describeInvitation,
   invitePerson,
   issuePasswordReset,
   listPeople,
@@ -72,6 +73,7 @@ export const workspaceAdminCapabilities = [
 
 export const invitationCapabilities = [
   acceptInvitation,
+  describeInvitation,
   resetPassword,
 ] as const;
 

@@ -46,8 +46,20 @@ const notFound = new InvitationNotFound({
   workspace: Schema.decodeSync(WorkspaceIdSchema)("home"),
 });
 
+const plainInvitation = { email: null, firstAccount: false };
+
+const opened = (invitation: {
+  readonly email: string | null;
+  readonly firstAccount: boolean;
+}) =>
+  Effect.gen(function* open() {
+    const s = yield* HtmlScene.make(WelcomePageNoDeps, { token });
+
+    return s.loaded("invitation", invitation);
+  });
+
 const filled = Effect.gen(function* fill() {
-  const s = yield* HtmlScene.make(WelcomePageNoDeps, { token });
+  const s = yield* opened(plainInvitation);
 
   return s
     .type(name, "  Ada  ")
@@ -58,7 +70,7 @@ const filled = Effect.gen(function* fill() {
 describe("the invitation page", () => {
   it.effect("says the person was invited and asks for a new password", () =>
     Effect.gen(function* shows() {
-      const s = yield* HtmlScene.make(WelcomePageNoDeps, { token });
+      const s = yield* opened(plainInvitation);
 
       s.expect(Locator.text(t.auth.invited))
         .toExist()
@@ -152,6 +164,53 @@ describe("the invitation page", () => {
         .expect(create)
         .toBeDisabled(false)
         .expectNone();
+    })
+  );
+});
+
+describe("what the invitation says about itself", () => {
+  it.effect("greets the first admin instead of saying they were invited", () =>
+    Effect.gen(function* firstAdmin() {
+      const s = yield* opened({ email: null, firstAccount: true });
+
+      s.expect(Locator.text(t.auth.firstAccount))
+        .toExist()
+        .expect(Locator.text(t.auth.invited))
+        .toBeAbsent();
+    })
+  );
+
+  it.effect("fills in and locks the address the invitation is for", () =>
+    Effect.gen(function* invitedAddress() {
+      const s = yield* opened({
+        email: "ada@example.com",
+        firstAccount: false,
+      });
+
+      s.expect(email)
+        .toHaveValue("ada@example.com")
+        .expect(email)
+        .toHaveAttribute("readonly", "")
+        .type(name, "Ada")
+        .type(password, "correct horse battery")
+        .click(create)
+        .expectExact(AcceptInvitation);
+
+      expect(s.pending[0]?.command.args).toMatchObject({
+        payload: { email: "ada@example.com", name: "Ada" },
+      });
+
+      s.fail(AcceptInvitation, notFound);
+    })
+  );
+
+  it.effect("says a used or expired link is dead before anyone types", () =>
+    Effect.gen(function* deadLink() {
+      const s = yield* HtmlScene.make(WelcomePageNoDeps, { token });
+
+      s.loadFailed("invitation", notFound)
+        .expect(alert)
+        .toHaveText(t.errors.invitationNotFound);
     })
   );
 });

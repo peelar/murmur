@@ -20,6 +20,7 @@ export {
 
 export {
   acceptInvitation,
+  describeInvitation,
   ensureSetupInvitation,
   invitationPath,
   invitePerson,
@@ -105,6 +106,7 @@ export {
   CaptureResult,
   acceptInvitationContract,
   adminApi,
+  describeInvitationContract,
   browserApi,
   invitationApi,
   sharedNoteApi,

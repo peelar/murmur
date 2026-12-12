@@ -71,6 +71,8 @@ export const pl: Messages = {
     createAccount: "Utwórz konto",
     creatingAccount: "Tworzenie konta",
     email: "E-mail",
+    firstAccount:
+      "Nikt nie ma jeszcze konta. Utwórz konto administratora; pozostałe osoby zaprosisz z Ustawień.",
     invited: "Masz zaproszenie. Wybierz, jak będziesz się logować.",
     name: "Imię",
     newPassword: "Nowe hasło",

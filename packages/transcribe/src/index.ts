@@ -1,5 +1,6 @@
 export {
   LanguageSchema,
+  LanguagesFromStringSchema,
   LanguagesSchema,
   openAiTranscriberLayer,
   type OpenAiTranscriberOptions,

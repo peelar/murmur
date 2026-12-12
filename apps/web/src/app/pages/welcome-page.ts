@@ -1,4 +1,5 @@
 import { Layer, Redacted, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -6,9 +7,11 @@ import { SignIn } from "../../client/auth/commands/sign-in.js";
 import { Auth } from "../../client/auth/services/auth.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
 import { AcceptInvitation } from "../../client/murmur-invitations/commands/accept-invitation.js";
+import { DescribeInvitation } from "../../client/murmur-invitations/queries/describe-invitation.js";
 import { MurmurInvitations } from "../../client/murmur-invitations/services/murmur-invitations.js";
 import { newPasswordField } from "../components/new-password-field.js";
 import { AppRoute } from "../routes.js";
+import { queryError } from "../settings/settings-parts.js";
 
 const AppNavigation = Router.navigable(AppRoute);
 
@@ -38,6 +41,12 @@ export const WelcomePageNoDeps = Html.component({
   }),
   name: "WelcomePage",
   props: Schema.Struct({ token: Schema.String }),
+  queries: {
+    invitation: {
+      args: ({ props }) => ({ payload: { token: props.token } }),
+      query: DescribeInvitation,
+    },
+  },
 }).make({
   head: () => [Head.title(t.auth.createAccount)],
   init: () => ({
@@ -60,7 +69,10 @@ export const WelcomePageNoDeps = Html.component({
         return $.model;
       }
 
-      const email = $.model.email.trim();
+      const email = AsyncResult.isSuccess($.queries.invitation)
+        ? ($.queries.invitation.value.email ?? $.model.email.trim())
+        : $.model.email.trim();
+
       const { password } = $.model;
 
       return $.evolve({ error: null, pending: true }).run(
@@ -101,11 +113,23 @@ export const WelcomePageNoDeps = Html.component({
         )
       ),
   },
-  view: (h, model) =>
-    h.main.class("auth").children(
+  view: (h, model) => {
+    const invitation = AsyncResult.isSuccess(h.queries.invitation)
+      ? h.queries.invitation.value
+      : null;
+
+    const invitedEmail = invitation?.email ?? null;
+
+    return h.main.class("auth").children(
       h.div.class("auth-card").children(
         h.h1.class("wordmark").children("murmur"),
-        h.p.class("auth-note").children(t.auth.invited),
+        h.p
+          .class("auth-note")
+          .children(
+            invitation?.firstAccount === true
+              ? t.auth.firstAccount
+              : t.auth.invited
+          ),
         h.form
           .class("auth-form")
           .on("submit", WelcomePageMessage.SubmittedForm())
@@ -133,10 +157,11 @@ export const WelcomePageNoDeps = Html.component({
                 .attrs({
                   autocomplete: "email",
                   name: "email",
+                  readonly: invitedEmail === null ? undefined : "",
                   required: "",
                   type: "email",
                 })
-                .value(model.email)
+                .value(invitedEmail ?? model.email)
                 .on("input", ({ value }) =>
                   WelcomePageMessage.ChangedEmail({ value })
                 )
@@ -150,7 +175,7 @@ export const WelcomePageNoDeps = Html.component({
             h.p
               .class("form-error")
               .attr("role", "alert")
-              .children(model.error ?? ""),
+              .children(model.error ?? queryError(h.queries.invitation) ?? ""),
             h.button
               .class("button primary")
               .attr("type", "submit")
@@ -160,13 +185,16 @@ export const WelcomePageNoDeps = Html.component({
               )
           )
       )
-    ),
+    );
+  },
 });
 
 export const WelcomePage = WelcomePageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
-      AcceptInvitation.layer.pipe(Layer.provide(MurmurInvitations.layer)),
+      Layer.mergeAll(AcceptInvitation.layer, DescribeInvitation.layer).pipe(
+        Layer.provide(MurmurInvitations.layer)
+      ),
       SignIn.layer.pipe(Layer.provide(Auth.layer))
     )
   )

@@ -273,6 +273,19 @@ export const acceptInvitationContract = defineContract("acceptInvitation", {
   output: PersonSchema,
 });
 
+export const describeInvitationContract = defineContract("describeInvitation", {
+  annotations: { idempotent: true, readOnly: true },
+  description:
+    "Read what an invitation link offers before accepting it: the only address that may accept it, if any, and whether it creates the workspace's first account.",
+  failure: Schema.Union([InvitationNotFound, VaultUnavailable]),
+  http: { method: "POST", path: "/invitations/describe" },
+  input: Schema.Struct({ token: InvitationTokenSchema }),
+  output: Schema.Struct({
+    email: Schema.NullOr(EmailSchema),
+    firstAccount: Schema.Boolean,
+  }),
+});
+
 export const listPeopleContract = defineContract("listPeople", {
   annotations: { idempotent: true, readOnly: true },
   description: "List the people who have an account in this workspace",
@@ -492,7 +505,7 @@ export const adminApi = defineHttpApi(
 
 export const invitationApi = defineHttpApi(
   "MurmurInvitations",
-  [acceptInvitationContract, resetPasswordContract],
+  [acceptInvitationContract, describeInvitationContract, resetPasswordContract],
   {
     guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
     prefix: "/browser/welcome",

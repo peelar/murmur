@@ -16,7 +16,10 @@ import {
 import type { WorkspaceId } from "@murmur/core";
 import { openAiCorrectorLayer } from "@murmur/correct";
 import { openAiSummarizerLayer } from "@murmur/summarize";
-import { LanguageSchema, openAiTranscriberLayer } from "@murmur/transcribe";
+import {
+  LanguagesFromStringSchema,
+  openAiTranscriberLayer,
+} from "@murmur/transcribe";
 import { localVaultLayer } from "@murmur/vault";
 import {
   Config,
@@ -142,8 +145,8 @@ export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
     jev: jevProvider,
     summarizer: summarizerProvider,
     transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
-    transcriberLanguages: Config.Array(
-      LanguageSchema,
+    transcriberLanguages: Config.schema(
+      LanguagesFromStringSchema,
       "MURMUR_TRANSCRIBER_LANGUAGES"
     ).pipe(Config.withDefault([])),
     transcriberVadFilter: Config.Boolean("MURMUR_TRANSCRIBER_VAD_FILTER").pipe(
