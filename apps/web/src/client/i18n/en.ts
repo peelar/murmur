@@ -8,6 +8,7 @@ export const en = {
     accountSettings: "Account",
     dictionary: "Dictionary",
     goToNotes: "Go to your notes",
+    importRecordings: "Import recordings",
     notFound: "This page doesn't exist.",
     record: "Record",
     recordNote: "Record a note",
@@ -125,6 +126,37 @@ export const en = {
     vaultUnavailable: "Murmur's notes aren't answering. Try again in a moment.",
     wrongAddress:
       "murmur refused this address. Open murmur at the address your admin shared.",
+  },
+  importing: {
+    alreadyImported: "Already imported",
+    choose: "Choose recordings",
+    converting: "Converting",
+    dates:
+      "Murmur uses the recording time stored inside the file. Where a file has none, it uses the file's own date and says so.",
+    fileDate: "file date",
+    imported: "Imported",
+    intro:
+      "Bring in recordings you already have, such as files shared from Voice Memos. Each one becomes a private note on the day it was recorded.",
+    leave: "Leave",
+    leaveText:
+      "The recordings still waiting won't be imported. You can import them later; the ones already in Murmur won't be added twice.",
+    leaveTitle: "Stop importing?",
+    needsHttps:
+      "Importing needs Murmur's HTTPS address. Open it from there to import.",
+    noSound: "This recording has no sound.",
+    notAudio: "Murmur can't read this file as audio.",
+    progress: (current: number, total: number) =>
+      `Importing ${current} of ${total}. Keep this page open.`,
+    skipped: "Skipped",
+    start: "Start import",
+    stay: "Keep importing",
+    summary: (imported: number, already: number, skipped: number) =>
+      `Done. Imported: ${imported}, already imported: ${already}, skipped: ${skipped}.`,
+    tooLong: (minutes: number) =>
+      `Longer than ${minutes} minutes, the most Murmur keeps in one note.`,
+    unreadable: "Murmur couldn't read this file. Choose it again.",
+    uploading: "Uploading",
+    waiting: "Waiting",
   },
   note: {
     add: "Add",

@@ -17,6 +17,7 @@ export const pl: Messages = {
     accountSettings: "Konto",
     dictionary: "Słownik",
     goToNotes: "Przejdź do swoich notatek",
+    importRecordings: "Importuj nagrania",
     notFound: "Ta strona nie istnieje.",
     record: "Nagraj",
     recordNote: "Nagraj notatkę",
@@ -140,6 +141,37 @@ export const pl: Messages = {
       "Notatki Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
     wrongAddress:
       "murmur odrzucił ten adres. Otwórz murmur pod adresem udostępnionym przez administratora.",
+  },
+  importing: {
+    alreadyImported: "Już zaimportowane",
+    choose: "Wybierz nagrania",
+    converting: "Konwertowanie",
+    dates:
+      "Murmur bierze czas nagrania zapisany w pliku. Gdy plik go nie ma, bierze datę samego pliku i to zaznacza.",
+    fileDate: "data pliku",
+    imported: "Zaimportowane",
+    intro:
+      "Dodaj nagrania, które już masz, na przykład pliki udostępnione z Notatek głosowych. Każde stanie się prywatną notatką w dniu, w którym je nagrano.",
+    leave: "Wyjdź",
+    leaveText:
+      "Nagrania, które jeszcze czekają, nie zostaną zaimportowane. Możesz zaimportować je później; te, które już są w Murmurze, nie dodadzą się drugi raz.",
+    leaveTitle: "Przerwać import?",
+    needsHttps:
+      "Import działa tylko pod adresem HTTPS Murmura. Otwórz go tam, aby importować.",
+    noSound: "To nagranie nie zawiera dźwięku.",
+    notAudio: "Murmur nie potrafi odczytać tego pliku jako dźwięku.",
+    progress: (current: number, total: number) =>
+      `Importuję ${current} z ${total}. Nie zamykaj tej strony.`,
+    skipped: "Pominięte",
+    start: "Zacznij import",
+    stay: "Importuj dalej",
+    summary: (imported: number, already: number, skipped: number) =>
+      `Gotowe. Zaimportowane: ${imported}, już zaimportowane: ${already}, pominięte: ${skipped}.`,
+    tooLong: (minutes: number) =>
+      `Dłuższe niż ${minutes} min, a tyle najwyżej Murmur mieści w jednej notatce.`,
+    unreadable: "Murmur nie mógł odczytać tego pliku. Wybierz go ponownie.",
+    uploading: "Przesyłanie",
+    waiting: "Czeka",
   },
   note: {
     add: "Dodaj",

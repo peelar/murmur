@@ -12,6 +12,7 @@ import { locale } from "../client/i18n/locale.js";
 import { t } from "../client/i18n/messages.js";
 import { icon } from "./components/icon.js";
 import { AccountPage } from "./pages/account-page.js";
+import { ImportPage } from "./pages/import-page.js";
 import { ResetPasswordPage } from "./pages/reset-password-page.js";
 import { settingsPage } from "./pages/settings-page.js";
 import { SharedNotePage } from "./pages/shared-note-page.js";
@@ -37,6 +38,11 @@ const menuItems = (viewer: Session) => [
     href: AppRoute.Account.href(),
     label: t.app.accountSettings,
     value: "account",
+  },
+  {
+    href: AppRoute.Import.href(),
+    label: t.app.importRecordings,
+    value: "import",
   },
   ...(viewer.role === "admin"
     ? [
@@ -295,6 +301,15 @@ export const AppNoDeps = Html.component({
             .children(
               topBar(h, null, value, model),
               AccountPage(h, { key: "account", props: { viewer: value } })
+            );
+        }
+
+        if (Predicate.isTagged(route, "Import")) {
+          return h.div
+            .class("app")
+            .children(
+              topBar(h, null, value, model),
+              ImportPage(h, { key: "import", props: { viewer: value } })
             );
         }
 

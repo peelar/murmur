@@ -66,25 +66,29 @@ describe("the app's settings", () => {
     })
   );
 
-  it.effect("offers an admin Account, Settings and Sign out", () =>
-    Effect.gen(function* adminMenu() {
-      const s = yield* HtmlScene.make(AppNoDeps, {
-        route: AppRoute.Account(),
-      });
+  it.effect(
+    "offers an admin Account, Import recordings, Settings and Sign out",
+    () =>
+      Effect.gen(function* adminMenu() {
+        const s = yield* HtmlScene.make(AppNoDeps, {
+          route: AppRoute.Account(),
+        });
 
-      s.loaded("session", alex)
-        .expectNone()
-        .childEmit(Menu, "account", openMenu)
-        .expect(HtmlLocator.role("menuitem"))
-        .toHaveCount(3)
-        .expect(HtmlLocator.role("menuitem", { name: "Account" }))
-        .toHaveAttribute("href", AppRoute.Account.href())
-        .expect(HtmlLocator.role("menuitem", { name: "Settings" }))
-        .toHaveAttribute("href", AppRoute.Settings.href());
-    })
+        s.loaded("session", alex)
+          .expectNone()
+          .childEmit(Menu, "account", openMenu)
+          .expect(HtmlLocator.role("menuitem"))
+          .toHaveCount(4)
+          .expect(HtmlLocator.role("menuitem", { name: "Account" }))
+          .toHaveAttribute("href", AppRoute.Account.href())
+          .expect(HtmlLocator.role("menuitem", { name: "Import recordings" }))
+          .toHaveAttribute("href", AppRoute.Import.href())
+          .expect(HtmlLocator.role("menuitem", { name: "Settings" }))
+          .toHaveAttribute("href", AppRoute.Settings.href());
+      })
   );
 
-  it.effect("offers a member only Account and Sign out", () =>
+  it.effect("offers a member everything but Settings", () =>
     Effect.gen(function* memberMenu() {
       const s = yield* HtmlScene.make(AppNoDeps, {
         route: AppRoute.Account(),
@@ -94,7 +98,7 @@ describe("the app's settings", () => {
         .expectNone()
         .childEmit(Menu, "account", openMenu)
         .expect(HtmlLocator.role("menuitem"))
-        .toHaveCount(2)
+        .toHaveCount(3)
         .expect(HtmlLocator.role("menuitem", { name: "Settings" }))
         .toBeAbsent();
     })

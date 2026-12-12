@@ -1,0 +1,90 @@
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.import-choose {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+
+  &:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  &[data-disabled] {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.import-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.import-file {
+  display: grid;
+  min-width: 0;
+}
+
+.import-name {
+  overflow-wrap: anywhere;
+}
+
+.import-date {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}
+
+.import-state {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+a.import-state {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.import-row[data-state="Waiting"] .import-state {
+  color: var(--ink-faint);
+}
+
+.import-row[data-state="Skipped"] .import-state {
+  color: var(--danger);
+}
+
+.import-reason {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.import-progress {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+
+  &:empty {
+    display: none;
+  }
+}

@@ -29,6 +29,7 @@ const timelineSearch = {
 export const AppRoute = Route.union({
   Account: Route.make("/account"),
   Home: Route.make("/", { search: timelineSearch }),
+  Import: Route.make("/import"),
   Invite: Route.make("/invite/:token", { params: { token: Schema.String } }),
   NotFound: Route.make("/*"),
   Note: Route.make("/n/:noteId", {
