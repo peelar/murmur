@@ -1,4 +1,4 @@
-# @murmur/cli
+# @fonoteka/cli
 
 ## 0.3.0
 

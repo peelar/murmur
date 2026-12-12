@@ -3,7 +3,7 @@ import {
   InvitationNotFound,
   PersonSchema,
   WorkspaceIdSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
@@ -17,8 +17,8 @@ import {
 import { AppRoute } from "../src/app/routes.js";
 import { SignIn } from "../src/client/auth/commands/sign-in.js";
 import { SignInRefused } from "../src/client/domain/sign-in-refused.js";
+import { AcceptInvitation } from "../src/client/fonoteka-invitations/commands/accept-invitation.js";
 import { t } from "../src/client/i18n/messages.js";
-import { AcceptInvitation } from "../src/client/murmur-invitations/commands/accept-invitation.js";
 
 const token = "a".repeat(64);
 

@@ -22,12 +22,12 @@ export class Classifier extends Context.Service<
     ) => Effect.Effect<TagClassification, ClassificationFailed>;
     readonly enabled: boolean;
   }
->()("@murmur/core/Classifier") {
+>()("@fonoteka/core/Classifier") {
   static readonly disabledLayer = Layer.succeed(this, {
     classify: () =>
       Effect.fail(
         new ClassificationFailed({
-          reason: "Tag classification is disabled. Set MURMUR_JEV_API_KEY.",
+          reason: "Tag classification is disabled. Set FONOTEKA_JEV_API_KEY.",
         })
       ),
     enabled: false,

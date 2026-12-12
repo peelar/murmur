@@ -9,13 +9,13 @@ import { MarkNoteOpened } from "../src/app/note-marks/mark-note-opened.js";
 import { CopyText } from "../src/app/note/copy-text.js";
 import { NotePaneEvents, NotePaneNoDeps } from "../src/app/note/note-pane.js";
 import type { Session } from "../src/client/domain/session.js";
-import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
-import { CreateShareLink } from "../src/client/murmur-browser/commands/create-share-link.js";
-import { DeleteNote } from "../src/client/murmur-browser/commands/delete-note.js";
-import { DiscardTranscriptEdit } from "../src/client/murmur-browser/commands/discard-transcript-edit.js";
-import { EditTranscript } from "../src/client/murmur-browser/commands/edit-transcript.js";
-import { ReprocessNote } from "../src/client/murmur-browser/commands/reprocess-note.js";
-import { SetNoteVisibility } from "../src/client/murmur-browser/commands/set-note-visibility.js";
+import { SetDictionary } from "../src/client/fonoteka-admin/commands/set-dictionary.js";
+import { CreateShareLink } from "../src/client/fonoteka-browser/commands/create-share-link.js";
+import { DeleteNote } from "../src/client/fonoteka-browser/commands/delete-note.js";
+import { DiscardTranscriptEdit } from "../src/client/fonoteka-browser/commands/discard-transcript-edit.js";
+import { EditTranscript } from "../src/client/fonoteka-browser/commands/edit-transcript.js";
+import { ReprocessNote } from "../src/client/fonoteka-browser/commands/reprocess-note.js";
+import { SetNoteVisibility } from "../src/client/fonoteka-browser/commands/set-note-visibility.js";
 import { makeNote } from "./fixtures.js";
 
 const alex: Session = {

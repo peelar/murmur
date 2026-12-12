@@ -32,7 +32,7 @@ jobs:
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const status = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/changeset-status.json`, "utf8"));
-            if (!status.releases.some(release => release.name === "@murmur/cli")) {
-              throw new Error("The changeset must include a version bump for @murmur/cli.");
+            if (!status.releases.some(release => release.name === "@fonoteka/cli")) {
+              throw new Error("The changeset must include a version bump for @fonoteka/cli.");
             }
           '

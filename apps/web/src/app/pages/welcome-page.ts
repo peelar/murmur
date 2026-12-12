@@ -5,10 +5,10 @@ import { Html } from "effect/ui/html";
 
 import { SignIn } from "../../client/auth/commands/sign-in.js";
 import { Auth } from "../../client/auth/services/auth.js";
+import { AcceptInvitation } from "../../client/fonoteka-invitations/commands/accept-invitation.js";
+import { DescribeInvitation } from "../../client/fonoteka-invitations/queries/describe-invitation.js";
+import { FonotekaInvitations } from "../../client/fonoteka-invitations/services/fonoteka-invitations.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { AcceptInvitation } from "../../client/murmur-invitations/commands/accept-invitation.js";
-import { DescribeInvitation } from "../../client/murmur-invitations/queries/describe-invitation.js";
-import { MurmurInvitations } from "../../client/murmur-invitations/services/murmur-invitations.js";
 import { newPasswordField } from "../components/new-password-field.js";
 import { AppRoute } from "../routes.js";
 import { queryError } from "../settings/settings-parts.js";
@@ -193,7 +193,7 @@ export const WelcomePage = WelcomePageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       Layer.mergeAll(AcceptInvitation.layer, DescribeInvitation.layer).pipe(
-        Layer.provide(MurmurInvitations.layer)
+        Layer.provide(FonotekaInvitations.layer)
       ),
       SignIn.layer.pipe(Layer.provide(Auth.layer))
     )

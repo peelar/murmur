@@ -4,7 +4,7 @@ import { KeyValueStore } from "effect/persistence";
 import { markOpened, NoteMarksSchema } from "./note-marks.js";
 import type { NoteMarks } from "./note-marks.js";
 
-const STORAGE_KEY = "murmur/note-marks";
+const STORAGE_KEY = "fonoteka/note-marks";
 
 export class NoteMarksStore extends Context.Service<
   NoteMarksStore,
@@ -12,7 +12,7 @@ export class NoteMarksStore extends Context.Service<
     readonly open: (noteId: string) => Effect.Effect<void>;
     readonly read: Effect.Effect<NoteMarks>;
   }
->()("@murmur/web/note-marks-store") {
+>()("@fonoteka/web/note-marks-store") {
   static readonly layer = Layer.effect(
     NoteMarksStore,
     Effect.gen(function* noteMarksStore() {

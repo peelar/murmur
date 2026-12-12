@@ -3,7 +3,7 @@ import {
   InvitationNotFound,
   PasswordResetNotFound,
   PersonSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import type {
   Acceptance,
   NewInvitation,
@@ -11,7 +11,7 @@ import type {
   PasswordChange,
   PersonId,
   WorkspaceId,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { hashPassword } from "better-auth/crypto";
 import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
 import * as SQLiteNodeDrizzle from "drizzle-orm/effect-sqlite-node";
@@ -305,6 +305,6 @@ const buildPeopleStore = Effect.fn("PeopleStore.build")(
 export class PeopleStore extends Context.Service<
   PeopleStore,
   Effect.Success<ReturnType<typeof buildPeopleStore>>
->()("@murmur/vault/PeopleStore") {
+>()("@fonoteka/vault/PeopleStore") {
   static readonly build = buildPeopleStore;
 }

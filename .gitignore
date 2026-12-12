@@ -22,5 +22,5 @@ coverage/
 env.d.ts
 
 
-# Self-hosted vault data written by `murmur serve`
+# Self-hosted vault data written by `fonoteka serve`
 data/

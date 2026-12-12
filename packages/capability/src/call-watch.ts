@@ -17,6 +17,6 @@ export interface CallWatchService {
 const passThrough: Around = (_contract, _input, run) => run;
 
 export const CallWatch = Context.Reference<CallWatchService>(
-  "@murmur/capability/CallWatch",
+  "@fonoteka/capability/CallWatch",
   { defaultValue: () => ({ around: passThrough }) }
 );

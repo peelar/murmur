@@ -1,4 +1,4 @@
-import { acceptInvitationContract } from "@murmur/core/contracts";
+import { acceptInvitationContract } from "@fonoteka/core/contracts";
 import { Schema } from "effect";
 import { Query } from "effect/ui";
 

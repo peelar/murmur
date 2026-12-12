@@ -25,7 +25,7 @@ export interface ActorWatchService {
 }
 
 export const ActorWatch = Context.Reference<ActorWatchService>(
-  "@murmur/capability/ActorWatch",
+  "@fonoteka/capability/ActorWatch",
   { defaultValue: () => ({ watch: () => Effect.void }) }
 );
 

@@ -4,25 +4,25 @@ import {
   Forbidden,
   requireAdmin,
   Unauthenticated,
-} from "@murmur/core";
-import type { Caller } from "@murmur/core";
+} from "@fonoteka/core";
+import type { Caller } from "@fonoteka/core";
 import { Config, Effect, Option, Schema } from "effect";
 import type { HttpServerRequest } from "effect/http";
 
 import { ServedWorkspace } from "./served-workspace.js";
 
 export class BrowserConfig extends ConfigService.Service<BrowserConfig>()(
-  "@murmur/cli/BrowserConfig",
+  "@fonoteka/cli/BrowserConfig",
   {
     publicUrl: Config.schema(
       Schema.URLFromString.check(
         Schema.makeFilter((url) =>
           url.protocol === "https:"
             ? undefined
-            : "MURMUR_WEB_URL must use HTTPS"
+            : "FONOTEKA_WEB_URL must use HTTPS"
         )
       ),
-      "MURMUR_WEB_URL"
+      "FONOTEKA_WEB_URL"
     ).pipe(Config.option),
   }
 ) {}

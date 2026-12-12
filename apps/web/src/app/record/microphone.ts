@@ -70,7 +70,7 @@ export class Microphone extends Context.Service<
     readonly open: Effect.Effect<Session, MicrophoneFailed, Scope.Scope>;
     readonly prepare: (source: Blob) => Effect.Effect<Blob, TakeUnprepared>;
   }
->()("@murmur/web/record/Microphone") {
+>()("@fonoteka/web/record/Microphone") {
   static readonly layer = Layer.sync(Microphone, () =>
     Microphone.of({
       open: Effect.gen(function* openMicrophone() {

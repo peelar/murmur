@@ -3,12 +3,12 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { SetDictionary } from "../../client/fonoteka-admin/commands/set-dictionary.js";
+import { SetWorkspaceSettings } from "../../client/fonoteka-admin/commands/set-workspace-settings.js";
+import { GetWorkspaceSettings } from "../../client/fonoteka-admin/queries/get-workspace-settings.js";
+import { ListDictionary } from "../../client/fonoteka-admin/queries/list-dictionary.js";
+import { FonotekaAdmin } from "../../client/fonoteka-admin/services/fonoteka-admin.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
-import { SetWorkspaceSettings } from "../../client/murmur-admin/commands/set-workspace-settings.js";
-import { GetWorkspaceSettings } from "../../client/murmur-admin/queries/get-workspace-settings.js";
-import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
-import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
 import { icon } from "../components/icon.js";
 import { addition, addTerm, removeTerm } from "../dictionary/terms.js";
 
@@ -224,6 +224,6 @@ export const DictionarySettings = DictionarySettingsNoDeps.pipe(
       ListDictionary.layer,
       SetDictionary.layer,
       SetWorkspaceSettings.layer
-    ).pipe(Layer.provide(MurmurAdmin.layer))
+    ).pipe(Layer.provide(FonotekaAdmin.layer))
   )
 );

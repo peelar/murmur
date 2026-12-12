@@ -36,7 +36,7 @@ export class Auth extends Context.Service<
     }) => Effect.Effect<void, AuthUnavailable | SignInRefused>;
     readonly signOut: Effect.Effect<void, AuthUnavailable>;
   }
->()("@murmur/web/auth") {
+>()("@fonoteka/web/auth") {
   static readonly layer = Layer.effect(
     Auth,
     Effect.gen(function* auth() {

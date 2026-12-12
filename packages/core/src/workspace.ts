@@ -17,7 +17,7 @@ export class CurrentWorkspace extends Context.Service<
     readonly person: PersonId | null;
     readonly role: Role;
   }
->()("@murmur/core/CurrentWorkspace") {}
+>()("@fonoteka/core/CurrentWorkspace") {}
 
 export type Caller = CurrentWorkspace["Service"];
 

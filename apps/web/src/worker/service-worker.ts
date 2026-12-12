@@ -1,10 +1,10 @@
 declare const self: ServiceWorkerGlobalScope;
 
-declare const MURMUR_CACHE: string;
+declare const FONOTEKA_CACHE: string;
 
-declare const MURMUR_PRECACHE: readonly string[];
+declare const FONOTEKA_PRECACHE: readonly string[];
 
-const precache = MURMUR_PRECACHE;
+const precache = FONOTEKA_PRECACHE;
 
 const pages = new Set(["/"]);
 
@@ -12,7 +12,7 @@ const precached = new Set(precache);
 
 // @effect-diagnostics-next-line asyncFunction:off -- Service worker lifecycle and fetch handlers take native promises; the worker ships without an Effect runtime.
 const install = async () => {
-  const cache = await caches.open(MURMUR_CACHE);
+  const cache = await caches.open(FONOTEKA_CACHE);
 
   await cache.addAll(
     precache.map((url) => new Request(url, { cache: "reload" }))
@@ -23,7 +23,7 @@ const install = async () => {
 // @effect-diagnostics-next-line asyncFunction:off -- Service worker lifecycle and fetch handlers take native promises; the worker ships without an Effect runtime.
 const activate = async () => {
   const keys = await caches.keys();
-  const stale = keys.filter((key) => key !== MURMUR_CACHE);
+  const stale = keys.filter((key) => key !== FONOTEKA_CACHE);
 
   await Promise.all(
     // @effect-diagnostics-next-line asyncFunction:off -- Cache Storage deletes are native promises.
@@ -34,7 +34,7 @@ const activate = async () => {
 
 // @effect-diagnostics-next-line asyncFunction:off -- Service worker lifecycle and fetch handlers take native promises; the worker ships without an Effect runtime.
 const networkFirst = async (request: Request, key: string) => {
-  const cache = await caches.open(MURMUR_CACHE);
+  const cache = await caches.open(FONOTEKA_CACHE);
 
   try {
     // @effect-diagnostics-next-line globalFetch:off -- The worker forwards the page's own request to the network unchanged.
@@ -58,7 +58,7 @@ const networkFirst = async (request: Request, key: string) => {
 
 // @effect-diagnostics-next-line asyncFunction:off -- Service worker lifecycle and fetch handlers take native promises; the worker ships without an Effect runtime.
 const cacheFirst = async (request: Request) => {
-  const cache = await caches.open(MURMUR_CACHE);
+  const cache = await caches.open(FONOTEKA_CACHE);
 
   const cached = await cache.match(request);
 

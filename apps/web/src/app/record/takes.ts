@@ -10,7 +10,7 @@ export class Takes extends Context.Service<
       audio: Blob
     ) => Effect.Effect<string, never, Scope.Scope>;
   }
->()("@murmur/web/record/Takes") {
+>()("@fonoteka/web/record/Takes") {
   static readonly layer = Layer.sync(Takes, () => {
     const held = new Map<number, Blob>();
 

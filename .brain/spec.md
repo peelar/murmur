@@ -108,7 +108,7 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 ## Workspace layout on disk (self-host)
 
 ```
-<MURMUR_DATA_DIR>/
+<FONOTEKA_DATA_DIR>/
   workspaces/
     <workspaceId>/
       vault.sqlite
@@ -119,23 +119,23 @@ captured ──▶ transcribing ──▶ classifying ──▶ linking ──�
 
 | Variable | Default | Used by |
 | --- | --- | --- |
-| `MURMUR_DATA_DIR` | `./data` | vault, audio |
-| `MURMUR_HOST` | `127.0.0.1` | `serve` (D-16) |
-| `MURMUR_PORT` | `3000` | `serve` |
-| `MURMUR_WORKSPACE` | `default` | CLI and MCP operator calls |
-| `MURMUR_WEB_URL` | unset | Canonical HTTPS browser address |
-| `MURMUR_AUTH_SECRET` | generated into `<data>/auth-secret` | Signs session cookies, sensitive |
-| `MURMUR_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
-| `MURMUR_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
-| `MURMUR_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
-| `MURMUR_JEV_API_KEY` | unset (off) | tag classification, sensitive |
-| `MURMUR_SUMMARIZER_URL` | `https://openrouter.ai/api/v1` | generated text |
-| `MURMUR_SUMMARIZER_API_KEY` | unset | generated text, sensitive |
-| `MURMUR_SUMMARIZER_MODEL` | `deepseek/deepseek-v4.1-flash` | title and summary |
+| `FONOTEKA_DATA_DIR` | `./data` | vault, audio |
+| `FONOTEKA_HOST` | `127.0.0.1` | `serve` (D-16) |
+| `FONOTEKA_PORT` | `3000` | `serve` |
+| `FONOTEKA_WORKSPACE` | `default` | CLI and MCP operator calls |
+| `FONOTEKA_WEB_URL` | unset | Canonical HTTPS browser address |
+| `FONOTEKA_AUTH_SECRET` | generated into `<data>/auth-secret` | Signs session cookies, sensitive |
+| `FONOTEKA_TRANSCRIBER_URL` | unset (off) | transcribe (M2) |
+| `FONOTEKA_TRANSCRIBER_API_KEY` | unset | transcribe (M2), sensitive |
+| `FONOTEKA_TRANSCRIBER_MODEL` | `whisper-1` | transcribe (M2) |
+| `FONOTEKA_JEV_API_KEY` | unset (off) | tag classification, sensitive |
+| `FONOTEKA_SUMMARIZER_URL` | `https://openrouter.ai/api/v1` | generated text |
+| `FONOTEKA_SUMMARIZER_API_KEY` | unset | generated text, sensitive |
+| `FONOTEKA_SUMMARIZER_MODEL` | `deepseek/deepseek-v4.1-flash` | title and summary |
 
-Jev tagging is independently optional (D-38). A nonblank `MURMUR_JEV_API_KEY` activates it; `MURMUR_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `MURMUR_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `MURMUR_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
+Jev tagging is independently optional (D-38). A nonblank `FONOTEKA_JEV_API_KEY` activates it; `FONOTEKA_JEV_URL` defaults to `https://openrouter.ai/api/v1` and `FONOTEKA_JEV_MODEL` to `typesafe/jev-1.14`. Its Noul answers above `FONOTEKA_JEV_THRESHOLD` (`0.5`) become tags, ranked by probability, up to eight matches. An empty taxonomy skips this module only.
 
-The separate Summarizer is enabled by a nonblank MURMUR_SUMMARIZER_API_KEY and disabled when that key is absent or blank (D-39). It does not require tags or Jev. Neither module has a separate enable switch. It produces only a title and summary. The old `MURMUR_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
+The separate Summarizer is enabled by a nonblank FONOTEKA_SUMMARIZER_API_KEY and disabled when that key is absent or blank (D-39). It does not require tags or Jev. Neither module has a separate enable switch. It produces only a title and summary. The old `FONOTEKA_CLASSIFIER_*` settings and text-model tag fallback are removed. Both enabled results are assembled by ProcessingSteps and persisted once in the existing classifications row with both model identifiers; no new store or migration is introduced.
 
 With summaries disabled, generated text remains absent. The browser displays Recording before transcription, then the opening transcript sentence capped at 80 characters plus an ellipsis when truncated. This presentation is computed and never written as source or generated text. Existing generated titles remain on historical notes.
 

@@ -1,7 +1,7 @@
 import {
   MAX_DICTIONARY_TERM_LENGTH,
   MAX_DICTIONARY_TERMS,
-} from "@murmur/core/contracts";
+} from "@fonoteka/core/contracts";
 import { Data } from "effect";
 
 import { t } from "../../client/i18n/messages.js";

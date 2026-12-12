@@ -1171,7 +1171,7 @@ const watchEffectActors = defineRule({
     },
     messages: {
       unwatched:
-        'Call watchActor("<machine>", actor) from @murmur/capability/actor-watch after createEffectActor. It is a no-op until devtools provides a watcher, and without it rat_list_actors cannot see this machine.',
+        'Call watchActor("<machine>", actor) from @fonoteka/capability/actor-watch after createEffectActor. It is a no-op until devtools provides a watcher, and without it rat_list_actors cannot see this machine.',
     },
     type: "suggestion",
   },

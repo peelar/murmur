@@ -1,5 +1,5 @@
-import { Transcriber, TranscriptionFailed } from "@murmur/core";
-import type { Dictionary } from "@murmur/core";
+import { Transcriber, TranscriptionFailed } from "@fonoteka/core";
+import type { Dictionary } from "@fonoteka/core";
 import type { Redacted } from "effect";
 import { Data, Effect, Layer, Option, Schema, SchemaGetter } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -113,7 +113,7 @@ const refused = (
   );
 
 const MISSING_CONFIDENCE =
-  "The speech provider did not return a confidence for each segment, so Fonoteka cannot choose between languages. Set MURMUR_TRANSCRIBER_LANGUAGES to one language, or leave it unset.";
+  "The speech provider did not return a confidence for each segment, so Fonoteka cannot choose between languages. Set FONOTEKA_TRANSCRIBER_LANGUAGES to one language, or leave it unset.";
 
 const fit = (body: typeof ScoredBody.Type) => {
   const segments = body.segments ?? [];
@@ -310,7 +310,7 @@ export const openAiTranscriberLayer = (options: OpenAiTranscriberOptions) =>
         attempt(audio, contentType, dictionary).pipe(
           Effect.catchTag("KeytermsRefused", (refusal) =>
             Effect.logWarning(
-              `${refusal.message}. Transcribing without the dictionary; choose a transcription model that accepts it, or change MURMUR_TRANSCRIBER_DICTIONARY.`
+              `${refusal.message}. Transcribing without the dictionary; choose a transcription model that accepts it, or change FONOTEKA_TRANSCRIBER_DICTIONARY.`
             ).pipe(
               Effect.andThen(attempt(audio, contentType, [])),
               Effect.catchTag("KeytermsRefused", (again) =>

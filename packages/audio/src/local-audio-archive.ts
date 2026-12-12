@@ -1,5 +1,5 @@
-import { ArchiveUnavailable, AudioArchive } from "@murmur/core";
-import type { AudioContentType, NoteId, WorkspaceId } from "@murmur/core";
+import { ArchiveUnavailable, AudioArchive } from "@fonoteka/core";
+import type { AudioContentType, NoteId, WorkspaceId } from "@fonoteka/core";
 import { Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
 

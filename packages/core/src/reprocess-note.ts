@@ -1,4 +1,4 @@
-import { implement } from "@murmur/capability/implement";
+import { implement } from "@fonoteka/capability/implement";
 import { Effect } from "effect";
 
 import { reprocessNoteContract } from "./contracts.js";
@@ -31,7 +31,7 @@ const runReprocessNote = Effect.fn("reprocessNote")(function* reprocessNote({
       noteId,
       reason: transcriber.enabled
         ? "The note is not finished. Wait for processing to finish before reprocessing it."
-        : "No transcriber is configured. Set MURMUR_TRANSCRIBER_URL before reprocessing a note.",
+        : "No transcriber is configured. Set FONOTEKA_TRANSCRIBER_URL before reprocessing a note.",
       step: "transcribing",
     });
   }

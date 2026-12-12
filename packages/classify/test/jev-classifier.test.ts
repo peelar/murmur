@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { Classifier, normalizeTags } from "@murmur/core";
-import type { TaxonomyEntry } from "@murmur/core";
+import { Classifier, normalizeTags } from "@fonoteka/core";
+import type { TaxonomyEntry } from "@fonoteka/core";
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 

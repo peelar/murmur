@@ -24,16 +24,16 @@ jobs:
       - run: pnpm turbo run check test build --concurrency=1
       - name: Package Linux x64 application
         run: |
-          pnpm --filter @murmur/cli --prod deploy --legacy "$RUNNER_TEMP/murmur"
-          cp LICENSE "$RUNNER_TEMP/murmur/"
-          node scripts/prepare-release.ts "$RUNNER_TEMP/murmur"
-          node "$RUNNER_TEMP/murmur/dist/cli.js" --help
+          pnpm --filter @fonoteka/cli --prod deploy --legacy "$RUNNER_TEMP/fonoteka"
+          cp LICENSE "$RUNNER_TEMP/fonoteka/"
+          node scripts/prepare-release.ts "$RUNNER_TEMP/fonoteka"
+          node "$RUNNER_TEMP/fonoteka/dist/cli.js" --help
           mkdir -p dist
-          tar -C "$RUNNER_TEMP" -czf dist/murmur-linux-x64.tar.gz murmur
+          tar -C "$RUNNER_TEMP" -czf dist/fonoteka-linux-x64.tar.gz fonoteka
           cd dist
-          sha256sum murmur-linux-x64.tar.gz > murmur-linux-x64.tar.gz.sha256
+          sha256sum fonoteka-linux-x64.tar.gz > fonoteka-linux-x64.tar.gz.sha256
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Fonoteka $GITHUB_REF_NAME" dist/murmur-linux-x64.tar.gz dist/murmur-linux-x64.tar.gz.sha256 LICENSE
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Fonoteka $GITHUB_REF_NAME" dist/fonoteka-linux-x64.tar.gz dist/fonoteka-linux-x64.tar.gz.sha256 LICENSE

@@ -5,7 +5,7 @@ import { Locator } from "effect/ui/testing";
 
 import { AttachAudio, AudioReport } from "../src/app/note/attach-audio.js";
 import { PlayerNoDeps } from "../src/app/note/player.js";
-import { PlaybackSource } from "../src/client/murmur-browser/queries/get-note-playback.js";
+import { PlaybackSource } from "../src/client/fonoteka-browser/queries/get-note-playback.js";
 import { makeNote } from "./fixtures.js";
 
 const note = makeNote(1, { durationMs: 24_000, recordedAt: 1_765_000_000_000 });

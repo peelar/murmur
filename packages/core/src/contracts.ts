@@ -1,5 +1,5 @@
-import { defineContract } from "@murmur/capability/contract";
-import { defineHttpApi } from "@murmur/capability/http-api-definition";
+import { defineContract } from "@fonoteka/capability/contract";
+import { defineHttpApi } from "@fonoteka/capability/http-api-definition";
 import { Schema } from "effect";
 
 import { ArchiveUnavailable } from "./archive-unavailable.js";
@@ -461,7 +461,7 @@ export const exportVaultContract = defineContract("exportVault", {
 });
 
 export const browserApi = defineHttpApi(
-  "MurmurBrowser",
+  "FonotekaBrowser",
   [
     captureNoteContract,
     getNoteContract,
@@ -486,7 +486,7 @@ export const browserApi = defineHttpApi(
 );
 
 export const adminApi = defineHttpApi(
-  "MurmurAdmin",
+  "FonotekaAdmin",
   [
     invitePersonContract,
     issuePasswordResetContract,
@@ -505,7 +505,7 @@ export const adminApi = defineHttpApi(
 );
 
 export const invitationApi = defineHttpApi(
-  "MurmurInvitations",
+  "FonotekaInvitations",
   [acceptInvitationContract, describeInvitationContract, resetPasswordContract],
   {
     guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
@@ -514,7 +514,7 @@ export const invitationApi = defineHttpApi(
 );
 
 export const sharedNoteApi = defineHttpApi(
-  "MurmurShared",
+  "FonotekaShared",
   [getSharedNoteContract, getSharedNoteAudioContract],
   {
     guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],

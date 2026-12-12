@@ -2,9 +2,9 @@ import { Layer, Redacted, Schema } from "effect";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { ResetPassword } from "../../client/fonoteka-invitations/commands/reset-password.js";
+import { FonotekaInvitations } from "../../client/fonoteka-invitations/services/fonoteka-invitations.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { ResetPassword } from "../../client/murmur-invitations/commands/reset-password.js";
-import { MurmurInvitations } from "../../client/murmur-invitations/services/murmur-invitations.js";
 import { newPasswordField } from "../components/new-password-field.js";
 import { AppRoute } from "../routes.js";
 
@@ -94,6 +94,6 @@ export const ResetPasswordPageNoDeps = Html.component({
 
 export const ResetPasswordPage = ResetPasswordPageNoDeps.pipe(
   Component.provide(
-    ResetPassword.layer.pipe(Layer.provide(MurmurInvitations.layer))
+    ResetPassword.layer.pipe(Layer.provide(FonotekaInvitations.layer))
   )
 );

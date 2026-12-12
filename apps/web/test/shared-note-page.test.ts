@@ -1,5 +1,5 @@
 import { describe, it } from "@effect/vitest";
-import { ShareLinkNotFound, WorkspaceIdSchema } from "@murmur/core";
+import { ShareLinkNotFound, WorkspaceIdSchema } from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";

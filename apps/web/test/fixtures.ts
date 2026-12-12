@@ -1,4 +1,4 @@
-import { NoteSchema } from "@murmur/core";
+import { NoteSchema } from "@fonoteka/core";
 import { Schema } from "effect";
 
 import type { Note } from "../src/client/domain/note.js";

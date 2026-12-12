@@ -1,5 +1,5 @@
-import type { searchNotesContract } from "@murmur/core/contracts";
-import { getNoteContract, listNotesContract } from "@murmur/core/contracts";
+import type { searchNotesContract } from "@fonoteka/core/contracts";
+import { getNoteContract, listNotesContract } from "@fonoteka/core/contracts";
 import { Query } from "effect/ui";
 
 export const NotesTag = Query.Tag("notes");

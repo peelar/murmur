@@ -4,7 +4,7 @@ import {
   PersonSchema,
   VaultUnavailable,
   WorkspaceIdSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Dialog, DialogEvents } from "effect/ui/kit";
@@ -12,9 +12,9 @@ import { Locator } from "effect/ui/testing";
 
 import { PeopleSettingsNoDeps } from "../src/app/settings/people-settings.js";
 import type { Session } from "../src/client/domain/session.js";
-import { InvitePerson } from "../src/client/murmur-admin/commands/invite-person.js";
-import { IssuePasswordReset } from "../src/client/murmur-admin/commands/issue-password-reset.js";
-import { RemovePerson } from "../src/client/murmur-admin/commands/remove-person.js";
+import { InvitePerson } from "../src/client/fonoteka-admin/commands/invite-person.js";
+import { IssuePasswordReset } from "../src/client/fonoteka-admin/commands/issue-password-reset.js";
+import { RemovePerson } from "../src/client/fonoteka-admin/commands/remove-person.js";
 
 const alex: Session = {
   email: "alex@example.com",

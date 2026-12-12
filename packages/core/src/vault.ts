@@ -174,4 +174,4 @@ export class Vault extends Context.Service<
       reader: Option.Option<PersonId | null>
     ) => Effect.Effect<NotePage, VaultUnavailable>;
   }
->()("@murmur/core/Vault") {}
+>()("@fonoteka/core/Vault") {}

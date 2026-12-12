@@ -1,14 +1,14 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Approval } from "@murmur/capability";
+import { Approval } from "@fonoteka/capability";
 import {
   captureNote,
   ensureSetupInvitation,
   IdempotencyKeySchema,
   invitePerson,
   issueDeviceToken,
-} from "@murmur/core";
-import type { Role } from "@murmur/core";
+} from "@fonoteka/core";
+import type { Role } from "@fonoteka/core";
 import {
   ConfigProvider,
   Effect,

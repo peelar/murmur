@@ -1,4 +1,4 @@
-import { implement } from "@murmur/capability/implement";
+import { implement } from "@fonoteka/capability/implement";
 import { Effect } from "effect";
 
 import { setDictionaryContract } from "./contracts.js";

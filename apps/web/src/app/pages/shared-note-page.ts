@@ -3,10 +3,10 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { PlaybackSource } from "../../client/fonoteka-browser/queries/get-note-playback.js";
+import { GetSharedNote } from "../../client/fonoteka-shared/queries/get-shared-note.js";
+import { FonotekaShared } from "../../client/fonoteka-shared/services/fonoteka-shared.js";
 import { t } from "../../client/i18n/messages.js";
-import { PlaybackSource } from "../../client/murmur-browser/queries/get-note-playback.js";
-import { GetSharedNote } from "../../client/murmur-shared/queries/get-shared-note.js";
-import { MurmurShared } from "../../client/murmur-shared/services/murmur-shared.js";
 import { headingOf, paragraphsOf, progressLabel } from "../lib/notes.js";
 import { currentTime, momentLabel } from "../lib/time.js";
 import { Player } from "../note/player.js";
@@ -102,5 +102,7 @@ export const SharedNotePageNoDeps = Html.component({
 });
 
 export const SharedNotePage = SharedNotePageNoDeps.pipe(
-  Component.provide(GetSharedNote.layer.pipe(Layer.provide(MurmurShared.layer)))
+  Component.provide(
+    GetSharedNote.layer.pipe(Layer.provide(FonotekaShared.layer))
+  )
 );

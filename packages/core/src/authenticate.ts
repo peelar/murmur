@@ -39,7 +39,7 @@ export const authenticateBearer = Effect.fn("authenticateBearer")(
 
     if (Option.isNone(parsed)) {
       return yield* refuse(
-        "Send Authorization: Bearer <device token>. Create one in the notes browser under Devices, or with `murmur issueDeviceToken --name <device>`."
+        "Send Authorization: Bearer <device token>. Create one in the notes browser under Devices, or with `fonoteka issueDeviceToken --name <device>`."
       );
     }
 

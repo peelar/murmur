@@ -5,9 +5,9 @@ import { Html } from "effect/ui/html";
 import { Drawer } from "effect/ui/kit";
 
 import { NoteIdSchema } from "../../client/domain/note.js";
+import { CaptureNote } from "../../client/fonoteka-browser/commands/capture-note.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
 import { t } from "../../client/i18n/messages.js";
-import { CaptureNote } from "../../client/murmur-browser/commands/capture-note.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { icon } from "../components/icon.js";
 import { durationLabel } from "../lib/time.js";
 import { AppRoute } from "../routes.js";
@@ -248,7 +248,7 @@ export const RecorderNoDeps = Html.component({
             ? null
             : h.a
                 .class("record-sheet-rescue")
-                .attrs({ download: "murmur-recording", href: current.rescue })
+                .attrs({ download: "fonoteka-recording", href: current.rescue })
                 .children(t.record.downloadOriginal),
           actions.children(
             button("outline")
@@ -392,7 +392,7 @@ export const Recorder = RecorderNoDeps.pipe(
       KeepTake.layer.pipe(
         Layer.provideMerge(Takes.layer),
         Layer.provide(
-          CaptureNote.layer.pipe(Layer.provide(MurmurBrowser.layer))
+          CaptureNote.layer.pipe(Layer.provide(FonotekaBrowser.layer))
         )
       )
     ),

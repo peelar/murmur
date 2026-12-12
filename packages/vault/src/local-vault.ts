@@ -7,8 +7,8 @@ import {
   recordedCapture,
   Vault,
   VaultUnavailable,
-} from "@murmur/core";
-import type { WorkspaceId } from "@murmur/core";
+} from "@fonoteka/core";
+import type { WorkspaceId } from "@fonoteka/core";
 import {
   Context,
   Effect,
@@ -65,7 +65,7 @@ export class WorkspaceAuth extends Context.Service<
       request: Request
     ) => Effect.Effect<Response, VaultUnavailable>;
   }
->()("@murmur/vault/WorkspaceAuth") {}
+>()("@fonoteka/vault/WorkspaceAuth") {}
 
 export const localVaultLayer = (options: LocalVaultOptions) =>
   Layer.effectContext(

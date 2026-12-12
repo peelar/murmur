@@ -6,9 +6,9 @@ import { AlertDialog } from "effect/ui/kit";
 import { NoteIdSchema } from "../../client/domain/note.js";
 import type { NoteId } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
+import { CaptureNote } from "../../client/fonoteka-browser/commands/capture-note.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
 import { t } from "../../client/i18n/messages.js";
-import { CaptureNote } from "../../client/murmur-browser/commands/capture-note.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { ImportFiles } from "../import/import-files.js";
 import { PrepareRecording } from "../import/prepare-recording.js";
 import { ReadRecordings, RecordingSchema } from "../import/read-recordings.js";
@@ -395,7 +395,7 @@ export const ImportPage = ImportPageNoDeps.pipe(
       PrepareRecording.layer,
       UploadRecording.layer.pipe(
         Layer.provide(
-          CaptureNote.layer.pipe(Layer.provide(MurmurBrowser.layer))
+          CaptureNote.layer.pipe(Layer.provide(FonotekaBrowser.layer))
         )
       )
     ).pipe(Layer.provide(ImportFiles.layer)),

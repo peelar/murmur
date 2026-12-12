@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { normalizeTags } from "@murmur/core";
+import { normalizeTags } from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 

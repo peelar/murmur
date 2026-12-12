@@ -1,4 +1,4 @@
-import { revokeDeviceContract } from "@murmur/core/contracts";
+import { revokeDeviceContract } from "@fonoteka/core/contracts";
 import { Effect, Layer, Redacted, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
@@ -8,6 +8,10 @@ import { SignOut } from "../../client/auth/commands/sign-out.js";
 import { Auth } from "../../client/auth/services/auth.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import type { Session } from "../../client/domain/session.js";
+import { IssueDeviceToken } from "../../client/fonoteka-browser/commands/issue-device-token.js";
+import { RevokeDevice } from "../../client/fonoteka-browser/commands/revoke-device.js";
+import { ListDevices } from "../../client/fonoteka-browser/queries/list-devices.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
 import {
   chooseLocale,
   chosenLocale,
@@ -17,10 +21,6 @@ import {
   LocaleSchema,
 } from "../../client/i18n/locale.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { IssueDeviceToken } from "../../client/murmur-browser/commands/issue-device-token.js";
-import { RevokeDevice } from "../../client/murmur-browser/commands/revoke-device.js";
-import { ListDevices } from "../../client/murmur-browser/queries/list-devices.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { currentTime, dayLabel } from "../lib/time.js";
 import {
   errorSlot,
@@ -279,7 +279,7 @@ export const AccountPage = AccountPageNoDeps.pipe(
         ListDevices.layer,
         IssueDeviceToken.layer,
         RevokeDevice.layer
-      ).pipe(Layer.provide(MurmurBrowser.layer))
+      ).pipe(Layer.provide(FonotekaBrowser.layer))
     )
   )
 );

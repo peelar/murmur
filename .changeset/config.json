@@ -8,13 +8,13 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@murmur/audio",
-    "@murmur/capability",
-    "@murmur/classify",
-    "@murmur/core",
-    "@murmur/infra",
-    "@murmur/transcribe",
-    "@murmur/vault"
+    "@fonoteka/audio",
+    "@fonoteka/capability",
+    "@fonoteka/classify",
+    "@fonoteka/core",
+    "@fonoteka/infra",
+    "@fonoteka/transcribe",
+    "@fonoteka/vault"
   ],
   "privatePackages": {
     "version": true,

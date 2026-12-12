@@ -258,31 +258,31 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.2.1(@opentelemetry/api@1.9.1))
-      '@murmur/audio':
+      '@fonoteka/audio':
         specifier: workspace:*
         version: link:../../packages/audio
-      '@murmur/capability':
+      '@fonoteka/capability':
         specifier: workspace:*
         version: link:../../packages/capability
-      '@murmur/classify':
+      '@fonoteka/classify':
         specifier: workspace:*
         version: link:../../packages/classify
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@murmur/correct':
+      '@fonoteka/correct':
         specifier: workspace:*
         version: link:../../packages/correct
-      '@murmur/summarize':
+      '@fonoteka/summarize':
         specifier: workspace:*
         version: link:../../packages/summarize
-      '@murmur/transcribe':
+      '@fonoteka/transcribe':
         specifier: workspace:*
         version: link:../../packages/transcribe
-      '@murmur/vault':
+      '@fonoteka/vault':
         specifier: workspace:*
         version: link:../../packages/vault
-      '@murmur/web':
+      '@fonoteka/web':
         specifier: workspace:*
         version: link:../web
       effect:
@@ -326,15 +326,15 @@ importers:
       '@effect/vitest':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(vitest@5.0.3(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.3)(vite@8.3.0(@types/node@24.13.6)(yaml@2.9.1)))
+      '@fonoteka/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource-variable/newsreader':
         specifier: 5.3.0
         version: 5.3.0
-      '@murmur/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@types/d3-scale':
         specifier: 4.0.9
         version: 4.0.9
@@ -368,7 +368,7 @@ importers:
 
   packages/audio:
     dependencies:
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -415,7 +415,7 @@ importers:
 
   packages/classify:
     dependencies:
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -440,7 +440,7 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.2.1(@opentelemetry/api@1.9.1))
-      '@murmur/capability':
+      '@fonoteka/capability':
         specifier: workspace:*
         version: link:../capability
       '@xstate/effect':
@@ -468,7 +468,7 @@ importers:
 
   packages/correct:
     dependencies:
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -490,7 +490,7 @@ importers:
 
   packages/summarize:
     dependencies:
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -512,7 +512,7 @@ importers:
 
   packages/transcribe:
     dependencies:
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -537,7 +537,7 @@ importers:
       '@effect/sql-sqlite-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
-      '@murmur/core':
+      '@fonoteka/core':
         specifier: workspace:*
         version: link:../core
       better-auth:

@@ -95,7 +95,7 @@ export const en = {
     correctHint: (model: string) =>
       `${model} rewrites misheard dictionary words in the form the sentence needs, so base forms are enough. Nothing else in the transcript changes.`,
     correctUnavailable:
-      "Not set up on this server. Set MURMUR_CORRECTOR_API_KEY to use it.",
+      "Not set up on this server. Set FONOTEKA_CORRECTOR_API_KEY to use it.",
     empty: "No terms yet.",
     full: (max: number) =>
       `The dictionary holds up to ${max} terms. Remove one first.`,

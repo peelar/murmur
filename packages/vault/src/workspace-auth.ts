@@ -126,6 +126,6 @@ const buildWorkspaceAuth = Effect.fn("WorkspaceAuthInstance.build")(
 export class WorkspaceAuthInstance extends Context.Service<
   WorkspaceAuthInstance,
   ReturnType<typeof makeAuthWith>
->()("@murmur/vault/WorkspaceAuthInstance") {
+>()("@fonoteka/vault/WorkspaceAuthInstance") {
   static readonly build = buildWorkspaceAuth;
 }

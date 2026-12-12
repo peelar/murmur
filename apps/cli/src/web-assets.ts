@@ -24,7 +24,7 @@ export const loadWebAssets = Effect.gen(function* loadWebAssets() {
   const path = yield* Path.Path;
 
   const index = yield* path.fromFileUrl(
-    new URL(import.meta.resolve("@murmur/web/dist/index.html"))
+    new URL(import.meta.resolve("@fonoteka/web/dist/index.html"))
   );
 
   const root = path.dirname(index);

@@ -1,4 +1,4 @@
-import { watchActor } from "@murmur/capability/actor-watch";
+import { watchActor } from "@fonoteka/capability/actor-watch";
 import {
   createEffectActor,
   fromEffect,

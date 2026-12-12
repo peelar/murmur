@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import type { Plugin, ProxyOptions } from "vite";
 
-const remote = process.env.MURMUR_WEB_URL ?? "";
+const remote = process.env.FONOTEKA_WEB_URL ?? process.env.MURMUR_WEB_URL ?? "";
 
 const serverProxy: ProxyOptions =
   remote === ""
@@ -63,10 +63,10 @@ const serviceWorker = (): Plugin => ({
       .slice(0, 12);
 
     worker.code = worker.code
-      .replaceAll("MURMUR_CACHE", JSON.stringify(`murmur-${version}`))
-      .replaceAll("MURMUR_PRECACHE", JSON.stringify(precache));
+      .replaceAll("FONOTEKA_CACHE", JSON.stringify(`fonoteka-${version}`))
+      .replaceAll("FONOTEKA_PRECACHE", JSON.stringify(precache));
   },
-  name: "murmur:service-worker",
+  name: "fonoteka:service-worker",
 });
 
 export default defineConfig({

@@ -1,5 +1,5 @@
 services:
-  murmur:
+  fonoteka:
     image: ghcr.io/peelar/murmur:main
     restart: unless-stopped
     depends_on:
@@ -11,10 +11,10 @@ services:
       - path: .env
         required: false
     environment:
-      - MURMUR_TRANSCRIBER_URL=${MURMUR_TRANSCRIBER_URL:-http://speaches:8000/v1}
-      - MURMUR_TRANSCRIBER_MODEL=${MURMUR_TRANSCRIBER_MODEL:-Systran/faster-whisper-small}
+      - FONOTEKA_TRANSCRIBER_URL=${FONOTEKA_TRANSCRIBER_URL:-${MURMUR_TRANSCRIBER_URL:-http://speaches:8000/v1}}
+      - FONOTEKA_TRANSCRIBER_MODEL=${FONOTEKA_TRANSCRIBER_MODEL:-${MURMUR_TRANSCRIBER_MODEL:-Systran/faster-whisper-small}}
     volumes:
-      - murmur-data:/data
+      - fonoteka-data:/data
     healthcheck:
       test:
         - CMD
@@ -53,5 +53,5 @@ services:
       - http://speaches:8000/v1/models/Systran/faster-whisper-small
 
 volumes:
-  murmur-data:
+  fonoteka-data:
   speech-models:

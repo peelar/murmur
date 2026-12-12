@@ -20,14 +20,14 @@ export class Transcriber extends Context.Service<
       dictionary: Dictionary
     ) => Effect.Effect<Transcription, TranscriptionFailed>;
   }
->()("@murmur/core/Transcriber") {
+>()("@fonoteka/core/Transcriber") {
   static readonly disabledLayer = Layer.succeed(this, {
     enabled: false,
     transcribe: () =>
       Effect.fail(
         new TranscriptionFailed({
           reason:
-            "No transcriber is configured. Set MURMUR_TRANSCRIBER_URL to an OpenAI-compatible endpoint.",
+            "No transcriber is configured. Set FONOTEKA_TRANSCRIBER_URL to an OpenAI-compatible endpoint.",
         })
       ),
   });

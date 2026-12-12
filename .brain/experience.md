@@ -64,7 +64,7 @@ Order of work, one draft pull request each:
 
 1. Effect 4.2.1 (D-51).
 2. This brief.
-3. Browser tests of today's flows against a real `murmur serve`, written so the same tests judge the new client.
+3. Browser tests of today's flows against a real `fonoteka serve`, written so the same tests judge the new client.
 4. The contract-only `HttpApi` entry the browser can import.
 5. The Effect UI client at parity with today's screens, in the new navigation.
 6. The server changes above, each followed by its screen.

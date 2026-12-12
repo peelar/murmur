@@ -3,7 +3,7 @@ import {
   DeviceSchema,
   VaultUnavailable,
   WorkspaceIdSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
@@ -15,8 +15,8 @@ import {
 import { SignOut } from "../src/client/auth/commands/sign-out.js";
 import { AuthUnavailable } from "../src/client/domain/auth-unavailable.js";
 import type { Session } from "../src/client/domain/session.js";
-import { IssueDeviceToken } from "../src/client/murmur-browser/commands/issue-device-token.js";
-import { RevokeDevice } from "../src/client/murmur-browser/commands/revoke-device.js";
+import { IssueDeviceToken } from "../src/client/fonoteka-browser/commands/issue-device-token.js";
+import { RevokeDevice } from "../src/client/fonoteka-browser/commands/revoke-device.js";
 
 const alex: Session = {
   email: "alex@example.com",

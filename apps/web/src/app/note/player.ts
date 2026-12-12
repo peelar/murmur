@@ -3,13 +3,13 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { t } from "../../client/i18n/messages.js";
 import {
   GetNotePlayback,
   PlaybackSource,
-} from "../../client/murmur-browser/queries/get-note-playback.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
-import { MurmurShared } from "../../client/murmur-shared/services/murmur-shared.js";
+} from "../../client/fonoteka-browser/queries/get-note-playback.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
+import { FonotekaShared } from "../../client/fonoteka-shared/services/fonoteka-shared.js";
+import { t } from "../../client/i18n/messages.js";
 import { resamplePeaks } from "../../client/peaks.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
@@ -231,7 +231,7 @@ export const PlayerNoDeps = Html.component({
 export const Player = PlayerNoDeps.pipe(
   Component.provide(
     GetNotePlayback.layer.pipe(
-      Layer.provide(Layer.mergeAll(MurmurBrowser.layer, MurmurShared.layer))
+      Layer.provide(Layer.mergeAll(FonotekaBrowser.layer, FonotekaShared.layer))
     )
   )
 );

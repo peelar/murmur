@@ -8,15 +8,15 @@ MOCK_PORT="${MOCK_PORT:-4010}"
 WORK="$(mktemp -d)"
 CLI="node apps/cli/dist/cli.js"
 
-export MURMUR_DATA_DIR="$WORK/data"
-export MURMUR_TRANSCRIBER_URL="http://127.0.0.1:$MOCK_PORT/v1"
-export MURMUR_CLASSIFIER_URL="http://127.0.0.1:$MOCK_PORT/v1"
+export FONOTEKA_DATA_DIR="$WORK/data"
+export FONOTEKA_TRANSCRIBER_URL="http://127.0.0.1:$MOCK_PORT/v1"
+export FONOTEKA_CLASSIFIER_URL="http://127.0.0.1:$MOCK_PORT/v1"
 export MOCK_PORT
 
 cleanup() { kill "${MOCK_PID:-}" "${SERVER_PID:-}" 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
-[ -f apps/cli/dist/cli.js ] || pnpm turbo run build --filter=@murmur/cli
+[ -f apps/cli/dist/cli.js ] || pnpm turbo run build --filter=@fonoteka/cli
 
 node scripts/mock-providers.mjs & MOCK_PID=$!
 

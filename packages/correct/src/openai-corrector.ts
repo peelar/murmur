@@ -1,5 +1,5 @@
-import { Corrector, CorrectionFailed } from "@murmur/core";
-import type { Dictionary } from "@murmur/core";
+import { Corrector, CorrectionFailed } from "@fonoteka/core";
+import type { Dictionary } from "@fonoteka/core";
 import type { Redacted } from "effect";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";

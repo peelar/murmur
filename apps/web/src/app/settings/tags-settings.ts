@@ -1,15 +1,15 @@
-import { listTaxonomyContract } from "@murmur/core/contracts";
+import { listTaxonomyContract } from "@fonoteka/core/contracts";
 import { Cause, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import type { TaxonomyEntry } from "../../client/domain/taxonomy.js";
+import { SetTaxonomy } from "../../client/fonoteka-admin/commands/set-taxonomy.js";
+import { FonotekaAdmin } from "../../client/fonoteka-admin/services/fonoteka-admin.js";
+import { ListTaxonomy } from "../../client/fonoteka-browser/queries/list-taxonomy.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { SetTaxonomy } from "../../client/murmur-admin/commands/set-taxonomy.js";
-import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
-import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { icon } from "../components/icon.js";
 import {
   blankTag,
@@ -338,8 +338,8 @@ export const TagsSettingsNoDeps = Html.component({
 export const TagsSettings = TagsSettingsNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
-      ListTaxonomy.layer.pipe(Layer.provide(MurmurBrowser.layer)),
-      SetTaxonomy.layer.pipe(Layer.provide(MurmurAdmin.layer))
+      ListTaxonomy.layer.pipe(Layer.provide(FonotekaBrowser.layer)),
+      SetTaxonomy.layer.pipe(Layer.provide(FonotekaAdmin.layer))
     )
   )
 );

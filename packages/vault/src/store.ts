@@ -13,7 +13,7 @@ import {
   planTaxonomy,
   TaxonomyEntrySchema,
   TagListSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import type {
   Dictionary,
   TagDefinition,
@@ -34,7 +34,7 @@ import type {
   TranscriptEdit,
   Transcription,
   Visibility,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Array as Arr, Context, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -727,4 +727,4 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
 export class WorkspaceStore extends Context.Service<
   WorkspaceStore,
   Effect.Success<typeof makeWorkspaceStore>
->()("@murmur/vault/WorkspaceStore", { make: makeWorkspaceStore }) {}
+>()("@fonoteka/vault/WorkspaceStore", { make: makeWorkspaceStore }) {}

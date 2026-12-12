@@ -16,7 +16,9 @@ export const LOCALE_NAMES: Readonly<Record<Locale, string>> = {
   pl: "Polski",
 };
 
-export const LOCALE_KEY = "murmur.locale";
+export const LOCALE_KEY = "fonoteka.locale";
+
+const FORMER_LOCALE_KEY = "murmur.locale";
 
 export const isLocale = Schema.is(LocaleSchema);
 
@@ -43,7 +45,10 @@ const storage = () => {
 
 export const chosenLocale = (): Locale | null => {
   try {
-    const value = storage()?.getItem(LOCALE_KEY) ?? null;
+    const value =
+      storage()?.getItem(LOCALE_KEY) ??
+      storage()?.getItem(FORMER_LOCALE_KEY) ??
+      null;
 
     return isLocale(value) ? value : null;
   } catch {
@@ -53,6 +58,8 @@ export const chosenLocale = (): Locale | null => {
 
 export const chooseLocale = (locale: Locale | null) => {
   try {
+    storage()?.removeItem(FORMER_LOCALE_KEY);
+
     if (locale === null) {
       storage()?.removeItem(LOCALE_KEY);
     } else {

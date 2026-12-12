@@ -9,7 +9,7 @@ export interface CallerService {
 }
 
 export const Caller = Context.Service<CallerService, CallerService>(
-  "@murmur/capability/test/Caller"
+  "@fonoteka/capability/test/Caller"
 );
 
 export const RESOURCE_METADATA =
@@ -55,7 +55,7 @@ export interface RequestIdService {
 }
 
 export const RequestId = Context.Service<RequestIdService, RequestIdService>(
-  "@murmur/capability/test/RequestId"
+  "@fonoteka/capability/test/RequestId"
 );
 
 export const MissingRequestId = Schema.TaggedStruct("MissingRequestId", {

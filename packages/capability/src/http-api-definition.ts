@@ -341,7 +341,7 @@ const guardKey = (
   index: number
 ): MiddlewareKey => {
   const key = HttpApiMiddleware.Service<DefinedMiddleware>()(
-    `@murmur/capability/${id}/provide/${String(index)}`,
+    `@fonoteka/capability/${id}/provide/${String(index)}`,
     { error: guard.failure }
   );
 
@@ -352,7 +352,7 @@ const guardKey = (
 
 const refusalKey = (id: string): MiddlewareKey => {
   const key = HttpApiMiddleware.Service<DefinedMiddleware>()(
-    `@murmur/capability/${id}/decode-refusal`
+    `@fonoteka/capability/${id}/decode-refusal`
   );
 
   // SAFETY: as for `guardKey`: the key is the middleware service the implementation layer builds.

@@ -1,7 +1,7 @@
 import {
   invitePersonContract,
   removePersonContract,
-} from "@murmur/core/contracts";
+} from "@fonoteka/core/contracts";
 import { Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
@@ -10,12 +10,12 @@ import { AlertDialog } from "effect/ui/kit";
 
 import { SessionSchema } from "../../client/domain/session.js";
 import type { Session } from "../../client/domain/session.js";
+import { InvitePerson } from "../../client/fonoteka-admin/commands/invite-person.js";
+import { IssuePasswordReset } from "../../client/fonoteka-admin/commands/issue-password-reset.js";
+import { RemovePerson } from "../../client/fonoteka-admin/commands/remove-person.js";
+import { ListPeople } from "../../client/fonoteka-admin/queries/list-people.js";
+import { FonotekaAdmin } from "../../client/fonoteka-admin/services/fonoteka-admin.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { InvitePerson } from "../../client/murmur-admin/commands/invite-person.js";
-import { IssuePasswordReset } from "../../client/murmur-admin/commands/issue-password-reset.js";
-import { RemovePerson } from "../../client/murmur-admin/commands/remove-person.js";
-import { ListPeople } from "../../client/murmur-admin/queries/list-people.js";
-import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
 import {
   errorSlot,
   queryError,
@@ -325,6 +325,6 @@ export const PeopleSettings = PeopleSettingsNoDeps.pipe(
       InvitePerson.layer,
       IssuePasswordReset.layer,
       RemovePerson.layer
-    ).pipe(Layer.provide(MurmurAdmin.layer))
+    ).pipe(Layer.provide(FonotekaAdmin.layer))
   )
 );

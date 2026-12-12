@@ -5,8 +5,8 @@ import {
   People,
   sha256Hex,
   WorkspaceIdSchema,
-} from "@murmur/core";
-import type { Role } from "@murmur/core";
+} from "@fonoteka/core";
+import type { Role } from "@fonoteka/core";
 import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 
@@ -14,7 +14,7 @@ import { localVaultLayer, WorkspaceAuth } from "../src/index.js";
 
 const workspace = Schema.decodeSync(WorkspaceIdSchema)("primary");
 
-const ORIGIN = "http://murmur.test";
+const ORIGIN = "http://fonoteka.test";
 
 const PASSWORD = "correct horse battery";
 
@@ -108,7 +108,7 @@ const signInFrom = (host: string, origin: string) =>
         }),
         headers: {
           "content-type": "application/json",
-          cookie: "murmur.stale=1",
+          cookie: "fonoteka.stale=1",
           host,
           origin,
           "x-forwarded-proto": "https",

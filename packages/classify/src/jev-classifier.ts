@@ -1,5 +1,5 @@
-import { Classifier, ClassificationFailed, MAX_TAGS } from "@murmur/core";
-import type { TaxonomyEntry } from "@murmur/core";
+import { Classifier, ClassificationFailed, MAX_TAGS } from "@fonoteka/core";
+import type { TaxonomyEntry } from "@fonoteka/core";
 import type { Redacted } from "effect";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
@@ -77,7 +77,7 @@ export const jevClassifierLayer = (options: JevClassifierOptions) =>
           Effect.mapError(
             (cause) =>
               new ClassificationFailed({
-                reason: `Jev classification request failed. Check MURMUR_JEV_URL, credentials, model, and provider availability: ${cause.message}`,
+                reason: `Jev classification request failed. Check FONOTEKA_JEV_URL, credentials, model, and provider availability: ${cause.message}`,
               })
           )
         );

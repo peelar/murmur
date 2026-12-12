@@ -1,4 +1,4 @@
-import { Summarizer, SummarizationFailed } from "@murmur/core";
+import { Summarizer, SummarizationFailed } from "@fonoteka/core";
 import type { Redacted } from "effect";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";

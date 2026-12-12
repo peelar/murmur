@@ -5,7 +5,7 @@ import {
   getNote,
   IdempotencyKeySchema,
   setTaxonomy,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import {
   ConfigProvider,
   Effect,
@@ -108,16 +108,16 @@ const appFor = (modules: Modules, calls: Calls) =>
         Layer.provide(
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
-              MURMUR_DATA_DIR: directory,
-              MURMUR_JEV_API_KEY: modules.tags ? "tag-key" : "",
-              MURMUR_JEV_MODEL: "jev-test",
-              MURMUR_JEV_URL: baseUrl,
-              MURMUR_SUMMARIZER_API_KEY: modules.text ? "text-key" : "",
-              MURMUR_SUMMARIZER_MODEL: "text-test",
-              MURMUR_SUMMARIZER_URL: baseUrl,
-              MURMUR_TRANSCRIBER_MODEL: "test-stt",
-              MURMUR_TRANSCRIBER_URL: baseUrl,
-              MURMUR_WORKSPACE: "modules-test",
+              FONOTEKA_DATA_DIR: directory,
+              FONOTEKA_JEV_API_KEY: modules.tags ? "tag-key" : "",
+              FONOTEKA_JEV_MODEL: "jev-test",
+              FONOTEKA_JEV_URL: baseUrl,
+              FONOTEKA_SUMMARIZER_API_KEY: modules.text ? "text-key" : "",
+              FONOTEKA_SUMMARIZER_MODEL: "text-test",
+              FONOTEKA_SUMMARIZER_URL: baseUrl,
+              FONOTEKA_TRANSCRIBER_MODEL: "test-stt",
+              FONOTEKA_TRANSCRIBER_URL: baseUrl,
+              FONOTEKA_WORKSPACE: "modules-test",
             })
           )
         )

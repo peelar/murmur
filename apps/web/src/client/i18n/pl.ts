@@ -107,7 +107,7 @@ export const pl: Messages = {
     correctHint: (model: string) =>
       `${model} poprawia źle usłyszane słowa ze słownika w formie, jakiej wymaga zdanie, więc wystarczą formy podstawowe. Nic innego w transkrypcji się nie zmienia.`,
     correctUnavailable:
-      "Nie skonfigurowano na tym serwerze. Ustaw MURMUR_CORRECTOR_API_KEY, aby z tego korzystać.",
+      "Nie skonfigurowano na tym serwerze. Ustaw FONOTEKA_CORRECTOR_API_KEY, aby z tego korzystać.",
     empty: "Brak haseł.",
     full: (max: number) =>
       `Słownik mieści najwyżej ${plural(max, {

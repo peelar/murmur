@@ -1,6 +1,6 @@
 import { NodeCrypto, NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { AudioArchive, WorkspaceIdSchema, NoteIdSchema } from "@murmur/core";
+import { AudioArchive, WorkspaceIdSchema, NoteIdSchema } from "@fonoteka/core";
 import { Effect, FileSystem, Layer, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 

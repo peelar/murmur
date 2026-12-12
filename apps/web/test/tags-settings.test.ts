@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { VaultUnavailable, WorkspaceIdSchema } from "@murmur/core";
-import { Forbidden } from "@murmur/core/contracts";
+import { VaultUnavailable, WorkspaceIdSchema } from "@fonoteka/core";
+import { Forbidden } from "@fonoteka/core/contracts";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
@@ -12,7 +12,7 @@ import {
 } from "../src/app/settings/tags-settings.js";
 import { MAX_TAGS } from "../src/app/tags/draft.js";
 import type { TaxonomyEntry } from "../src/client/domain/taxonomy.js";
-import { SetTaxonomy } from "../src/client/murmur-admin/commands/set-taxonomy.js";
+import { SetTaxonomy } from "../src/client/fonoteka-admin/commands/set-taxonomy.js";
 
 const family: TaxonomyEntry = {
   description: "Parents",

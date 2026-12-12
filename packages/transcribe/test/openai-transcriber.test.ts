@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Transcriber } from "@murmur/core";
+import { Transcriber } from "@fonoteka/core";
 import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -263,7 +263,7 @@ it.effect("says how to fix it when the provider reports no confidence", () =>
       .pipe(Effect.flip);
 
     expect(failure._tag).toBe("TranscriptionFailed");
-    expect(failure.reason).toContain("MURMUR_TRANSCRIBER_LANGUAGES");
+    expect(failure.reason).toContain("FONOTEKA_TRANSCRIBER_LANGUAGES");
   }).pipe(
     Effect.provide(
       transcriberAmong(["en", "pl"], () =>

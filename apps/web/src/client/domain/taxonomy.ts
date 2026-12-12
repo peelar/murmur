@@ -1,7 +1,7 @@
 import type {
   listTaxonomyContract,
   setTaxonomyContract,
-} from "@murmur/core/contracts";
+} from "@fonoteka/core/contracts";
 import { Query } from "effect/ui";
 
 export const TaxonomyTag = Query.Tag("taxonomy");

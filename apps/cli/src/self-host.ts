@@ -1,6 +1,6 @@
-import { localAudioArchiveLayer } from "@murmur/audio";
-import { jevClassifierLayer, TagThresholdSchema } from "@murmur/classify";
-import type { JevClassifierOptions } from "@murmur/classify";
+import { localAudioArchiveLayer } from "@fonoteka/audio";
+import { jevClassifierLayer, TagThresholdSchema } from "@fonoteka/classify";
+import type { JevClassifierOptions } from "@fonoteka/classify";
 import {
   Classifier,
   ConfigService,
@@ -12,17 +12,17 @@ import {
   Corrector,
   Transcriber,
   WorkspaceIdSchema,
-} from "@murmur/core";
-import type { WorkspaceId } from "@murmur/core";
-import { openAiCorrectorLayer } from "@murmur/correct";
-import { openAiSummarizerLayer } from "@murmur/summarize";
+} from "@fonoteka/core";
+import type { WorkspaceId } from "@fonoteka/core";
+import { openAiCorrectorLayer } from "@fonoteka/correct";
+import { openAiSummarizerLayer } from "@fonoteka/summarize";
 import {
   DictionaryFieldSchema,
   LanguagesFromStringSchema,
   openAiTranscriberLayer,
-} from "@murmur/transcribe";
-import type { DictionaryField } from "@murmur/transcribe";
-import { localVaultLayer } from "@murmur/vault";
+} from "@fonoteka/transcribe";
+import type { DictionaryField } from "@fonoteka/transcribe";
+import { localVaultLayer } from "@fonoteka/vault";
 import {
   Config,
   Effect,
@@ -73,21 +73,21 @@ const optionalKey = (name: string) =>
     Config.map(Option.filter((key) => Redacted.value(key).trim() !== ""))
   );
 
-const jevProvider = optionalKey("MURMUR_JEV_API_KEY").pipe(
+const jevProvider = optionalKey("FONOTEKA_JEV_API_KEY").pipe(
   Config.flatMap(
     Option.match({
       onNone: () => Config.succeed(Option.none<JevClassifierOptions>()),
       onSome: (apiKey) =>
         Config.all({
-          baseUrl: Config.String("MURMUR_JEV_URL").pipe(
+          baseUrl: Config.String("FONOTEKA_JEV_URL").pipe(
             Config.withDefault("https://openrouter.ai/api/v1")
           ),
-          model: Config.String("MURMUR_JEV_MODEL").pipe(
+          model: Config.String("FONOTEKA_JEV_MODEL").pipe(
             Config.withDefault("typesafe/jev-1.14")
           ),
           threshold: Config.schema(
             TagThresholdSchema,
-            "MURMUR_JEV_THRESHOLD"
+            "FONOTEKA_JEV_THRESHOLD"
           ).pipe(Config.withDefault(0.5)),
         }).pipe(
           Config.map((configured) => Option.some({ ...configured, apiKey }))
@@ -96,16 +96,16 @@ const jevProvider = optionalKey("MURMUR_JEV_API_KEY").pipe(
   )
 );
 
-const summarizerProvider = optionalKey("MURMUR_SUMMARIZER_API_KEY").pipe(
+const summarizerProvider = optionalKey("FONOTEKA_SUMMARIZER_API_KEY").pipe(
   Config.flatMap(
     Option.match({
       onNone: () => Config.succeed(Option.none<ProviderOptions>()),
       onSome: (apiKey) =>
         Config.all({
-          baseUrl: Config.String("MURMUR_SUMMARIZER_URL").pipe(
+          baseUrl: Config.String("FONOTEKA_SUMMARIZER_URL").pipe(
             Config.withDefault("https://openrouter.ai/api/v1")
           ),
-          model: Config.String("MURMUR_SUMMARIZER_MODEL").pipe(
+          model: Config.String("FONOTEKA_SUMMARIZER_MODEL").pipe(
             Config.withDefault("deepseek/deepseek-v4.1-flash")
           ),
         }).pipe(
@@ -115,16 +115,16 @@ const summarizerProvider = optionalKey("MURMUR_SUMMARIZER_API_KEY").pipe(
   )
 );
 
-const correctorProvider = optionalKey("MURMUR_CORRECTOR_API_KEY").pipe(
+const correctorProvider = optionalKey("FONOTEKA_CORRECTOR_API_KEY").pipe(
   Config.flatMap(
     Option.match({
       onNone: () => Config.succeed(Option.none<ProviderOptions>()),
       onSome: (apiKey) =>
         Config.all({
-          baseUrl: Config.String("MURMUR_CORRECTOR_URL").pipe(
+          baseUrl: Config.String("FONOTEKA_CORRECTOR_URL").pipe(
             Config.withDefault("https://openrouter.ai/api/v1")
           ),
-          model: Config.String("MURMUR_CORRECTOR_MODEL").pipe(
+          model: Config.String("FONOTEKA_CORRECTOR_MODEL").pipe(
             Config.withDefault("google/gemini-3.6-flash")
           ),
         }).pipe(
@@ -137,29 +137,28 @@ const correctorProvider = optionalKey("MURMUR_CORRECTOR_API_KEY").pipe(
 const MIN_SECRET_LENGTH = 32;
 
 export class SelfHostConfig extends ConfigService.Service<SelfHostConfig>()(
-  "@murmur/cli/SelfHostConfig",
+  "@fonoteka/cli/SelfHostConfig",
   {
-    authSecret: Config.Redacted("MURMUR_AUTH_SECRET").pipe(Config.option),
+    authSecret: Config.Redacted("FONOTEKA_AUTH_SECRET").pipe(Config.option),
     corrector: correctorProvider,
-    directory: Config.String("MURMUR_DATA_DIR").pipe(
+    directory: Config.String("FONOTEKA_DATA_DIR").pipe(
       Config.withDefault("./data")
     ),
     jev: jevProvider,
     summarizer: summarizerProvider,
-    transcriber: provider("MURMUR_TRANSCRIBER", "whisper-1"),
+    transcriber: provider("FONOTEKA_TRANSCRIBER", "whisper-1"),
     transcriberDictionary: Config.schema(
       DictionaryFieldSchema,
-      "MURMUR_TRANSCRIBER_DICTIONARY"
+      "FONOTEKA_TRANSCRIBER_DICTIONARY"
     ).pipe(Config.withDefault("prompt" as const)),
     transcriberLanguages: Config.schema(
       LanguagesFromStringSchema,
-      "MURMUR_TRANSCRIBER_LANGUAGES"
+      "FONOTEKA_TRANSCRIBER_LANGUAGES"
     ).pipe(Config.withDefault([])),
-    transcriberVadFilter: Config.Boolean("MURMUR_TRANSCRIBER_VAD_FILTER").pipe(
-      Config.option,
-      Config.map(Option.getOrUndefined)
-    ),
-    workspace: Config.schema(WorkspaceIdSchema, "MURMUR_WORKSPACE").pipe(
+    transcriberVadFilter: Config.Boolean(
+      "FONOTEKA_TRANSCRIBER_VAD_FILTER"
+    ).pipe(Config.option, Config.map(Option.getOrUndefined)),
+    workspace: Config.schema(WorkspaceIdSchema, "FONOTEKA_WORKSPACE").pipe(
       Config.withDefault(DEFAULT_WORKSPACE)
     ),
   }
@@ -295,7 +294,7 @@ export const selfHostFromConfig = Layer.unwrap(
     if (Redacted.value(authSecret).length < MIN_SECRET_LENGTH) {
       return yield* Effect.die(
         new Error(
-          `MURMUR_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters. Generate one with \`openssl rand -hex 32\`, or unset it to let Fonoteka keep one in the data directory.`
+          `FONOTEKA_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters. Generate one with \`openssl rand -hex 32\`, or unset it to let Fonoteka keep one in the data directory.`
         )
       );
     }

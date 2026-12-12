@@ -1,4 +1,4 @@
-import type { Excerpt } from "@murmur/core";
+import type { Excerpt } from "@fonoteka/core";
 
 const MAX_WORDS = 8;
 

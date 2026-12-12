@@ -1,4 +1,4 @@
-import { implement } from "@murmur/capability/implement";
+import { implement } from "@fonoteka/capability/implement";
 import { Clock, Effect, Option } from "effect";
 
 import { editTranscriptContract } from "./contracts.js";

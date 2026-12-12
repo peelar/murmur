@@ -13,16 +13,16 @@ import type {
   SearchHit,
 } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
-import { t } from "../../client/i18n/messages.js";
 import {
   GetNotePlayback,
   PlaybackSource,
-} from "../../client/murmur-browser/queries/get-note-playback.js";
-import { ListNotePages } from "../../client/murmur-browser/queries/list-note-pages.js";
-import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
-import { SearchNotes } from "../../client/murmur-browser/queries/search-notes.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
-import { MurmurShared } from "../../client/murmur-shared/services/murmur-shared.js";
+} from "../../client/fonoteka-browser/queries/get-note-playback.js";
+import { ListNotePages } from "../../client/fonoteka-browser/queries/list-note-pages.js";
+import { ListTaxonomy } from "../../client/fonoteka-browser/queries/list-taxonomy.js";
+import { SearchNotes } from "../../client/fonoteka-browser/queries/search-notes.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
+import { FonotekaShared } from "../../client/fonoteka-shared/services/fonoteka-shared.js";
+import { t } from "../../client/i18n/messages.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
 import { headingOf, progressLabel } from "../lib/notes.js";
@@ -960,11 +960,11 @@ export const TimelinePage = TimelinePageNoDeps.pipe(
       ListNotePages.layer,
       ListTaxonomy.layer,
       SearchNotes.layer
-    ).pipe(Layer.provide(MurmurBrowser.layer))
+    ).pipe(Layer.provide(FonotekaBrowser.layer))
   ),
   Component.provide(
     GetNotePlayback.layer.pipe(
-      Layer.provide(Layer.mergeAll(MurmurBrowser.layer, MurmurShared.layer))
+      Layer.provide(Layer.mergeAll(FonotekaBrowser.layer, FonotekaShared.layer))
     )
   ),
   Component.provide(

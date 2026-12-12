@@ -1,5 +1,5 @@
 {
-  "name": "@murmur/classify",
+  "name": "@fonoteka/classify",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -23,7 +23,7 @@
     "pretest": "pnpm run --silent build"
   },
   "dependencies": {
-    "@murmur/core": "workspace:*",
+    "@fonoteka/core": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

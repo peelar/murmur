@@ -27,16 +27,16 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 
 | Package | Path | Role |
 | --- | --- | --- |
-| `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
-| `@murmur/core` | `packages/core` | Fonoteka contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
-| `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
-| `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
-| `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
-| `@murmur/correct` | `packages/correct` | OpenAI-compatible adapter for the `Corrector` port; fixes misheard dictionary words after transcription (D-62) |
-| `@murmur/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
-| `@murmur/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
-| `@murmur/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/` (pages, settings tabs, the recorder), mounted by `src/client/mount.ts` (D-65). `src/client/` talks to `/browser` and `/api/auth` |
-| `@murmur/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |
+| `@fonoteka/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
+| `@fonoteka/core` | `packages/core` | Fonoteka contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
+| `@fonoteka/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
+| `@fonoteka/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
+| `@fonoteka/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
+| `@fonoteka/correct` | `packages/correct` | OpenAI-compatible adapter for the `Corrector` port; fixes misheard dictionary words after transcription (D-62) |
+| `@fonoteka/summarize` | `packages/summarize` | OpenAI-compatible adapter for the independent `Summarizer` port; titles and summaries only |
+| `@fonoteka/cli` | `apps/cli` | Self-host composition root: capability commands, `openapi`, `serve`, `mcp`; `src/self-host.ts` wires config, vault, archive, and workspace |
+| `@fonoteka/web` | `apps/web` | Notes browser served at `/`: Effect UI views in `src/app/` (pages, settings tabs, the recorder), mounted by `src/client/mount.ts` (D-65). `src/client/` talks to `/browser` and `/api/auth` |
+| `@fonoteka/infra` | `apps/infra` | Alchemy Stack for the cloud offering (empty until M4) |
 
 Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`, and a Workers AI adapter. Each must pass the cartridge test in rat-stack's VISION: labeled, one line to push in, one line to pull out, owns its resources.
 
@@ -64,7 +64,7 @@ Planned: Durable Object / R2 Layers inside `packages/vault` and `packages/audio`
 | `pnpm cli -- <args>` | Build and run the CLI |
 | `pnpm cli -- serve --port 3000` | Serve REST, `/openapi.json`, and `/docs` |
 | `pnpm cli -- mcp` | Serve MCP over stdio |
-| `pnpm --filter @murmur/web dev` | Vite dev server for the browser; proxies `/browser` and `/api/auth` to a local `serve` on port 3000, or to the deployed server through Tailscale Serve when `MURMUR_WEB_URL` is set |
+| `pnpm --filter @fonoteka/web dev` | Vite dev server for the browser; proxies `/browser` and `/api/auth` to a local `serve` on port 3000, or to the deployed server through Tailscale Serve when `FONOTEKA_WEB_URL` is set |
 | `pnpm infra:plan` | Preview the Alchemy Stack diff |
 | `pnpm turbo run check test build` | Required gate before claiming a change is ready |
 
@@ -117,7 +117,7 @@ No pull requests: commit or merge straight to `main` (fast-forward where possibl
 
 ## Releases
 
-- Use Changesets for user-visible changes and select `@murmur/cli`, the self-host release unit. Internal workspace packages are not separately released.
+- Use Changesets for user-visible changes and select `@fonoteka/cli`, the self-host release unit. Internal workspace packages are not separately released.
 - Behavior-preserving internal changes may use the explicit `skip changeset` PR label. Keep this exception narrow.
 - Use `pnpm run version` to generate the changelog and synchronize versions. Run `pnpm check:version` before tagging `v<version>`.
 - Follow `.changeset/README.md` for version PRs, Linux release artifacts, and publication.

@@ -92,27 +92,27 @@ Add Fonoteka to your home screen and it opens like an app. The interface follows
 You need Docker with Compose 2.24 or newer (`docker compose version` shows it) and about 5 GB of disk. No API key and nothing to sign up for.
 
 ```sh
-mkdir murmur && cd murmur
-curl -O https://raw.githubusercontent.com/peelar/murmur/main/compose.yaml
+mkdir fonoteka && cd fonoteka
+curl -fsSLO https://raw.githubusercontent.com/peelar/murmur/main/compose.yaml
 docker compose up -d --wait
 ```
 
-This starts Fonoteka and [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. The first start downloads about 4 GB of images and a multilingual speech model of about 500 MB, so it can take several minutes. `--wait` returns once Fonoteka answers, and fails if it cannot start; `docker compose logs murmur` then says why. Recordings and transcripts stay on that machine: nothing is sent anywhere unless you add a hosted model yourself. A mini PC without a GPU is enough; Fonoteka's own home install runs this pair on an Intel N100.
+This starts Fonoteka and [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. The first start downloads about 4 GB of images and a multilingual speech model of about 500 MB, so it can take several minutes. `--wait` returns once Fonoteka answers, and fails if it cannot start; `docker compose logs fonoteka` then says why. Recordings and transcripts stay on that machine: nothing is sent anywhere unless you add a hosted model yourself. A mini PC without a GPU is enough; Fonoteka's own home install runs this pair on an Intel N100.
 
 Fonoteka listens only on the machine it runs on, at `http://localhost:3000`. Browsers allow the microphone there, and elsewhere only over HTTPS.
 
 **If you sit at that machine**, read the one-time setup link from the log and open it to create the admin account:
 
 ```sh
-docker compose logs murmur
+docker compose logs fonoteka
 ```
 
 **If Fonoteka runs on a home server** that you reach from your phone and other computers, give it an HTTPS address first. Any HTTPS reverse proxy on the server that forwards to `http://127.0.0.1:3000` works, such as Caddy, nginx, or [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve). Then tell Fonoteka that address, in the same folder:
 
 ```sh
-echo "MURMUR_WEB_URL=https://murmur.example.com" >> .env
+echo "FONOTEKA_WEB_URL=https://fonoteka.example.com" >> .env
 docker compose up -d --wait
-docker compose logs murmur
+docker compose logs fonoteka
 ```
 
 The setup link now starts with that address. Who can open it is up to your proxy: a public domain reaches anyone, Tailscale Serve only the devices in your tailnet.
@@ -129,10 +129,10 @@ Every model is optional and replaceable. Leave one unconfigured and recordings s
 
 | Module | Configured by | Default provider |
 | --- | --- | --- |
-| **Transcription** | `MURMUR_TRANSCRIBER_URL` | Any OpenAI-compatible speech-to-text endpoint; the quick start runs one locally |
-| **Dictionary correction** | `MURMUR_CORRECTOR_API_KEY` | OpenAI-compatible chat model (default: Gemini 3.6 Flash), allowed to change dictionary words only |
-| **Tags** | `MURMUR_JEV_API_KEY` | Jev 1.14, choosing from a tag list you write (no LLM calls) |
-| **Titles and summaries** | `MURMUR_SUMMARIZER_API_KEY` | OpenAI-compatible chat model (default: DeepSeek V4.1 Flash) |
+| **Transcription** | `FONOTEKA_TRANSCRIBER_URL` | Any OpenAI-compatible speech-to-text endpoint; the quick start runs one locally |
+| **Dictionary correction** | `FONOTEKA_CORRECTOR_API_KEY` | OpenAI-compatible chat model (default: Gemini 3.6 Flash), allowed to change dictionary words only |
+| **Tags** | `FONOTEKA_JEV_API_KEY` | Jev 1.14, choosing from a tag list you write (no LLM calls) |
+| **Titles and summaries** | `FONOTEKA_SUMMARIZER_API_KEY` | OpenAI-compatible chat model (default: DeepSeek V4.1 Flash) |
 
 The last three are off in the quick start. Their defaults are hosted endpoints, they receive the transcript and never the audio, and each stays off until you set its key.
 
@@ -146,7 +146,7 @@ Every capability is defined once and exposed on each surface, so none of them dr
 | --- | --- |
 | **Browser** | Record, browse by day, search, listen, share, correct transcripts, manage people, tags, and the dictionary. |
 | **HTTP API** | Upload from your own recorders with per-device tokens and idempotent capture keys. Interactive docs at `/docs`, schema at `/openapi.json`. |
-| **MCP server** | `murmur mcp` over stdio lets an agent on the server search and read the archive. It runs as the operator, so it reads private notes too. |
+| **MCP server** | `fonoteka mcp` over stdio lets an agent on the server search and read the archive. It runs as the operator, so it reads private notes too. |
 | **CLI** | Accounts, invitations, password resets, devices, reprocessing, queries, and `exportVault`, which writes every note as a Markdown file with its recording beside it. |
 
 ---

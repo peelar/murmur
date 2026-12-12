@@ -3,7 +3,7 @@ import {
   Forbidden,
   MAX_DICTIONARY_TERM_LENGTH,
   MAX_DICTIONARY_TERMS,
-} from "@murmur/core/contracts";
+} from "@fonoteka/core/contracts";
 import { Effect, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
@@ -11,8 +11,8 @@ import { Locator } from "effect/ui/testing";
 
 import { addition, addTerm, removeTerm } from "../src/app/dictionary/terms.js";
 import { DictionarySettingsNoDeps } from "../src/app/settings/dictionary-settings.js";
-import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
-import { SetWorkspaceSettings } from "../src/client/murmur-admin/commands/set-workspace-settings.js";
+import { SetDictionary } from "../src/client/fonoteka-admin/commands/set-dictionary.js";
+import { SetWorkspaceSettings } from "../src/client/fonoteka-admin/commands/set-workspace-settings.js";
 
 const newTerm = HtmlLocator.role("textbox", { name: "New term" });
 
@@ -153,7 +153,7 @@ describe("the dictionary settings", () => {
         .toBeDisabled()
         .expect(correction)
         .toBeChecked(false)
-        .expect(Locator.text("MURMUR_CORRECTOR_API_KEY"))
+        .expect(Locator.text("FONOTEKA_CORRECTOR_API_KEY"))
         .toExist();
     })
   );

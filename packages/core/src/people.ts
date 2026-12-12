@@ -65,4 +65,4 @@ export class People extends Context.Service<
       id: PersonId
     ) => Effect.Effect<boolean, VaultUnavailable>;
   }
->()("@murmur/core/People") {}
+>()("@fonoteka/core/People") {}

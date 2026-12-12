@@ -168,7 +168,7 @@ describe("the record sheet", () => {
           .toHaveText(t.record.noSound)
           .expect(HtmlLocator.role("link", { name: t.record.downloadOriginal }))
           .toHaveAttributes({
-            download: "murmur-recording",
+            download: "fonoteka-recording",
             href: "blob:original",
           })
           .click(HtmlLocator.role("button", { name: "Try again" }))

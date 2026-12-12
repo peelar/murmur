@@ -29,4 +29,4 @@ export class AudioArchive extends Context.Service<
       audioKey: string
     ) => Effect.Effect<void, ArchiveUnavailable>;
   }
->()("@murmur/core/AudioArchive") {}
+>()("@fonoteka/core/AudioArchive") {}

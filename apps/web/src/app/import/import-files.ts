@@ -10,7 +10,7 @@ export class ImportFiles extends Context.Service<
     ) => Effect.Effect<readonly { readonly file: File; readonly id: number }[]>;
     readonly replace: (id: number, audio: Blob) => Effect.Effect<void>;
   }
->()("@murmur/web/import/ImportFiles") {
+>()("@fonoteka/web/import/ImportFiles") {
   static readonly layer = Layer.sync(ImportFiles, () => {
     const held = new Map<number, Blob>();
     let last = 0;

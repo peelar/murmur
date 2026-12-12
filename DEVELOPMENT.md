@@ -24,16 +24,16 @@ Environment variables and recommended model defaults are declared in [.env.schem
 
 ## Run locally
 
-Use the [self-hosting guide](docs/self-hosting.md) for provider and browser settings. From a checkout, replace `node murmur/dist/cli.js` in its examples with `node apps/cli/dist/cli.js` after building, or use the build-and-run shortcut:
+Use the [self-hosting guide](docs/self-hosting.md) for provider and browser settings. From a checkout, replace `node fonoteka/dist/cli.js` in its examples with `node apps/cli/dist/cli.js` after building, or use the build-and-run shortcut:
 
 ```sh
 mise x pnpm@11.3.0 -- pnpm cli --help
 mise x pnpm@11.3.0 -- pnpm cli searchNotes --query family --limit 5
 ```
 
-For browser development, run the CLI's `serve` command on port 3000 and `pnpm --filter @murmur/web dev` through your process manager. Agents on this machine use the Pinch skill to start, reuse, and stop development servers.
+For browser development, run the CLI's `serve` command on port 3000 and `pnpm --filter @fonoteka/web dev` through your process manager. Agents on this machine use the Pinch skill to start, reuse, and stop development servers.
 
-The Vite server proxies `/browser` and `/api/auth` to the local CLI. Sign in with an account on that server; the setup link `serve` prints creates the first one. Leave `MURMUR_WEB_URL` unset for local development, or set it to proxy to an existing server through Tailscale Serve. The local HTTP development path does not prove production HTTPS microphone recording works.
+The Vite server proxies `/browser` and `/api/auth` to the local CLI. Sign in with an account on that server; the setup link `serve` prints creates the first one. Leave `FONOTEKA_WEB_URL` unset for local development, or set it to proxy to an existing server through Tailscale Serve. The local HTTP development path does not prove production HTTPS microphone recording works.
 
 ## Try the API without provider keys
 
@@ -58,21 +58,21 @@ Exercise the actual interface when changing user behavior. A passing build does 
 
 ## Releases
 
-Follow [.changeset/README.md](.changeset/README.md). User-visible changes use a Changeset for `@murmur/cli`, the self-host release unit. Internal refactors, tests, CI, and contributor documentation that preserve behavior may use the explicit `skip changeset` PR label. Internal workspace packages are not separately released.
+Follow [.changeset/README.md](.changeset/README.md). User-visible changes use a Changeset for `@fonoteka/cli`, the self-host release unit. Internal refactors, tests, CI, and contributor documentation that preserve behavior may use the explicit `skip changeset` PR label. Internal workspace packages are not separately released.
 
 ## Layout
 
 | Path | Package | Role |
 | --- | --- | --- |
-| `packages/capability` | `@murmur/capability` | Contracts and the CLI, HTTP, and MCP projections |
-| `packages/core` | `@murmur/core` | Domain contracts, ports, handlers, lifecycle machines |
-| `packages/vault` | `@murmur/vault` | Workspace SQLite storage |
-| `packages/audio` | `@murmur/audio` | Local audio archive |
-| `packages/transcribe` | `@murmur/transcribe` | OpenAI-compatible transcription, with optional language selection |
-| `packages/classify` | `@murmur/classify` | OpenAI-compatible titles, summaries, and fixed-list tags; Jev tag classification |
-| `apps/cli` | `@murmur/cli` | Self-host composition root |
-| `apps/web` | `@murmur/web` | React notes browser, built with Vite |
-| `apps/infra` | `@murmur/infra` | Alchemy Stack for the cloud offering |
+| `packages/capability` | `@fonoteka/capability` | Contracts and the CLI, HTTP, and MCP projections |
+| `packages/core` | `@fonoteka/core` | Domain contracts, ports, handlers, lifecycle machines |
+| `packages/vault` | `@fonoteka/vault` | Workspace SQLite storage |
+| `packages/audio` | `@fonoteka/audio` | Local audio archive |
+| `packages/transcribe` | `@fonoteka/transcribe` | OpenAI-compatible transcription, with optional language selection |
+| `packages/classify` | `@fonoteka/classify` | OpenAI-compatible titles, summaries, and fixed-list tags; Jev tag classification |
+| `apps/cli` | `@fonoteka/cli` | Self-host composition root |
+| `apps/web` | `@fonoteka/web` | React notes browser, built with Vite |
+| `apps/infra` | `@fonoteka/infra` | Alchemy Stack for the cloud offering |
 
 ## Upstream
 

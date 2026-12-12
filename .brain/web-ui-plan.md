@@ -33,7 +33,7 @@ Warm paper by day, warm dusk by night. Tokens are CSS custom properties using `l
 | `--accent` | clay (≈ `#B5654A`) | lighter clay | record, focus, primary action |
 | `--line` | hairline on paper | hairline on dusk | borders, rules |
 
-Tag palette: eight natural hues, each with `--tag-N-solid` (dots, lines), `--tag-N-wash` (badge background), `--tag-N-ink` (badge text). Hues: sage, clay, ochre, dusk blue, rose, moss, plum, sand. Colour follows the tag's position in `MURMUR_JEV_TAGS`, so it never shifts when counts change. Tags outside the configured set use the neutral tag. Values are tuned in both modes and checked for AA on their wash.
+Tag palette: eight natural hues, each with `--tag-N-solid` (dots, lines), `--tag-N-wash` (badge background), `--tag-N-ink` (badge text). Hues: sage, clay, ochre, dusk blue, rose, moss, plum, sand. Colour follows the tag's position in `FONOTEKA_JEV_TAGS`, so it never shifts when counts change. Tags outside the configured set use the neutral tag. Values are tuned in both modes and checked for AA on their wash.
 
 No pure white, no pure black, no saturated blue, no gradients, no glassmorphism. Shadows are soft and warm-tinted, used only for floating layers.
 
@@ -62,7 +62,7 @@ UI nouns: "notes", "tags", "record". Verbs are plain: Record, Stop, Keep, Discar
 
 ### Location
 
-New workspace package `apps/web` (`@murmur/web`): React 19 + Vite. It builds to `apps/web/dist` with a Vite manifest. `apps/cli` serves those files; it depends on `@murmur/web` only for its build output. Contract types are imported with `import type` from `@murmur/core/contracts`, so no server code reaches the bundle (`no-browser-server-imports` covers `apps/web/src/**`). The current `apps/cli/src/client` is deleted, except `wav.ts` and its test, which move to `apps/web`.
+New workspace package `apps/web` (`@fonoteka/web`): React 19 + Vite. It builds to `apps/web/dist` with a Vite manifest. `apps/cli` serves those files; it depends on `@fonoteka/web` only for its build output. Contract types are imported with `import type` from `@fonoteka/core/contracts`, so no server code reaches the bundle (`no-browser-server-imports` covers `apps/web/src/**`). The current `apps/cli/src/client` is deleted, except `wav.ts` and its test, which move to `apps/web`.
 
 ### Stack
 
@@ -122,7 +122,7 @@ Each component lives with its CSS Module and a short behaviour test (keyboard, f
 Desktop (≥ 960 px):
 
 ```
-murmur                    [ Search ]                            ( ● Record )
+Fonoteka                  [ Search ]                            ( ● Record )
 
  Tags              │  family   ·  · ●──·    ·  ·  ·     ·
  ● family     42   │  kids       ·  │ ·  ·  ·  │  · ·
@@ -140,7 +140,7 @@ murmur                    [ Search ]                            ( ● Record )
 Phone:
 
 ```
-murmur              ⌕    ( ● )
+Fonoteka            ⌕    ( ● )
 ● family  ● kids  ● walks  →
 ▁▂▅▃▁▂▇▃▂▁▁▃▅▂▁    Jun – Oct
 This morning
@@ -218,7 +218,7 @@ Each lands with contract, handler, vault behaviour suite, and HTTP + browser pro
 
 ## Local development
 
-- `pnpm --filter @murmur/web dev` runs Vite with a proxy for `/browser` and `/api/auth` to a local `murmur serve` on 127.0.0.1. Sign in with an account on that server (the setup link `serve` prints creates the first one); see D-34.
+- `pnpm --filter @fonoteka/web dev` runs Vite with a proxy for `/browser` and `/api/auth` to a local `fonoteka serve` on 127.0.0.1. Sign in with an account on that server (the setup link `serve` prints creates the first one); see D-34.
 - A seed script captures a few sample WAVs into a local `data/` vault so the river has something to show.
 
 ## Quality

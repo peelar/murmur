@@ -13,9 +13,9 @@ const repoRoot = path.resolve(cliDir, "../..");
 
 const cliPath = path.join(cliDir, "dist", "cli.js");
 
-const dataDirectory = mkdtempSync(path.join(tmpdir(), "murmur-e2e-"));
+const dataDirectory = mkdtempSync(path.join(tmpdir(), "fonoteka-e2e-"));
 
-const cliEnvironment = { ...process.env, MURMUR_DATA_DIR: dataDirectory };
+const cliEnvironment = { ...process.env, FONOTEKA_DATA_DIR: dataDirectory };
 
 const decodeOpenApi = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -151,7 +151,9 @@ describe("built CLI", () => {
         encoding: "utf-8",
         env: {
           ...cliEnvironment,
-          MURMUR_DATA_DIR: mkdtempSync(path.join(tmpdir(), "murmur-e2e-logs-")),
+          FONOTEKA_DATA_DIR: mkdtempSync(
+            path.join(tmpdir(), "fonoteka-e2e-logs-")
+          ),
         },
       }
     );
@@ -159,6 +161,24 @@ describe("built CLI", () => {
     expect(result.status).toBe(0);
     expect(decodeNotesPage(result.stdout).notes).toEqual([]);
     expect(result.stderr).toContain("Running migration");
+  });
+
+  it("opens the vault named by MURMUR_DATA_DIR on a server not yet renamed", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "fonoteka-e2e-former-"));
+    const { FONOTEKA_DATA_DIR: _renamed, ...environment } = cliEnvironment;
+
+    const result = spawnSync(
+      process.execPath,
+      [cliPath, "listNotes", "--limit", "5"],
+      {
+        cwd: repoRoot,
+        encoding: "utf-8",
+        env: { ...environment, MURMUR_DATA_DIR: directory },
+      }
+    );
+
+    expect(result.status).toBe(0);
+    expect(existsSync(path.join(directory, "workspaces"))).toBe(true);
   });
 
   it("prints an OpenAPI document with one path per capability", () => {
@@ -184,7 +204,7 @@ describe("built vault export", () => {
 
   it("writes nothing without approval, and exports with --yes", () => {
     const target = path.join(
-      mkdtempSync(path.join(tmpdir(), "murmur-e2e-export-")),
+      mkdtempSync(path.join(tmpdir(), "fonoteka-e2e-export-")),
       "export"
     );
 

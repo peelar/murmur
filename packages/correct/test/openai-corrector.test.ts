@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Corrector } from "@murmur/core";
+import { Corrector } from "@fonoteka/core";
 import { Effect, Layer, Predicate, Redacted } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 

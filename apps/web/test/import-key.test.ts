@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { captureNoteContract } from "@murmur/core/contracts";
+import { captureNoteContract } from "@fonoteka/core/contracts";
 import { Effect, Equal, Schema } from "effect";
 
 import { importKey } from "../src/app/import/import-key.js";

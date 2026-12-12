@@ -16,14 +16,14 @@ export class Summarizer extends Context.Service<
     ) => Effect.Effect<NoteSummary, SummarizationFailed>;
     readonly enabled: boolean;
   }
->()("@murmur/core/Summarizer") {
+>()("@fonoteka/core/Summarizer") {
   static readonly disabledLayer = Layer.succeed(this, {
     enabled: false,
     summarize: () =>
       Effect.fail(
         new SummarizationFailed({
           reason:
-            "Set MURMUR_SUMMARIZER_API_KEY to enable titles and summaries.",
+            "Set FONOTEKA_SUMMARIZER_API_KEY to enable titles and summaries.",
         })
       ),
   });

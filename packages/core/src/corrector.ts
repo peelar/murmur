@@ -17,12 +17,12 @@ export class Corrector extends Context.Service<
     ) => Effect.Effect<Correction, CorrectionFailed>;
     readonly model: string | null;
   }
->()("@murmur/core/Corrector") {
+>()("@fonoteka/core/Corrector") {
   static readonly disabledLayer = Layer.succeed(this, {
     correct: () =>
       Effect.fail(
         new CorrectionFailed({
-          reason: "Set MURMUR_CORRECTOR_API_KEY to correct transcripts.",
+          reason: "Set FONOTEKA_CORRECTOR_API_KEY to correct transcripts.",
         })
       ),
     model: null,

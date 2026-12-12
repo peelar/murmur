@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { MAX_AUDIO_BYTES } from "@murmur/core";
+import { MAX_AUDIO_BYTES } from "@fonoteka/core";
 
 import {
   encodeWav,

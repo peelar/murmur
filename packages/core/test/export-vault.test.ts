@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Approval } from "@murmur/capability";
+import { Approval } from "@fonoteka/capability";
 import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 
@@ -8,6 +8,7 @@ import { ArchiveUnavailable } from "../src/archive-unavailable.js";
 import { AudioArchive } from "../src/audio-archive.js";
 import {
   EXPORT_INDEX_DIRECTORY,
+  FORMER_EXPORT_INDEX_DIRECTORY,
   EXPORT_PAGE_SIZE,
   exportVault,
 } from "../src/export-vault.js";
@@ -370,6 +371,34 @@ it.layer(NodeServices.layer)("exportVault", (test) => {
 
         expect(yield* readTree(directory)).toEqual(first);
       })
+  );
+
+  test.effect("keeps following an export made under the former name", () =>
+    Effect.gen(function* formerName() {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* tempDirectory;
+      const before = makeNote(1, { title: null, transcript: null });
+      const after = { ...before, title: "Leo's first full sentence" };
+
+      yield* runExport(directory, { notes: [before] });
+      yield* fileSystem.rename(
+        path.join(directory, EXPORT_INDEX_DIRECTORY),
+        path.join(directory, FORMER_EXPORT_INDEX_DIRECTORY)
+      );
+      yield* runExport(directory, { notes: [after] });
+
+      const tree = yield* readTree(directory);
+
+      expect(visible(tree).filter((file) => file.endsWith(".md"))).toHaveLength(
+        1
+      );
+      expect(
+        [...tree.keys()].some((file) =>
+          file.startsWith(FORMER_EXPORT_INDEX_DIRECTORY)
+        )
+      ).toBe(false);
+    })
   );
 
   test.effect(

@@ -8,20 +8,20 @@ import { NoteIdSchema } from "../../client/domain/note.js";
 import type { Note } from "../../client/domain/note.js";
 import { SessionSchema } from "../../client/domain/session.js";
 import type { Session } from "../../client/domain/session.js";
+import { SetDictionary } from "../../client/fonoteka-admin/commands/set-dictionary.js";
+import { ListDictionary } from "../../client/fonoteka-admin/queries/list-dictionary.js";
+import { FonotekaAdmin } from "../../client/fonoteka-admin/services/fonoteka-admin.js";
+import { CreateShareLink } from "../../client/fonoteka-browser/commands/create-share-link.js";
+import { DeleteNote } from "../../client/fonoteka-browser/commands/delete-note.js";
+import { DiscardTranscriptEdit } from "../../client/fonoteka-browser/commands/discard-transcript-edit.js";
+import { EditTranscript } from "../../client/fonoteka-browser/commands/edit-transcript.js";
+import { ReprocessNote } from "../../client/fonoteka-browser/commands/reprocess-note.js";
+import { SetNoteVisibility } from "../../client/fonoteka-browser/commands/set-note-visibility.js";
+import { PlaybackSource } from "../../client/fonoteka-browser/queries/get-note-playback.js";
+import { GetNote } from "../../client/fonoteka-browser/queries/get-note.js";
+import { ListTaxonomy } from "../../client/fonoteka-browser/queries/list-taxonomy.js";
+import { FonotekaBrowser } from "../../client/fonoteka-browser/services/fonoteka-browser.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
-import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
-import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
-import { CreateShareLink } from "../../client/murmur-browser/commands/create-share-link.js";
-import { DeleteNote } from "../../client/murmur-browser/commands/delete-note.js";
-import { DiscardTranscriptEdit } from "../../client/murmur-browser/commands/discard-transcript-edit.js";
-import { EditTranscript } from "../../client/murmur-browser/commands/edit-transcript.js";
-import { ReprocessNote } from "../../client/murmur-browser/commands/reprocess-note.js";
-import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note-visibility.js";
-import { PlaybackSource } from "../../client/murmur-browser/queries/get-note-playback.js";
-import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
-import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
-import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
 import { icon } from "../components/icon.js";
 import { headingOf, paragraphsOf, progressLabel } from "../lib/notes.js";
 import { displayName } from "../lib/tags.js";
@@ -832,11 +832,11 @@ export const NotePane = NotePaneNoDeps.pipe(
       GetNote.layer,
       ListTaxonomy.layer,
       SetNoteVisibility.layer
-    ).pipe(Layer.provide(MurmurBrowser.layer))
+    ).pipe(Layer.provide(FonotekaBrowser.layer))
   ),
   Component.provide(
     Layer.mergeAll(ListDictionary.layer, SetDictionary.layer).pipe(
-      Layer.provide(MurmurAdmin.layer)
+      Layer.provide(FonotekaAdmin.layer)
     )
   ),
   Component.provide(

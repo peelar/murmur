@@ -43,7 +43,7 @@ export class ProcessingSteps extends Context.Service<
       ref: NoteRef
     ) => Effect.Effect<void, ProcessingFailed>;
   }
->()("@murmur/core/ProcessingSteps", {
+>()("@fonoteka/core/ProcessingSteps", {
   make: Effect.gen(function* makeProcessingSteps() {
     const vault = yield* Vault;
     const archive = yield* AudioArchive;

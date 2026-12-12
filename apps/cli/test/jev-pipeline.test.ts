@@ -7,7 +7,7 @@ import {
   listTaxonomy,
   searchNotes,
   setTaxonomy,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import {
   ConfigProvider,
   Effect,
@@ -80,14 +80,14 @@ const app = Layer.unwrap(
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
-            MURMUR_DATA_DIR: directory,
-            MURMUR_JEV_API_KEY: "local-test-key",
-            MURMUR_JEV_MODEL: "jev-test",
-            MURMUR_JEV_THRESHOLD: "0.8",
-            MURMUR_JEV_URL: baseUrl,
-            MURMUR_TRANSCRIBER_MODEL: "test-stt",
-            MURMUR_TRANSCRIBER_URL: baseUrl,
-            MURMUR_WORKSPACE: "jev-test",
+            FONOTEKA_DATA_DIR: directory,
+            FONOTEKA_JEV_API_KEY: "local-test-key",
+            FONOTEKA_JEV_MODEL: "jev-test",
+            FONOTEKA_JEV_THRESHOLD: "0.8",
+            FONOTEKA_JEV_URL: baseUrl,
+            FONOTEKA_TRANSCRIBER_MODEL: "test-stt",
+            FONOTEKA_TRANSCRIBER_URL: baseUrl,
+            FONOTEKA_WORKSPACE: "jev-test",
           })
         )
       )

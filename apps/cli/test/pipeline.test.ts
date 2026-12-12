@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { localAudioArchiveLayer } from "@murmur/audio";
-import { Approval } from "@murmur/capability";
+import { localAudioArchiveLayer } from "@fonoteka/audio";
+import { Approval } from "@fonoteka/capability";
 import {
   AudioArchive,
   Classifier,
@@ -28,9 +28,9 @@ import {
   Transcriber,
   TranscriptionFailed,
   WorkspaceIdSchema,
-} from "@murmur/core";
-import type { NoteId } from "@murmur/core";
-import { localVaultLayer } from "@murmur/vault";
+} from "@fonoteka/core";
+import type { NoteId } from "@fonoteka/core";
+import { localVaultLayer } from "@fonoteka/vault";
 import {
   Effect,
   FileSystem,

@@ -3,7 +3,7 @@ import { Context, Effect, Layer } from "effect";
 import { Resource } from "./resource.js";
 
 export class ReadAccess extends Context.Service<ReadAccess, number>()(
-  "@murmur/core/test/ReadAccess"
+  "@fonoteka/core/test/ReadAccess"
 ) {
   static readonly layer = Layer.effect(
     this,

@@ -1,24 +1,24 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Approval } from "@murmur/capability";
+import { Approval } from "@fonoteka/capability";
 import {
   Forbidden,
   IdempotencyKeySchema,
   invitePerson,
   NoteIdSchema,
   NoteNotFound,
-} from "@murmur/core";
-import type { Role } from "@murmur/core";
-import { ListPeople } from "@murmur/web/client/murmur-admin/queries/list-people";
-import { MurmurAdmin } from "@murmur/web/client/murmur-admin/services/murmur-admin";
-import { CaptureNote } from "@murmur/web/client/murmur-browser/commands/capture-note";
-import { DeleteNote } from "@murmur/web/client/murmur-browser/commands/delete-note";
-import { GetNote } from "@murmur/web/client/murmur-browser/queries/get-note";
-import { GetNoteAudio } from "@murmur/web/client/murmur-browser/queries/get-note-audio";
-import { ListNotes } from "@murmur/web/client/murmur-browser/queries/list-notes";
-import { MurmurBrowser } from "@murmur/web/client/murmur-browser/services/murmur-browser";
-import { AcceptInvitation } from "@murmur/web/client/murmur-invitations/commands/accept-invitation";
-import { MurmurInvitations } from "@murmur/web/client/murmur-invitations/services/murmur-invitations";
+} from "@fonoteka/core";
+import type { Role } from "@fonoteka/core";
+import { ListPeople } from "@fonoteka/web/client/fonoteka-admin/queries/list-people";
+import { FonotekaAdmin } from "@fonoteka/web/client/fonoteka-admin/services/fonoteka-admin";
+import { CaptureNote } from "@fonoteka/web/client/fonoteka-browser/commands/capture-note";
+import { DeleteNote } from "@fonoteka/web/client/fonoteka-browser/commands/delete-note";
+import { GetNote } from "@fonoteka/web/client/fonoteka-browser/queries/get-note";
+import { GetNoteAudio } from "@fonoteka/web/client/fonoteka-browser/queries/get-note-audio";
+import { ListNotes } from "@fonoteka/web/client/fonoteka-browser/queries/list-notes";
+import { FonotekaBrowser } from "@fonoteka/web/client/fonoteka-browser/services/fonoteka-browser";
+import { AcceptInvitation } from "@fonoteka/web/client/fonoteka-invitations/commands/accept-invitation";
+import { FonotekaInvitations } from "@fonoteka/web/client/fonoteka-invitations/services/fonoteka-invitations";
 import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
 import {
   HttpClient,
@@ -122,7 +122,7 @@ const join = Effect.fn("join")(function* join(role: Role, email: string) {
   }).effect.pipe(
     Effect.provide(
       AcceptInvitation.layer.pipe(
-        Layer.provide(MurmurInvitations.layer),
+        Layer.provide(FonotekaInvitations.layer),
         Layer.provide(sameOrigin())
       )
     )
@@ -139,11 +139,14 @@ const browserSession = (cookie: string) =>
     GetNoteAudio.layer,
     ListNotes.layer,
     Query.layer()
-  ).pipe(Layer.provide(MurmurBrowser.layer), Layer.provide(sameOrigin(cookie)));
+  ).pipe(
+    Layer.provide(FonotekaBrowser.layer),
+    Layer.provide(sameOrigin(cookie))
+  );
 
 const adminSession = (cookie: string) =>
   Layer.mergeAll(ListPeople.layer, Query.layer()).pipe(
-    Layer.provide(MurmurAdmin.layer),
+    Layer.provide(FonotekaAdmin.layer),
     Layer.provide(sameOrigin(cookie))
   );
 

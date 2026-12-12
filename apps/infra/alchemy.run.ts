@@ -3,7 +3,7 @@ import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 
 export default Alchemy.Stack(
-  "Murmur",
+  "Fonoteka",
   { providers: Cloudflare.providers(), state: Cloudflare.state() },
   Effect.succeed({})
 );

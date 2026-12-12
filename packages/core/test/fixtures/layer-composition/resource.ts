@@ -5,7 +5,7 @@ import { ConstructionCount } from "./construction-count.js";
 export class Resource extends Context.Service<
   Resource,
   { readonly id: number }
->()("@murmur/core/test/Resource", {
+>()("@fonoteka/core/test/Resource", {
   make: Effect.gen(function* makeResource() {
     const count = yield* ConstructionCount;
     const id = yield* Ref.updateAndGet(count, (current) => current + 1);

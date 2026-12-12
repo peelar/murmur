@@ -1,5 +1,5 @@
 {
-  "name": "@murmur/vault",
+  "name": "@fonoteka/vault",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.2.1",
-    "@murmur/core": "workspace:*",
+    "@fonoteka/core": "workspace:*",
     "better-auth": "1.6.2",
     "drizzle-orm": "1.0.0-rc.5-ab785fc",
     "effect": "4.2.1"

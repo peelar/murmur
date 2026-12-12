@@ -8,14 +8,14 @@ import {
   recordedCapture,
   Vault,
   WorkspaceIdSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import type {
   NewCapture,
   Note,
   NoteCursor,
   PersonId,
   Visibility,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { SecureRandom } from "effect/crypto";
@@ -27,7 +27,7 @@ const primary = Schema.decodeSync(WorkspaceIdSchema)("primary");
 const vaultAt = (directory: string) =>
   localVaultLayer({
     auth: {
-      baseUrl: Option.some("http://murmur.test"),
+      baseUrl: Option.some("http://fonoteka.test"),
       secret: Redacted.make("test-secret-that-is-long-enough-for-better-auth"),
     },
     directory,

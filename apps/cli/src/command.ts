@@ -1,14 +1,15 @@
-import { toCommand } from "@murmur/capability";
+import { toCommand } from "@fonoteka/capability";
 import {
   CurrentWorkspace,
   ensureSetupInvitation,
   exportVault,
   NoteProcessor,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Console, Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 
 import { BrowserConfig } from "./browser-auth.js";
+import { FORMER_NAMES_NOTICE, usesFormerNames } from "./environment.js";
 import {
   commandCapabilities,
   http,
@@ -87,8 +88,12 @@ const serveCommand = Command.make(
       ).pipe(Effect.orDie);
 
       yield* Console.error(
-        `murmur: serving workspace ${workspace} on ${host}:${port}; resumed ${resumed} unfinished notes`
+        `fonoteka: serving workspace ${workspace} on ${host}:${port}; resumed ${resumed} unfinished notes`
       );
+
+      if (yield* usesFormerNames) {
+        yield* Console.error(FORMER_NAMES_NOTICE);
+      }
 
       const setup = yield* ensureSetupInvitation(workspace).pipe(Effect.orDie);
 
@@ -102,7 +107,7 @@ const serveCommand = Command.make(
         });
 
         yield* Console.error(
-          `murmur: no accounts yet. Open ${base}${setup.value.path} within 24 hours to create the admin account. Restarting the server replaces this link.`
+          `fonoteka: no accounts yet. Open ${base}${setup.value.path} within 24 hours to create the admin account. Restarting the server replaces this link.`
         );
       }
 
@@ -120,7 +125,7 @@ const mcpCommand = Command.make("mcp", {}, () =>
   Command.withDescription("Serve the capabilities as an MCP server over stdio")
 );
 
-export const rootCommand = Command.make("murmur").pipe(
+export const rootCommand = Command.make("fonoteka").pipe(
   Command.withDescription(
     "Headless voice-memo vault: CLI, REST, and MCP over one set of capabilities"
   ),

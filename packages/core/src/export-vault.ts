@@ -1,4 +1,4 @@
-import { implement } from "@murmur/capability/implement";
+import { implement } from "@fonoteka/capability/implement";
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 
 import { AudioArchive } from "./audio-archive.js";
@@ -16,7 +16,9 @@ export const EXPORT_PAGE_SIZE = 100;
 
 export const MAX_LISTED_SKIPS = 100;
 
-export const EXPORT_INDEX_DIRECTORY = ".murmur-export";
+export const EXPORT_INDEX_DIRECTORY = ".fonoteka-export";
+
+export const FORMER_EXPORT_INDEX_DIRECTORY = ".murmur-export";
 
 const audioExtension: Record<AudioContentType, string> = {
   "audio/wav": "wav",
@@ -175,6 +177,14 @@ const runExportVault = Effect.fn("exportVault")(function* exportVault({
       })
     );
   });
+
+  const formerIndex = path.join(root, FORMER_EXPORT_INDEX_DIRECTORY);
+
+  if ((yield* exists(formerIndex)) && !(yield* exists(index))) {
+    yield* fileSystem
+      .rename(formerIndex, index)
+      .pipe(Effect.mapError(failed("rename", formerIndex)));
+  }
 
   yield* makeDirectory(index);
 

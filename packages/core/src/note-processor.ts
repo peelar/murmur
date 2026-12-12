@@ -18,7 +18,7 @@ export class NoteProcessor extends Context.Service<
       workspace: WorkspaceId
     ) => Effect.Effect<number, VaultUnavailable>;
   }
->()("@murmur/core/NoteProcessor", {
+>()("@fonoteka/core/NoteProcessor", {
   make: Effect.gen(function* makeNoteProcessor() {
     const vault = yield* Vault;
     const transcriber = yield* Transcriber;

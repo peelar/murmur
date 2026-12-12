@@ -23,11 +23,11 @@ const manifest = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ name: Schema.String }))
 )(readFileSync(path.join(root, "package.json"), "utf-8"));
 
-if (manifest.name !== "@murmur/cli") {
-  throw new Error("The release directory must contain @murmur/cli.");
+if (manifest.name !== "@fonoteka/cli") {
+  throw new Error("The release directory must contain @fonoteka/cli.");
 }
 
-const self = path.join(root, "node_modules/.pnpm/node_modules/@murmur/cli");
+const self = path.join(root, "node_modules/.pnpm/node_modules/@fonoteka/cli");
 
 if (lstatSync(self, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
   unlinkSync(self);

@@ -3,7 +3,7 @@ import {
   PasswordResetNotFound,
   PersonSchema,
   WorkspaceIdSchema,
-} from "@murmur/core";
+} from "@fonoteka/core";
 import { Effect, Schema } from "effect";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
@@ -16,8 +16,8 @@ import {
 } from "../src/app/pages/reset-password-page.js";
 import { AppRoute } from "../src/app/routes.js";
 import { SessionTag } from "../src/client/domain/session.js";
+import { ResetPassword } from "../src/client/fonoteka-invitations/commands/reset-password.js";
 import { t } from "../src/client/i18n/messages.js";
-import { ResetPassword } from "../src/client/murmur-invitations/commands/reset-password.js";
 
 const token = "b".repeat(64);
 

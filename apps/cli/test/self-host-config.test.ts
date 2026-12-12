@@ -1,12 +1,59 @@
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
 
+import { withFormerNames } from "../src/environment.js";
 import { SelfHostConfig } from "../src/self-host.js";
 
 const configFor = (values: Record<string, string>) =>
   SelfHostConfig.layer.pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values)))
   );
+
+const environmentFor = (values: Record<string, string>) =>
+  SelfHostConfig.layer.pipe(
+    Layer.provide(
+      ConfigProvider.layer(
+        withFormerNames(ConfigProvider.fromEnvRecord(values))
+      )
+    )
+  );
+
+it.effect("still reads settings saved under their MURMUR_ names", () =>
+  Effect.gen(function* formerNames() {
+    const config = yield* SelfHostConfig;
+    const transcriber = Option.getOrThrow(config.transcriber);
+
+    expect(config.directory).toBe("/srv/voices");
+    expect(transcriber.baseUrl).toBe("http://speaches:8000/v1");
+    expect(transcriber.model).toBe("whisper-1");
+    expect(config.transcriberLanguages).toEqual(["en", "pl"]);
+  }).pipe(
+    Effect.provide(
+      environmentFor({
+        MURMUR_DATA_DIR: "/srv/voices",
+        MURMUR_TRANSCRIBER_LANGUAGES: "en,pl",
+        MURMUR_TRANSCRIBER_URL: "http://speaches:8000/v1",
+      })
+    )
+  )
+);
+
+it.effect("prefers a FONOTEKA_ setting over its MURMUR_ name", () =>
+  Effect.gen(function* newNameWins() {
+    const config = yield* SelfHostConfig;
+
+    expect(config.directory).toBe("/srv/new");
+    expect(config.transcriberDictionary).toBe("keyterms");
+  }).pipe(
+    Effect.provide(
+      environmentFor({
+        FONOTEKA_DATA_DIR: "/srv/new",
+        MURMUR_DATA_DIR: "/srv/old",
+        MURMUR_TRANSCRIBER_DICTIONARY: "keyterms",
+      })
+    )
+  )
+);
 
 it.effect("needs no providers or keys for capture-only startup", () =>
   Effect.gen(function* defaults() {
@@ -27,7 +74,7 @@ it.effect("a Jev key alone enables tags without enabling LLM text", () =>
     expect(jev.threshold).toBe(0.5);
     expect(Redacted.value(jev.apiKey ?? Redacted.make(""))).toBe("tag-key");
     expect(Option.isNone(config.summarizer)).toBe(true);
-  }).pipe(Effect.provide(configFor({ MURMUR_JEV_API_KEY: "tag-key" })))
+  }).pipe(Effect.provide(configFor({ FONOTEKA_JEV_API_KEY: "tag-key" })))
 );
 
 it.effect("a summarizer key alone enables text without enabling Jev", () =>
@@ -35,7 +82,9 @@ it.effect("a summarizer key alone enables text without enabling Jev", () =>
     const config = yield* SelfHostConfig;
     expect(Option.isSome(config.summarizer)).toBe(true);
     expect(Option.isNone(config.jev)).toBe(true);
-  }).pipe(Effect.provide(configFor({ MURMUR_SUMMARIZER_API_KEY: "text-key" })))
+  }).pipe(
+    Effect.provide(configFor({ FONOTEKA_SUMMARIZER_API_KEY: "text-key" }))
+  )
 );
 
 for (const key of ["", "   "]) {
@@ -47,8 +96,8 @@ for (const key of ["", "   "]) {
     }).pipe(
       Effect.provide(
         configFor({
-          MURMUR_JEV_API_KEY: key,
-          MURMUR_SUMMARIZER_API_KEY: key,
+          FONOTEKA_JEV_API_KEY: key,
+          FONOTEKA_SUMMARIZER_API_KEY: key,
         })
       )
     )
@@ -70,8 +119,8 @@ it.effect(
     }).pipe(
       Effect.provide(
         configFor({
-          MURMUR_JEV_API_KEY: "tag-key",
-          MURMUR_SUMMARIZER_API_KEY: "text-key",
+          FONOTEKA_JEV_API_KEY: "tag-key",
+          FONOTEKA_SUMMARIZER_API_KEY: "text-key",
         })
       )
     )
@@ -82,8 +131,8 @@ for (const threshold of ["1.1", "-0.1", "high"]) {
     Effect.gen(function* invalidThreshold() {
       const failure = yield* Layer.build(
         configFor({
-          MURMUR_JEV_API_KEY: "tag-key",
-          MURMUR_JEV_THRESHOLD: threshold,
+          FONOTEKA_JEV_API_KEY: "tag-key",
+          FONOTEKA_JEV_THRESHOLD: threshold,
         })
       ).pipe(Effect.flip);
 
@@ -120,7 +169,9 @@ it.effect(
 it.effect("reads the languages you speak, in order", () =>
   Effect.gen(function* configured() {
     expect((yield* SelfHostConfig).transcriberLanguages).toEqual(["en", "pl"]);
-  }).pipe(Effect.provide(configFor({ MURMUR_TRANSCRIBER_LANGUAGES: "en, pl" })))
+  }).pipe(
+    Effect.provide(configFor({ FONOTEKA_TRANSCRIBER_LANGUAGES: "en, pl" }))
+  )
 );
 
 for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
@@ -129,7 +180,7 @@ for (const invalid of ["EN", "english", "en,,pl", "e n"]) {
     () =>
       Effect.gen(function* invalidLanguages() {
         const error = yield* Layer.build(
-          configFor({ MURMUR_TRANSCRIBER_LANGUAGES: invalid })
+          configFor({ FONOTEKA_TRANSCRIBER_LANGUAGES: invalid })
         ).pipe(Effect.flip);
 
         expect(error._tag).toBe("ConfigError");
@@ -151,17 +202,17 @@ it.effect("sends the dictionary as keyterms when asked", () =>
   Effect.gen(function* dictionaryKeyterms() {
     expect((yield* SelfHostConfig).transcriberDictionary).toBe("keyterms");
   }).pipe(
-    Effect.provide(configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "keyterms" }))
+    Effect.provide(configFor({ FONOTEKA_TRANSCRIBER_DICTIONARY: "keyterms" }))
   )
 );
 
 it.effect("refuses an unknown way to send the dictionary", () =>
   Effect.gen(function* dictionaryUnknown() {
     const error = yield* Layer.build(
-      configFor({ MURMUR_TRANSCRIBER_DICTIONARY: "keyterm" })
+      configFor({ FONOTEKA_TRANSCRIBER_DICTIONARY: "keyterm" })
     ).pipe(Effect.flip);
 
-    expect(error.message).toContain("MURMUR_TRANSCRIBER_DICTIONARY");
+    expect(error.message).toContain("FONOTEKA_TRANSCRIBER_DICTIONARY");
   })
 );
 
@@ -177,14 +228,16 @@ for (const value of ["true", "false"]) {
       expect((yield* SelfHostConfig).transcriberVadFilter).toBe(
         value === "true"
       );
-    }).pipe(Effect.provide(configFor({ MURMUR_TRANSCRIBER_VAD_FILTER: value })))
+    }).pipe(
+      Effect.provide(configFor({ FONOTEKA_TRANSCRIBER_VAD_FILTER: value }))
+    )
   );
 }
 
 it.effect("rejects an invalid speech filter value", () =>
   Effect.gen(function* invalidFilter() {
     const error = yield* Layer.build(
-      configFor({ MURMUR_TRANSCRIBER_VAD_FILTER: "maybe" })
+      configFor({ FONOTEKA_TRANSCRIBER_VAD_FILTER: "maybe" })
     ).pipe(Effect.flip);
 
     expect(error._tag).toBe("ConfigError");

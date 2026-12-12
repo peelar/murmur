@@ -1,10 +1,10 @@
-import { captureNoteContract } from "@murmur/core/contracts";
+import { captureNoteContract } from "@fonoteka/core/contracts";
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
 
 import { NoteIdSchema, NotesTag } from "../../client/domain/note.js";
+import { CaptureNote } from "../../client/fonoteka-browser/commands/capture-note.js";
 import { describeFailure, t } from "../../client/i18n/messages.js";
-import { CaptureNote } from "../../client/murmur-browser/commands/capture-note.js";
 import { Takes } from "./takes.js";
 
 export const IdempotencyKeySchema =

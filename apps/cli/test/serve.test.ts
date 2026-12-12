@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Approval } from "@murmur/capability";
-import { DeviceIdSchema, issueDeviceToken, revokeDevice } from "@murmur/core";
+import { Approval } from "@fonoteka/capability";
+import { DeviceIdSchema, issueDeviceToken, revokeDevice } from "@fonoteka/core";
 import { Effect, FileSystem, Layer, Schema } from "effect";
 import {
   HttpClient,

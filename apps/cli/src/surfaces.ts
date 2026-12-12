@@ -7,7 +7,7 @@ import {
   implementHttpApi,
   toHttpApi,
   toToolkit,
-} from "@murmur/capability";
+} from "@fonoteka/capability";
 import {
   adminApi,
   authenticateBearer,
@@ -21,8 +21,8 @@ import {
   sharedNoteCapabilities,
   workspaceAdminCapabilities,
   UnauthenticatedResponse,
-} from "@murmur/core";
-import { AUTH_BASE_PATH, WorkspaceAuth } from "@murmur/vault";
+} from "@fonoteka/core";
+import { AUTH_BASE_PATH, WorkspaceAuth } from "@fonoteka/vault";
 import { Effect, Layer, Logger, Option } from "effect";
 import { McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -39,7 +39,7 @@ import { ServedWorkspace } from "./served-workspace.js";
 import { VERSION } from "./version.js";
 import { loadWebAssets } from "./web-assets.js";
 
-export { capabilities as commandCapabilities } from "@murmur/core";
+export { capabilities as commandCapabilities } from "@fonoteka/core";
 
 export const deviceAuth = {
   failure: UnauthenticatedResponse,
@@ -166,7 +166,7 @@ export const webServer = (port: number, host: string = LOOPBACK_HOST) =>
   HttpRouter.serve(routes).pipe(Layer.provide(serverLayer(port, host)));
 
 const stdio = McpServer.layerStdio({
-  name: "murmur",
+  name: "fonoteka",
   protocols: mcpProtocols,
   version: VERSION,
 });

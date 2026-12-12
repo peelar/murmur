@@ -5,8 +5,8 @@ import { TestClock } from "effect/testing";
 import { TestQuery } from "effect/ui/testing";
 
 import type { Note } from "../src/client/domain/note.js";
-import { GetNote } from "../src/client/murmur-browser/queries/get-note.js";
-import { MurmurBrowser } from "../src/client/murmur-browser/services/murmur-browser.js";
+import { GetNote } from "../src/client/fonoteka-browser/queries/get-note.js";
+import { FonotekaBrowser } from "../src/client/fonoteka-browser/services/fonoteka-browser.js";
 import { makeNote } from "./fixtures.js";
 
 const transcribing = makeNote(1, {
@@ -21,7 +21,7 @@ const ready = makeNote(1, {
 
 const serving = (answers: Ref.Ref<readonly Note[]>) =>
   GetNote.layer.pipe(
-    Layer.provide(MurmurBrowser.layer),
+    Layer.provide(FonotekaBrowser.layer),
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
