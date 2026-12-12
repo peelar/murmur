@@ -4,7 +4,7 @@ import type { Note } from "../../client/domain/note.js";
 import { t } from "../../client/i18n/messages.js";
 import { icon } from "../components/icon.js";
 import { headingOf } from "../lib/notes.js";
-import { dayLabel, durationLabel, momentLabel } from "../lib/time.js";
+import { durationLabel } from "../lib/time.js";
 import type { NoteMarks } from "../note-marks/note-marks.js";
 import type { Replay, ReplayStep } from "./feed.js";
 import { isNew, recorderName } from "./timeline-view.js";
@@ -20,7 +20,6 @@ export interface FeedOptions<M> {
   readonly hrefOf: (note: Note) => string;
   readonly listening: Listening | null;
   readonly marks: NoteMarks | undefined;
-  readonly now: number;
   readonly onOpen: (note: Note) => M;
   readonly onPause: () => M;
   readonly onPlay: (note: Note) => M;
@@ -47,7 +46,7 @@ export const stepLabel = (step: ReplayStep) => {
 };
 
 export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
-  const { failed, listening, marks, now, top } = options;
+  const { failed, listening, marks, top } = options;
 
   if (top === null || (top.family.length === 0 && top.replay === null)) {
     return null;
@@ -55,7 +54,7 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
 
   const { family, replay } = top;
 
-  const item = (note: Note, when: string, fresh: boolean) => {
+  const item = (note: Note, heard: "heard" | "new" | "replayed") => {
     const active = listening?.noteId === note.id ? listening : null;
     const sounding = active !== null && active.playing && !failed;
     const { title } = headingOf(note);
@@ -75,6 +74,7 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
 
     return h.div
       .class("feed-item")
+      .attr("data-heard", heard === "heard" ? "" : undefined)
       .attr("data-playing", sounding ? "" : undefined)
       .children(
         h.button
@@ -91,9 +91,9 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
             h.h3
               .class("feed-title")
               .children(
-                fresh
+                heard === "new"
                   ? h.span
-                      .class("new-mark")
+                      .class("visually-hidden")
                       .attrs({ "aria-label": t.timeline.new, role: "img" })
                   : null,
                 h.a
@@ -102,9 +102,13 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
                   .on("click", options.onOpen(note))
                   .children(title)
               ),
-            h.div.class("feed-meta").children(`${recorderName(note)} · ${when}`)
-          ),
-        h.b.class("feed-time").children(time())
+            h.div
+              .class("feed-meta")
+              .children(
+                h.span.class("feed-who").children(recorderName(note)),
+                h.span.class("feed-time").children(time())
+              )
+          )
       );
   };
 
@@ -122,13 +126,7 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
                 family.map((note) =>
                   h.li
                     .key(note.id)
-                    .children(
-                      item(
-                        note,
-                        momentLabel(note.recordedAt, now),
-                        isNew(note, marks)
-                      )
-                    )
+                    .children(item(note, isNew(note, marks) ? "new" : "heard"))
                 )
               )
           ),
@@ -139,7 +137,7 @@ export const feed = <M>(h: Html.H<M>, options: FeedOptions<M>) => {
           .attr("aria-label", t.feed.fromBefore)
           .children(
             h.h2.class("feed-label").children(stepLabel(replay.step)),
-            item(replay.note, dayLabel(replay.note.recordedAt, now), false)
+            item(replay.note, "replayed")
           )
   );
 };

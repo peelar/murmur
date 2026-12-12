@@ -774,7 +774,6 @@ export const TimelinePageNoDeps = Html.component({
               hrefOf: noteHref,
               listening,
               marks,
-              now,
               onOpen: (note) =>
                 TimelinePageMessage.OpenedNote({ noteId: note.id }),
               onPause: () => TimelinePageMessage.ClickedListenPause(),
