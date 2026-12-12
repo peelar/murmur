@@ -1,0 +1,47 @@
+services:
+  murmur:
+    image: ghcr.io/peelar/murmur:main
+    restart: unless-stopped
+    depends_on:
+      speech-model:
+        condition: service_completed_successfully
+    ports:
+      - 127.0.0.1:3000:3000
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - MURMUR_TRANSCRIBER_URL=${MURMUR_TRANSCRIBER_URL:-http://speaches:8000/v1}
+      - MURMUR_TRANSCRIBER_MODEL=${MURMUR_TRANSCRIBER_MODEL:-Systran/faster-whisper-small}
+    volumes:
+      - murmur-data:/data
+
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    restart: unless-stopped
+    volumes:
+      - speech-models:/home/ubuntu/.cache/huggingface/hub
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  speech-model:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    restart: "no"
+    depends_on:
+      speaches:
+        condition: service_healthy
+    entrypoint:
+      - curl
+      - --fail
+      - --silent
+      - --show-error
+      - --request
+      - POST
+      - http://speaches:8000/v1/models/Systran/faster-whisper-small
+
+volumes:
+  murmur-data:
+  speech-models:

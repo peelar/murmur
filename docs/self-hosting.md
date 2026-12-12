@@ -1,8 +1,36 @@
 # Self-hosting Murmur
 
-Run Murmur on your own server, connect a speech provider, then use the browser through Tailscale. Recordings and the vault database live in your data directory. Audio goes to your configured speech provider; transcripts and tag descriptions go to your classifier if you enable one. Both providers can run locally.
+Run Murmur on your own server, connect a speech provider, then use the browser through Tailscale. Recordings and the vault database live in your data directory. Audio goes to your configured speech provider; transcripts and tag descriptions go to your classifier if you enable one. Both providers can run locally, and the Docker Compose install below runs the speech provider on the same machine.
 
 ## Install
+
+### Docker Compose with local transcription
+
+[`compose.yaml`](../compose.yaml) runs Murmur with [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. Audio and transcripts stay on that machine. You need Docker with Compose 2.24 or newer and about 5 GB of disk: 4 GB of images and a 500 MB speech model.
+
+```sh
+mkdir murmur && cd murmur
+curl -O https://raw.githubusercontent.com/peelar/murmur/main/compose.yaml
+docker compose up -d
+docker compose logs murmur
+```
+
+The first start downloads the multilingual model `Systran/faster-whisper-small` into the `speech-models` volume, then starts Murmur with it. The Speaches port is not published; only Murmur reaches it. This install needs no API key, so skip [Connect a speech provider](#connect-a-speech-provider). Murmur listens on `127.0.0.1:3000` of the host only; to open it from other devices, follow [Open the browser](#open-the-browser).
+
+Until you set `MURMUR_WEB_URL`, the log also shows a Better Auth warning that the base URL could not be determined. Sign-in on `http://localhost:3000` works without it.
+
+Put settings in a `.env` file beside `compose.yaml` and run `docker compose up -d` again. Every `MURMUR_` variable in this guide works there, including the provider keys under [Choose optional processing modules](#choose-optional-processing-modules):
+
+```dotenv
+MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
+MURMUR_TRANSCRIBER_LANGUAGES=en,pl
+```
+
+`docker compose up -d` reports the container as started even when Murmur rejects a setting and keeps restarting. If the page does not load, run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d` again.
+
+To use a larger model, set `MURMUR_TRANSCRIBER_MODEL` in `.env` and change the model name at the end of the `speech-model` service to match. To use a hosted provider instead, set `MURMUR_TRANSCRIBER_URL`, `MURMUR_TRANSCRIBER_API_KEY`, and `MURMUR_TRANSCRIBER_MODEL`.
+
+Run CLI commands in a separate container: replace `node murmur/dist/cli.js` below with `docker compose run --rm --no-deps murmur`. Your data is in the `murmur-data` volume.
 
 ### Linux release
 
@@ -63,17 +91,23 @@ Without a transcriber, recordings remain saved in the `captured` state. They can
 
 Murmur has accounts. Nobody can sign up on their own: the first account is created from a setup link, and everyone else joins from an invitation link.
 
-1. Put Murmur behind HTTPS. Microphone recording needs it. With Tailscale Serve on the host:
+On the machine that runs Murmur, `http://localhost:3000` works without the first two steps: browsers allow the microphone on `localhost`. Every other device needs them.
+
+1. Put Murmur behind HTTPS. Microphone recording needs it. With [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on the host:
 
    ```sh
    tailscale serve --bg http://127.0.0.1:3000
    ```
 
-2. Tell Murmur its address, so sign-in cookies, origin checks, and links use it:
+   The first time, Tailscale may ask you to enable HTTPS certificates for your tailnet and print a link to approve it. When it is done it prints the address, such as `https://your-server.your-tailnet.ts.net`; `tailscale serve status` shows it again. Only devices signed in to your tailnet can open that address, so each person you invite needs Tailscale on their phone or computer.
+
+2. Tell Murmur its address, so sign-in cookies, origin checks, and links use it. With Docker Compose, add it to `.env`; for a release install, export it:
 
    ```sh
    export MURMUR_WEB_URL=https://your-server.your-tailnet.ts.net
    ```
+
+   Once it is set, `http://localhost:3000` redirects to that address.
 
    Session cookies are signed with `MURMUR_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`). Leave it unset and Murmur generates one into `<MURMUR_DATA_DIR>/auth-secret` on first start. Changing it signs everyone out.
 
@@ -82,24 +116,31 @@ Murmur has accounts. Nobody can sign up on their own: the first account is creat
 
 Notes captured by a person are private by default: only you can read them, admins included. Untick **Only me** before keeping a recording, or open **Share** on a note's page and choose **Share to family**, to share it with everyone who has an account. Everyone registers their own recorders under **Account → Devices**; a device uploads as the person who registered it. Admins edit the workspace tags and dictionary under **Settings**.
 
+To let someone without an account hear one note, choose **Share to anyone with a link** in the same menu and send them the address. It opens only that note: the recording, its title, summary, and transcript. Making a link also shares the note with everyone who has an account. Murmur shows the address once and keeps only a fingerprint of it, so copy it before you close the panel. A note has one link at a time: choosing the option again makes a new address and the old one stops working, and choosing **Share to family** or **Only me** switches the link off. The address starts with the address you opened Murmur at, so the person you send it to must be able to reach your server. With Tailscale Serve that means a device signed in to your tailnet; a link for someone outside it needs Murmur published beyond the tailnet, for example with [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) or a reverse proxy, and that exposes the sign-in page to the internet too.
+
 When someone forgets their password, an admin chooses **Reset password** next to them in **Settings → People** and sends them the one-time link (valid for 24 hours; it signs them out everywhere). If you are the only admin and locked out, run `node murmur/dist/cli.js listPeople` and `node murmur/dist/cli.js issuePasswordReset --personId <id>` on the server.
 
 Choose **Record**, allow microphone access, then stop and preview. **Keep** saves the recording and opens its note while processing continues. **Discard** removes the unsent recording. A failed upload keeps the recording available for retry. Unsent recordings live only in the open page; download one before leaving if you want to keep it without uploading.
+
+To bring in recordings you already have, open the account menu and choose **Import recordings**. Pick the audio files (for example, memos shared out of Apple Voice Memos as `.m4a`; `.mp3`, `.wav`, `.ogg`, and `.flac` work too), check the date shown beside each, and choose **Start import**. Murmur uses the recording time stored inside an `.m4a` file; for a file without one it uses the file's own date and marks it "file date". Each file becomes a private note of yours on that day and is transcribed like any other. The browser converts and uploads one file at a time, so keep the page open; if you leave or the connection drops, choose the same files again and Murmur adds only the ones it does not have. A file that is not audio, has no sound, or is longer than 17 minutes is skipped with the reason and the rest continue. Like recording, importing needs Murmur's HTTPS address.
 
 To delete a saved note and its recording, open it and choose the trash icon. Murmur asks for confirmation. Deletion is permanent.
 
 ## Choose optional processing modules
 
-[`.env.schema`](../.env.schema) declares the Varlock settings and defaults. Tag classification and title/summary generation are separate modules. Keep credentials in gitignored `.env.local`.
+[`.env.schema`](../.env.schema) declares the Varlock settings and defaults. Tag classification and title/summary generation are separate modules. With Docker Compose, put the keys below in `.env` beside `compose.yaml`. From a source checkout, keep credentials in gitignored `.env.local` and load them with [Varlock](#load-settings-with-varlock).
 
 | Module | Enabled by | Provider |
 | --- | --- | --- |
 | Tag classification | `MURMUR_JEV_API_KEY` | Jev 1.14 through the System One API |
 | Titles and summaries | `MURMUR_SUMMARIZER_API_KEY` | DeepSeek V4.1 Flash through the chat API |
+| Dictionary correction | `MURMUR_CORRECTOR_API_KEY` | Gemini 3.6 Flash through the chat API |
+
+Dictionary correction runs after transcription when the workspace dictionary under **Settings → Dictionary** has words. It may only rewrite words that look like dictionary terms; any other change is discarded and the note keeps the speech model's text. Its defaults are `MURMUR_CORRECTOR_URL=https://openrouter.ai/api/v1` and `MURMUR_CORRECTOR_MODEL=google/gemini-3.6-flash`. It receives the transcript and the dictionary, never the audio.
 
 ### Jev tags without LLM summaries
 
-Add only your OpenRouter key to `.env.local`:
+Add only your OpenRouter key to `.env` (or `.env.local` in a source checkout):
 
 ```dotenv
 MURMUR_JEV_API_KEY=your-openrouter-key
@@ -210,6 +251,41 @@ curl -X POST "http://127.0.0.1:3000/notes?idempotencyKey=$CAPTURE_KEY&contentTyp
 
 Set `TOKEN` to the issued token. For a remote client, use your server's HTTPS address. Device API requests require bearer authentication; devices cannot delete notes. API documentation is served at `/docs`, with the schema at `/openapi.json`.
 
+## Export the vault as files
+
+Murmur keeps titles, transcripts, and tags in SQLite and names recordings by ID. To get a folder you can read without Murmur, in a file manager or as an Obsidian vault, export it:
+
+```sh
+node murmur/dist/cli.js exportVault /path/to/export --yes
+```
+
+Each note becomes a Markdown file with its recording beside it, in a folder per year:
+
+```text
+export/
+  2026/
+    2026-12-10 0812 Leo's first full sentence.md
+    2026-12-10 0812 Leo's first full sentence.wav
+```
+
+The date and time are when the note was recorded, in UTC. The Markdown file starts with the note's details (who or which device recorded it, duration, audience, tags, language, and the models that wrote the text), then the title, the recording as an Obsidian embed, the summary when there is one, and the transcript as the app shows it. Notes that are still processing are written with what they have.
+
+**Private notes are included.** Whoever runs this command on the server can already read every note in the data directory. Add `--excludePrivate` to leave out notes marked private, for example before sharing the folder.
+
+Use the same data directory and workspace settings as the server; the server can keep running. Without `--yes` the command asks for confirmation, and refuses when it cannot ask. It ends by printing how many notes it wrote, where, and any note it skipped with the reason. Add `--json` for machine-readable output.
+
+Run it again into the same directory to update it: the same notes get the same files, and a note whose title changed is renamed. The hidden `.murmur-export` folder is how the export remembers each note's file name; leave it in place. Files of notes you have since deleted in Murmur stay in the folder; export into an empty directory when you want an exact copy. The vault remains the system of record: editing exported files changes nothing in Murmur.
+
+For Docker, mount the directory to export into and run the command in a separate container:
+
+```sh
+mkdir -p export
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
+  -v "$PWD/export:/export" murmur exportVault /export --yes
+```
+
+`--user` makes the exported files yours; it works when the data volume is readable and writable by that user. Without it the container runs as `node` (uid 1000), and `./export` must be writable by that user.
+
 ## Connect an agent
 
 Configure your MCP client to launch this command over stdio on the server:
@@ -237,6 +313,6 @@ Stop Murmur before copying the whole data directory for a backup. Docker stores 
 
 Failed processing leaves the recording stored. Automatic retries are not available; operators can use `reprocessNote` for a ready or failed note. Startup resumes at most 100 unfinished notes in the configured workspace. The browser loads up to 1,000 notes.
 
-Note linking, Obsidian export, and a hosted cloud offering are planned.
+Links between related notes and a hosted cloud offering are planned.
 
 [README](../README.md) · [Development](../DEVELOPMENT.md)
