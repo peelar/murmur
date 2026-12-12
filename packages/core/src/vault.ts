@@ -8,6 +8,7 @@ import type { Dictionary } from "./dictionary.js";
 import type {
   IdempotencyKey,
   NewCapture,
+  NewShareLink,
   Note,
   NoteCursor,
   NoteId,
@@ -119,6 +120,15 @@ export class Vault extends Context.Service<
       id: NoteId,
       visibility: Visibility,
       owner: Option.Option<PersonId>
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly shareByLink: (
+      workspace: WorkspaceId,
+      id: NoteId,
+      link: NewShareLink
+    ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
+    readonly findSharedNote: (
+      workspace: WorkspaceId,
+      tokenSha256: string
     ) => Effect.Effect<Option.Option<Note>, VaultUnavailable>;
     readonly findAudioKey: (
       workspace: WorkspaceId,

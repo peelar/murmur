@@ -37,7 +37,9 @@ export const pl: Messages = {
       short: "Rodzina",
     },
     link: {
-      description: "Już wkrótce",
+      description: "Każdy, komu wyślesz link, może posłuchać bez konta",
+      descriptionOn:
+        "Włączone. Wybierz ponownie, aby utworzyć nowy link; stary przestanie działać",
       label: "Każdy, kto ma link",
       menuLabel: "Udostępnij każdemu, kto ma link",
       short: "Link",
@@ -129,6 +131,8 @@ export const pl: Messages = {
     serverUnavailable:
       "Serwer murmur nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
     sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie.",
+    shareLinkNotFound:
+      "Ten link już nie działa. Poproś osobę, która go wysłała, o nowy.",
     signInRefused: "Nieprawidłowy e-mail lub hasło.",
     tooManyAttempts:
       "Zbyt wiele prób. Odczekaj kilka sekund i spróbuj ponownie.",
@@ -143,6 +147,8 @@ export const pl: Messages = {
     backToNotes: "Wróć do notatek",
     close: "Zamknij notatkę",
     compare: "Porównaj",
+    copyFailed: "Nie skopiowano linku. Zaznacz go i skopiuj samodzielnie.",
+    copyLink: "Kopiuj link",
     delete: "Usuń",
     deleteFailed: (reason: string) => `Nie usunięto notatki: ${reason}`,
     deleteNote: "Usuń notatkę",
@@ -158,6 +164,13 @@ export const pl: Messages = {
     family: "Rodzina",
     gone: "Tej notatki tu nie ma. Mogła zostać usunięta.",
     keepMine: "Zostaw moją",
+    link: "Link",
+    linkCopied: "Skopiowano",
+    linkDone: "Gotowe",
+    linkFailed: (reason: string) => `Nie utworzono linku: ${reason}`,
+    linkField: "Link do tej notatki",
+    linkReady:
+      "Każdy, kto ma ten link, może odsłuchać tę notatkę i przeczytać jej transkrypcję. Wyślij go samodzielnie; murmur nie pokaże go ponownie.",
     newTranscript: "Jest nowa transkrypcja.",
     noWords: "W tym nagraniu nie ma słów.",
     offerFailed: (reason: string) => `Słownik się nie zmienił: ${reason}`,
@@ -167,7 +180,9 @@ export const pl: Messages = {
       `Nie udało się ponownie transkrybować notatki: ${reason}`,
     retranscribing: "Ponowna transkrypcja…",
     share: "Udostępnij",
+    shareSharedByLink: "Udostępnij, udostępniona przez link",
     shareSharedToFamily: "Udostępnij, udostępniona rodzinie",
+    sharedByLink: "Udostępniona przez link",
     sharedToFamily: "Udostępniona rodzinie",
     tags: "Tagi",
     title: "Notatka",
@@ -262,6 +277,12 @@ export const pl: Messages = {
     role: "Rola",
     signOut: "Wyloguj się",
     title: "Ustawienia",
+  },
+  shared: {
+    from: (name: string) => `${name} udostępnia Ci to nagranie.`,
+    fromSomeone: "To nagranie zostało Ci udostępnione.",
+    kept: "Przechowywane na własnym serwerze murmur pewnej rodziny.",
+    title: "Udostępnione nagranie",
   },
   tags: {
     addTag: "Dodaj tag",

@@ -3,10 +3,13 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { NoteIdSchema } from "../../client/domain/note.js";
 import { t } from "../../client/i18n/messages.js";
-import { GetNotePlayback } from "../../client/murmur-browser/queries/get-note-playback.js";
+import {
+  GetNotePlayback,
+  PlaybackSource,
+} from "../../client/murmur-browser/queries/get-note-playback.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
+import { MurmurShared } from "../../client/murmur-shared/services/murmur-shared.js";
 import { resamplePeaks } from "../../client/peaks.js";
 import { icon } from "../components/icon.js";
 import { segmented } from "../components/segmented.js";
@@ -66,11 +69,11 @@ export const PlayerNoDeps = Html.component({
   name: "Player",
   props: Schema.Struct({
     durationMs: Schema.NullOr(Schema.Finite),
-    noteId: NoteIdSchema,
+    source: PlaybackSource,
   }),
   queries: {
     playback: {
-      args: ({ props }) => ({ noteId: props.noteId }),
+      args: ({ props }) => ({ source: props.source }),
       query: GetNotePlayback,
     },
   },
@@ -227,6 +230,8 @@ export const PlayerNoDeps = Html.component({
 
 export const Player = PlayerNoDeps.pipe(
   Component.provide(
-    GetNotePlayback.layer.pipe(Layer.provide(MurmurBrowser.layer))
+    GetNotePlayback.layer.pipe(
+      Layer.provide(Layer.mergeAll(MurmurBrowser.layer, MurmurShared.layer))
+    )
   )
 );

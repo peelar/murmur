@@ -21,6 +21,8 @@ import {
   NotePageSchema,
   NoteSchema,
   PageLimit,
+  SharedNoteSchema,
+  ShareTokenSchema,
   TranscriptTextSchema,
   VisibilitySchema,
 } from "./note.js";
@@ -36,6 +38,7 @@ import {
   RoleSchema,
 } from "./person.js";
 import { ProcessingFailed } from "./processing-failed.js";
+import { ShareLinkNotFound } from "./share-link-not-found.js";
 import { TagListSchema, TaxonomyEntrySchema } from "./taxonomy.js";
 import { UnauthenticatedResponse } from "./unauthenticated.js";
 import { VaultUnavailable } from "./vault-unavailable.js";
@@ -292,11 +295,51 @@ export const removePersonContract = defineContract("removePerson", {
 export const setNoteVisibilityContract = defineContract("setNoteVisibility", {
   annotations: { idempotent: true },
   description:
-    "Make a note readable by everyone in the workspace, or private to the person who recorded it. Only that person can change it.",
+    "Make a note readable by everyone in the workspace, or private to the person who recorded it. Either choice switches off the note's share link. Only that person can change it.",
   failure: Schema.Union([NoteNotFound, VaultUnavailable]),
   http: { method: "PUT", path: "/notes/:noteId/visibility" },
   input: Schema.Struct({ noteId: NoteIdSchema, visibility: VisibilitySchema }),
   output: NoteSchema,
+});
+
+export const createShareLinkContract = defineContract("createShareLink", {
+  description:
+    "Make a link that lets anyone who has it hear one note and read its transcript, without an account. The note becomes shared with the workspace too. A new link replaces the note's previous one, and setNoteVisibility switches the link off. Only the note's author, or an admin for a note without one, can ask.",
+  failure: Schema.Union([NoteNotFound, VaultUnavailable]),
+  http: { method: "POST", path: "/notes/:noteId/share-link" },
+  input: Schema.Struct({ noteId: NoteIdSchema }),
+  needsApproval: true,
+  output: Schema.Struct({
+    note: NoteSchema,
+    path: Schema.String,
+    token: ShareTokenSchema,
+  }),
+});
+
+export const getSharedNoteContract = defineContract("getSharedNote", {
+  annotations: { idempotent: true, readOnly: true },
+  description: "Read the one note a share link points to",
+  failure: Schema.Union([ShareLinkNotFound, VaultUnavailable]),
+  http: { method: "GET", path: "/notes/:token" },
+  input: Schema.Struct({ token: ShareTokenSchema }),
+  output: SharedNoteSchema,
+});
+
+export const getSharedNoteAudioContract = defineContract("getSharedNoteAudio", {
+  annotations: { idempotent: true, readOnly: true },
+  description: "Read the recording of the note a share link points to",
+  failure: Schema.Union([
+    ShareLinkNotFound,
+    ArchiveUnavailable,
+    VaultUnavailable,
+  ]),
+  http: {
+    method: "GET",
+    path: "/notes/:token/audio",
+    response: { contentType: "audio/wav" },
+  },
+  input: Schema.Struct({ token: ShareTokenSchema }),
+  output: Schema.Uint8Array,
 });
 
 export const editTranscriptContract = defineContract("editTranscript", {
@@ -388,6 +431,7 @@ export const browserApi = defineHttpApi(
     editTranscriptContract,
     discardTranscriptEditContract,
     reprocessNoteContract,
+    createShareLinkContract,
     issueDeviceTokenContract,
     listDevicesContract,
     revokeDeviceContract,
@@ -423,5 +467,14 @@ export const invitationApi = defineHttpApi(
   {
     guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
     prefix: "/browser/welcome",
+  }
+);
+
+export const sharedNoteApi = defineHttpApi(
+  "MurmurShared",
+  [getSharedNoteContract, getSharedNoteAudioContract],
+  {
+    guards: [{ failure: UnauthenticatedResponse, tag: CurrentWorkspace }],
+    prefix: "/browser/shared",
   }
 );

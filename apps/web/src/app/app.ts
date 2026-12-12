@@ -14,6 +14,7 @@ import { icon } from "./components/icon.js";
 import { AccountPage } from "./pages/account-page.js";
 import { ResetPasswordPage } from "./pages/reset-password-page.js";
 import { settingsPage } from "./pages/settings-page.js";
+import { SharedNotePage } from "./pages/shared-note-page.js";
 import { SignInPage } from "./pages/sign-in.js";
 import { TimelinePage } from "./pages/timeline-page.js";
 import { WelcomePage } from "./pages/welcome-page.js";
@@ -243,6 +244,13 @@ export const AppNoDeps = Html.component({
     if (Predicate.isTagged(model.route, "Reset")) {
       return ResetPasswordPage(h, {
         key: "reset-password",
+        props: { token: model.route.params.token },
+      });
+    }
+
+    if (Predicate.isTagged(model.route, "Shared")) {
+      return SharedNotePage(h, {
+        key: "shared-note",
         props: { token: model.route.params.token },
       });
     }

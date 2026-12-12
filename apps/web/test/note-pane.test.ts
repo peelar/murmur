@@ -6,9 +6,11 @@ import { Dialog, DialogEvents, Menu, MenuEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 
 import { MarkNoteOpened } from "../src/app/note-marks/mark-note-opened.js";
+import { CopyText } from "../src/app/note/copy-text.js";
 import { NotePaneEvents, NotePaneNoDeps } from "../src/app/note/note-pane.js";
 import type { Session } from "../src/client/domain/session.js";
 import { SetDictionary } from "../src/client/murmur-admin/commands/set-dictionary.js";
+import { CreateShareLink } from "../src/client/murmur-browser/commands/create-share-link.js";
 import { DeleteNote } from "../src/client/murmur-browser/commands/delete-note.js";
 import { DiscardTranscriptEdit } from "../src/client/murmur-browser/commands/discard-transcript-edit.js";
 import { EditTranscript } from "../src/client/murmur-browser/commands/edit-transcript.js";
@@ -46,7 +48,26 @@ const sharedNote = makeNote(1, {
   visibility: "workspace",
 });
 
+const linkNote = makeNote(1, {
+  ...privateNote,
+  sharedByLink: true,
+  visibility: "workspace",
+});
+
+const linkToken = "ab".repeat(32);
+
 const shareButton = Locator.className("share-button");
+
+const linkOption = HtmlLocator.role("menuitemradio", {
+  name: /Share to anyone with a link/u,
+});
+
+const linkField = HtmlLocator.role("textbox", { name: "Link to this note" });
+
+const openShare = MenuEvents.RequestedOpen({
+  reason: "trigger-press",
+  triggerId: null,
+});
 
 const samsNote = makeNote(2, {
   ownerId: "sam",
@@ -81,7 +102,7 @@ const open = (
 
 describe("the note pane", () => {
   it.effect(
-    "shares a private note through the Share dropdown and keeps link sharing disabled",
+    "shares a private note with the family through the Share dropdown",
     () =>
       Effect.gen(function* authorShares() {
         const s = yield* open(alex, privateNote);
@@ -108,12 +129,8 @@ describe("the note pane", () => {
             HtmlLocator.role("menuitemradio", { name: /Share to family/u })
           )
           .toHaveAttribute("aria-checked", "false")
-          .expect(
-            HtmlLocator.role("menuitemradio", {
-              name: /Share to anyone with a link/u,
-            })
-          )
-          .toHaveAttribute("aria-disabled", "true")
+          .expect(linkOption)
+          .toHaveAttribute("aria-checked", "false")
           .childEmit(
             Menu,
             "share",
@@ -144,6 +161,77 @@ describe("the note pane", () => {
         s.resolve(SetNoteVisibility, sharedNote)
           .expect(HtmlLocator.role("menu"))
           .toBeAbsent();
+      })
+  );
+
+  it.effect(
+    "makes a link for a private note, shows it to copy, and switches it off when the author picks the family",
+    () =>
+      Effect.gen(function* authorSharesByLink() {
+        const s = yield* open(alex, privateNote);
+
+        s.expect(linkField)
+          .toBeAbsent()
+          .childEmit(Menu, "share", openShare)
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.Picked({ checked: true, value: "link" })
+          )
+          .emitted(NotePaneEvents.ChangedVisibility({ noteId: privateNote.id }))
+          .expectExact(CreateShareLink);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: privateNote.id },
+          payload: {},
+        });
+
+        s.resolve(CreateShareLink, {
+          note: linkNote,
+          path: `/#/s/${linkToken}`,
+          token: linkToken,
+        })
+          .loaded("note", linkNote)
+          .expect(linkField)
+          .toHaveValue(`${window.location.origin}/#/s/${linkToken}`)
+          .expect(shareButton)
+          .toHaveText("Link")
+          .click(HtmlLocator.role("button", { name: "Copy link" }))
+          .expectExact(CopyText);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          text: `${window.location.origin}/#/s/${linkToken}`,
+        });
+
+        s.resolve(CopyText, Component.noop)
+          .expect(HtmlLocator.role("button", { name: "Copied" }))
+          .toExist()
+          .childEmit(Menu, "share", openShare)
+          .expect(linkOption)
+          .toHaveAttribute("aria-checked", "true")
+          .expect(
+            HtmlLocator.role("menuitemradio", { name: /Share to family/u })
+          )
+          .toHaveAttribute("aria-checked", "false")
+          .childEmit(
+            Menu,
+            "share",
+            MenuEvents.Picked({ checked: true, value: "workspace" })
+          )
+          .emitted(NotePaneEvents.ChangedVisibility({ noteId: privateNote.id }))
+          .expectExact(SetNoteVisibility);
+
+        expect(s.pending[0]?.command.args).toEqual({
+          params: { noteId: privateNote.id },
+          payload: { visibility: "workspace" },
+        });
+
+        s.resolve(SetNoteVisibility, sharedNote)
+          .loaded("note", sharedNote)
+          .expect(linkField)
+          .toBeAbsent()
+          .expect(shareButton)
+          .toHaveText("Family");
       })
   );
 

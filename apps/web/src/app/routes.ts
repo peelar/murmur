@@ -41,6 +41,11 @@ export const AppRoute = Route.union({
   SettingsTab: Route.make("/settings/:tab", {
     params: { tab: SettingsTabSchema },
   }),
+  Shared: Route.make("/s/:token", {
+    params: {
+      token: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u)),
+    },
+  }),
 });
 
 export const TimelineRoute = AppRoute.subset(["Home", "Note"]);

@@ -21,6 +21,7 @@ const failureTexts = ({ errors }: Messages) => ({
   InvitationNotFound: errors.invitationNotFound,
   NoteNotFound: errors.noteNotFound,
   PasswordResetNotFound: errors.passwordResetNotFound,
+  ShareLinkNotFound: errors.shareLinkNotFound,
   VaultUnavailable: errors.vaultUnavailable,
 });
 

@@ -367,6 +367,108 @@ it.layer(
     );
   });
 
+  describe("share links", () => {
+    test.effect(
+      "shares a private note with the workspace and by one link, which a newer link or a visibility change switches off",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* shareLinks() {
+            const vault = yield* Vault;
+            const [ada] = owners;
+
+            if (ada === undefined) {
+              throw new Error("Expected a test owner.");
+            }
+
+            const secret = yield* makeCapture(1000, ada, "private");
+            const other = yield* makeCapture(2000, ada, "private");
+            yield* vault.recordCapture(primary, secret);
+            yield* vault.recordCapture(primary, other);
+            yield* vault.recordCapture(neighbour, yield* makeCapture(3000));
+
+            const shared = Option.getOrUndefined(
+              yield* vault.shareByLink(primary, secret.id, {
+                at: 4000,
+                createdBy: ada,
+                tokenSha256: "first",
+              })
+            );
+
+            const behind = (workspace: typeof primary, tokenSha256: string) =>
+              vault
+                .findSharedNote(workspace, tokenSha256)
+                .pipe(Effect.map((found) => Option.getOrUndefined(found)?.id));
+
+            expect(shared?.visibility).toBe("workspace");
+            expect(shared?.sharedByLink).toBe(true);
+            expect(yield* behind(primary, "first")).toBe(secret.id);
+            expect(yield* behind(primary, "second")).toBeUndefined();
+            expect(yield* behind(neighbour, "first")).toBeUndefined();
+            expect(
+              Option.getOrUndefined(yield* vault.getNote(primary, other.id))
+                ?.sharedByLink
+            ).toBe(false);
+
+            yield* vault.shareByLink(primary, secret.id, {
+              at: 5000,
+              createdBy: ada,
+              tokenSha256: "second",
+            });
+
+            expect(yield* behind(primary, "first")).toBeUndefined();
+            expect(yield* behind(primary, "second")).toBe(secret.id);
+
+            const narrowed = Option.getOrUndefined(
+              yield* vault.setVisibility(
+                primary,
+                secret.id,
+                "workspace",
+                Option.none()
+              )
+            );
+
+            expect(narrowed?.visibility).toBe("workspace");
+            expect(narrowed?.sharedByLink).toBe(false);
+            expect(yield* behind(primary, "second")).toBeUndefined();
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+
+    test.effect(
+      "leaves no link behind for a deleted note or one that never existed",
+      () =>
+        inTempVault((directory) =>
+          Effect.gen(function* danglingLinks() {
+            const vault = yield* Vault;
+            const doomed = yield* makeCapture(1000);
+            const never = yield* makeCapture(2000);
+            yield* vault.recordCapture(primary, doomed);
+
+            yield* vault.shareByLink(primary, doomed.id, {
+              at: 3000,
+              createdBy: null,
+              tokenSha256: "doomed",
+            });
+            yield* vault.deleteNote(primary, doomed.id);
+
+            const missing = yield* vault.shareByLink(primary, never.id, {
+              at: 4000,
+              createdBy: null,
+              tokenSha256: "never",
+            });
+
+            expect(Option.isNone(missing)).toBe(true);
+            expect(
+              Option.isNone(yield* vault.findSharedNote(primary, "doomed"))
+            ).toBe(true);
+            expect(
+              Option.isNone(yield* vault.findSharedNote(primary, "never"))
+            ).toBe(true);
+          }).pipe(Effect.provide(vaultAt(directory)))
+        )
+    );
+  });
+
   describe("transcript edits", () => {
     test.effect(
       "shows and searches the edit, and keeps it through a new transcription until discarded",

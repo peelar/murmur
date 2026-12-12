@@ -67,6 +67,10 @@ export const NoteSchema = Schema.Struct({
   receivedAt: EpochMillis,
   recordedAt: EpochMillis,
   sha256: Schema.String,
+  sharedByLink: Schema.Boolean.annotate({
+    description:
+      "Anyone who has the note's share link can hear it without an account",
+  }),
   state: NoteStateSchema,
   summary: Schema.NullOr(Schema.String),
   tags: Schema.Array(Schema.String),
@@ -76,6 +80,28 @@ export const NoteSchema = Schema.Struct({
 });
 
 export type Note = typeof NoteSchema.Type;
+
+export const ShareTokenSchema = Schema.String.check(
+  Schema.isPattern(/^[0-9a-f]{64}$/u)
+).annotate({ description: "The secret from a note's share link" });
+
+export const SharedNoteSchema = Schema.Struct({
+  durationMs: Schema.NullOr(Schema.Int),
+  recordedAt: EpochMillis,
+  recordedBy: Schema.NullOr(Schema.String),
+  state: NoteStateSchema,
+  summary: Schema.NullOr(Schema.String),
+  title: Schema.NullOr(Schema.String),
+  transcript: Schema.NullOr(Schema.String),
+});
+
+export type SharedNote = typeof SharedNoteSchema.Type;
+
+export interface NewShareLink {
+  readonly at: number;
+  readonly createdBy: string | null;
+  readonly tokenSha256: string;
+}
 
 export const NoteCursorSchema = Schema.Struct({
   id: NoteIdSchema,

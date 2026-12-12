@@ -233,4 +233,16 @@ export const migrations = Migrator.fromRecord({
       `;
     }
   ),
+  "0011_create_share_links": Effect.gen(function* createShareLinks() {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`
+      CREATE TABLE share_links (
+        note_id TEXT PRIMARY KEY,
+        token_sha256 TEXT NOT NULL UNIQUE,
+        created_by TEXT,
+        created_at INTEGER NOT NULL
+      )
+    `;
+  }),
 });

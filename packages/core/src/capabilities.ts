@@ -22,6 +22,11 @@ import { setDictionary } from "./set-dictionary.js";
 import { setNoteVisibility } from "./set-note-visibility.js";
 import { setTaxonomy } from "./set-taxonomy.js";
 import {
+  createShareLink,
+  getSharedNote,
+  getSharedNoteAudio,
+} from "./share-links.js";
+import {
   getWorkspaceSettings,
   setWorkspaceSettings,
 } from "./workspace-settings-capabilities.js";
@@ -48,6 +53,7 @@ export const browserCapabilities = [
   editTranscript,
   discardTranscriptEdit,
   reprocessNote,
+  createShareLink,
   ...deviceCapabilities,
 ] as const;
 
@@ -68,8 +74,14 @@ export const invitationCapabilities = [
   resetPassword,
 ] as const;
 
+export const sharedNoteCapabilities = [
+  getSharedNote,
+  getSharedNoteAudio,
+] as const;
+
 export const capabilities = [
   ...browserCapabilities,
   ...workspaceAdminCapabilities,
   ...invitationCapabilities,
+  ...sharedNoteCapabilities,
 ] as const;

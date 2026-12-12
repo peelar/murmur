@@ -8,6 +8,7 @@ export {
   deviceCapabilities,
   invitationCapabilities,
   noteCapabilities,
+  sharedNoteCapabilities,
   workspaceAdminCapabilities,
 } from "./capabilities.js";
 
@@ -30,6 +31,15 @@ export {
 } from "./people-capabilities.js";
 
 export { setNoteVisibility } from "./set-note-visibility.js";
+
+export {
+  createShareLink,
+  getSharedNote,
+  getSharedNoteAudio,
+  sharedNotePath,
+} from "./share-links.js";
+
+export { ShareLinkNotFound } from "./share-link-not-found.js";
 
 export { PasswordResetNotFound } from "./password-reset-not-found.js";
 
@@ -97,6 +107,10 @@ export {
   adminApi,
   browserApi,
   invitationApi,
+  sharedNoteApi,
+  createShareLinkContract,
+  getSharedNoteContract,
+  getSharedNoteAudioContract,
   captureNoteContract,
   invitePersonContract,
   issuePasswordResetContract,
@@ -229,6 +243,8 @@ export {
   NoteIdSchema,
   NotePageSchema,
   NoteSchema,
+  SharedNoteSchema,
+  ShareTokenSchema,
   NoteStateSchema,
   MAX_TRANSCRIPT_LENGTH,
   TranscriptTextSchema,
@@ -238,11 +254,13 @@ export {
   type AudioContentType,
   type IdempotencyKey,
   type NewCapture,
+  type NewShareLink,
   type Note,
   type NoteCursor,
   type NoteId,
   type NotePage,
   type NoteState,
+  type SharedNote,
 } from "./note.js";
 
 export { ArchiveUnavailable } from "./archive-unavailable.js";

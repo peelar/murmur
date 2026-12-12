@@ -17,6 +17,8 @@ import {
   invitationApi,
   invitationCapabilities,
   noteCapabilities,
+  sharedNoteApi,
+  sharedNoteCapabilities,
   workspaceAdminCapabilities,
   UnauthenticatedResponse,
 } from "@murmur/core";
@@ -63,6 +65,12 @@ export const adminHttp = implementHttpApi(
 export const invitationHttp = implementHttpApi(
   invitationApi,
   invitationCapabilities,
+  { provide: [invitationGuest] }
+);
+
+export const sharedHttp = implementHttpApi(
+  sharedNoteApi,
+  sharedNoteCapabilities,
   { provide: [invitationGuest] }
 );
 
@@ -140,6 +148,10 @@ export const routes = Layer.mergeAll(
   ),
   HttpApiBuilder.layer(invitationHttp.api).pipe(
     Layer.provide(invitationHttp.layer),
+    Layer.provide(BrowserConfig.layer)
+  ),
+  HttpApiBuilder.layer(sharedHttp.api).pipe(
+    Layer.provide(sharedHttp.layer),
     Layer.provide(BrowserConfig.layer)
   ),
   authRoutes

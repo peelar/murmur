@@ -28,7 +28,9 @@ export const en = {
       short: "Family",
     },
     link: {
-      description: "Coming soon",
+      description: "Anyone you send it to can listen, no account needed",
+      descriptionOn:
+        "On. Pick it again for a new link; the old one stops working",
       label: "Anyone with the link",
       menuLabel: "Share to anyone with a link",
       short: "Link",
@@ -116,6 +118,8 @@ export const en = {
     serverUnavailable:
       "murmur's server didn't answer. Check the connection and try again.",
     sessionEnded: "Your session has ended. Sign in again.",
+    shareLinkNotFound:
+      "This link no longer works. Ask the person who sent it for a new one.",
     signInRefused: "That email and password don't match.",
     tooManyAttempts: "Too many attempts. Wait a few seconds and try again.",
     vaultUnavailable: "Murmur's notes aren't answering. Try again in a moment.",
@@ -128,6 +132,8 @@ export const en = {
     backToNotes: "Back to notes",
     close: "Close note",
     compare: "Compare",
+    copyFailed: "The link wasn't copied. Select it and copy it yourself.",
+    copyLink: "Copy link",
     delete: "Delete",
     deleteFailed: (reason: string) => `The note wasn't deleted: ${reason}`,
     deleteNote: "Delete note",
@@ -142,6 +148,13 @@ export const en = {
     family: "Family",
     gone: "This note isn't here. It may have been deleted.",
     keepMine: "Keep mine",
+    link: "Link",
+    linkCopied: "Copied",
+    linkDone: "Done",
+    linkFailed: (reason: string) => `The link wasn't made: ${reason}`,
+    linkField: "Link to this note",
+    linkReady:
+      "Anyone with this link can hear this note and read its transcript. Send it to them yourself; murmur won't show it again.",
     newTranscript: "A new transcript is ready.",
     noWords: "No words in this recording.",
     offerFailed: (reason: string) => `The dictionary didn't change: ${reason}`,
@@ -151,7 +164,9 @@ export const en = {
       `The note wasn't transcribed again: ${reason}`,
     retranscribing: "Transcribing again…",
     share: "Share",
+    shareSharedByLink: "Share, shared by link",
     shareSharedToFamily: "Share, shared to family",
+    sharedByLink: "Shared by link",
     sharedToFamily: "Shared to family",
     tags: "Tags",
     title: "Note",
@@ -242,6 +257,12 @@ export const en = {
     role: "Role",
     signOut: "Sign out",
     title: "Settings",
+  },
+  shared: {
+    from: (name: string) => `${name} shared this recording with you.`,
+    fromSomeone: "This recording was shared with you.",
+    kept: "Kept on a family's own murmur server.",
+    title: "Shared recording",
   },
   tags: {
     addTag: "Add tag",

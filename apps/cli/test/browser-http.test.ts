@@ -67,6 +67,15 @@ const originOf = Effect.gen(function* originOf() {
 
 const Tagged = Schema.Struct({ _tag: Schema.String });
 
+const tagOf = (response: HttpClientResponse.HttpClientResponse) =>
+  response.json.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Tagged)),
+    Effect.map(({ _tag }) => _tag)
+  );
+
+const guestReads = (token: string) =>
+  HttpClient.execute(HttpClientRequest.get(`/browser/shared/notes/${token}`));
+
 const Invitation = Schema.Struct({ path: Schema.String, token: Schema.String });
 
 const Listing = Schema.Struct({
@@ -626,6 +635,144 @@ describe("browser sessions", () => {
           Option.isNone(yield* ensureSetupInvitation(DEFAULT_WORKSPACE))
         ).toBe(true);
       }).pipe(Effect.provide(app))
+  );
+
+  it.effect(
+    "let a note's author share it by link with someone who has no account, until they change who can hear it",
+    () =>
+      Effect.gen(function* shareLinks() {
+        const origin = yield* originOf;
+        const admin = yield* join("admin", "ada@example.com");
+        const member = yield* join("member", "grace@example.com");
+
+        const secret = yield* capturedId(
+          yield* send(browserUpload(KEYS[0] ?? ""), {
+            cookie: member.cookie,
+            origin,
+          })
+        );
+
+        const shareOver = (cookie: string) =>
+          send(
+            HttpClientRequest.post(`/browser/notes/${secret}/share-link`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({})
+            ),
+            { cookie, origin }
+          );
+
+        expect((yield* shareOver(admin.cookie)).status).toBe(422);
+
+        const Link = Schema.Struct({
+          note: Schema.Struct({
+            sharedByLink: Schema.Boolean,
+            visibility: Schema.String,
+          }),
+          path: Schema.String,
+          token: Schema.String,
+        });
+
+        const first = yield* Schema.decodeUnknownEffect(Link)(
+          yield* (yield* shareOver(member.cookie)).json
+        );
+
+        expect(first.note).toEqual({
+          sharedByLink: true,
+          visibility: "workspace",
+        });
+        expect(first.path).toBe(`/#/s/${first.token}`);
+        expect(yield* listOver(admin.cookie)).toEqual([secret]);
+
+        const opened = yield* guestReads(first.token);
+
+        expect(opened.status).toBe(200);
+        expect(
+          Object.keys(
+            yield* Schema.decodeUnknownEffect(
+              Schema.Record(Schema.String, Schema.Unknown)
+            )(yield* opened.json)
+          ).toSorted()
+        ).toEqual([
+          "durationMs",
+          "recordedAt",
+          "recordedBy",
+          "state",
+          "summary",
+          "title",
+          "transcript",
+        ]);
+
+        const audio = yield* HttpClient.execute(
+          HttpClientRequest.get(`/browser/shared/notes/${first.token}/audio`)
+        );
+
+        expect(new Uint8Array(yield* audio.arrayBuffer)).toEqual(wav);
+
+        expect(yield* tagOf(yield* guestReads("0".repeat(64)))).toBe(
+          "ShareLinkNotFound"
+        );
+
+        const second = yield* Schema.decodeUnknownEffect(Link)(
+          yield* (yield* shareOver(member.cookie)).json
+        );
+
+        expect(yield* tagOf(yield* guestReads(first.token))).toBe(
+          "ShareLinkNotFound"
+        );
+        expect((yield* guestReads(second.token)).status).toBe(200);
+
+        yield* send(
+          HttpClientRequest.put(`/browser/notes/${secret}/visibility`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ visibility: "workspace" })
+          ),
+          { cookie: member.cookie, origin }
+        );
+
+        expect(yield* tagOf(yield* guestReads(second.token))).toBe(
+          "ShareLinkNotFound"
+        );
+        expect(
+          (yield* HttpClient.execute(
+            HttpClientRequest.get(`/browser/shared/notes/${second.token}/audio`)
+          )).status
+        ).not.toBe(200);
+        expect(yield* listOver(admin.cookie)).toEqual([secret]);
+      }).pipe(Effect.provide(app))
+  );
+
+  it.effect("never let a device share a note by link", () =>
+    Effect.gen(function* devicesCannotShare() {
+      const { token } = yield* issueDeviceToken
+        .handler({ name: "dictaphone" })
+        .pipe(Effect.provide(Approval.allowAll));
+
+      const { note } = yield* captureNote.handler({
+        audio: wav,
+        contentType: "audio/wav",
+        idempotencyKey: yield* Schema.decodeEffect(IdempotencyKeySchema)(
+          KEYS[0] ?? ""
+        ),
+        recordedAt: 1_760_000_000_000,
+      });
+
+      const attempt = yield* HttpClient.execute(
+        HttpClientRequest.post(`/notes/${note.id}/share-link`).pipe(
+          HttpClientRequest.bearerToken(token)
+        )
+      );
+
+      const still = yield* HttpClient.execute(
+        HttpClientRequest.get(`/notes/${note.id}`).pipe(
+          HttpClientRequest.bearerToken(token)
+        )
+      );
+
+      expect(attempt.status).toBe(404);
+      expect(
+        (yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ sharedByLink: Schema.Boolean })
+        )(yield* still.json)).sharedByLink
+      ).toBe(false);
+    }).pipe(Effect.provide(app))
   );
 
   it.effect("never offer deletion to devices", () =>

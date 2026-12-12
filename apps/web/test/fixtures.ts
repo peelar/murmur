@@ -24,6 +24,7 @@ export const makeNote = (
     ownerName: null,
     receivedAt: patch.recordedAt,
     sha256: "0".repeat(64),
+    sharedByLink: false,
     state: "ready",
     summary: null,
     tags: [],

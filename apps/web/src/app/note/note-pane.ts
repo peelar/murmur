@@ -12,11 +12,13 @@ import { describeFailure, t } from "../../client/i18n/messages.js";
 import { SetDictionary } from "../../client/murmur-admin/commands/set-dictionary.js";
 import { ListDictionary } from "../../client/murmur-admin/queries/list-dictionary.js";
 import { MurmurAdmin } from "../../client/murmur-admin/services/murmur-admin.js";
+import { CreateShareLink } from "../../client/murmur-browser/commands/create-share-link.js";
 import { DeleteNote } from "../../client/murmur-browser/commands/delete-note.js";
 import { DiscardTranscriptEdit } from "../../client/murmur-browser/commands/discard-transcript-edit.js";
 import { EditTranscript } from "../../client/murmur-browser/commands/edit-transcript.js";
 import { ReprocessNote } from "../../client/murmur-browser/commands/reprocess-note.js";
 import { SetNoteVisibility } from "../../client/murmur-browser/commands/set-note-visibility.js";
+import { PlaybackSource } from "../../client/murmur-browser/queries/get-note-playback.js";
 import { GetNote } from "../../client/murmur-browser/queries/get-note.js";
 import { ListTaxonomy } from "../../client/murmur-browser/queries/list-taxonomy.js";
 import { MurmurBrowser } from "../../client/murmur-browser/services/murmur-browser.js";
@@ -27,6 +29,7 @@ import { currentTime, momentLabel } from "../lib/time.js";
 import { MarkNoteOpened } from "../note-marks/mark-note-opened.js";
 import { NoteMarksStore } from "../note-marks/note-marks-store.js";
 import { recorderName } from "../timeline/timeline-view.js";
+import { CopyText } from "./copy-text.js";
 import { dictionaryOffers } from "./dictionary-offers.js";
 import {
   AUDIENCES,
@@ -39,17 +42,22 @@ import { Player } from "./player.js";
 
 const VisibilitySchema = Schema.Literals(["private", "workspace"]);
 
+const linkOf = (path: string) => `${window.location.origin}${path}`;
+
 export const NotePaneMessage = UiSchema.TaggedEnum({
   AcceptedOffer: { term: Schema.String },
   ChangedOffer: { index: Schema.Int, value: Schema.String },
   ChangedTranscript: { value: Schema.String },
   ClosedDeleteDialog: {},
   ClosedEditor: {},
+  ClosedLink: {},
   ClosedShare: {},
   ConfirmedDelete: {},
+  CopiedLink: {},
   DismissedOffer: { index: Schema.Int },
   FailedDelete: { reason: Schema.String },
   FailedEdit: { reason: Schema.String },
+  FailedLink: { reason: Schema.String },
   FailedOffer: { reason: Schema.String },
   FailedRetranscribe: { reason: Schema.String },
   FailedVisibility: { reason: Schema.String },
@@ -57,12 +65,15 @@ export const NotePaneMessage = UiSchema.TaggedEnum({
   OpenedDeleteDialog: {},
   OpenedEditor: {},
   OpenedShare: {},
+  PickedLink: {},
   PickedShare: { visibility: VisibilitySchema },
+  RequestedCopy: {},
   RequestedRetranscribe: {},
   SubmittedTranscript: {},
   SucceededChoice: {},
   SucceededDelete: {},
   SucceededEdit: { offers: Schema.Array(Schema.String) },
+  SucceededLink: { path: Schema.String },
   SucceededOffer: { term: Schema.String },
   SucceededVisibility: {},
   UsedNewTranscript: {},
@@ -83,9 +94,11 @@ export const NotePaneNoDeps = Html.component({
   message: NotePaneMessage,
   model: Schema.Struct({
     confirming: Schema.Boolean,
+    copied: Schema.Boolean,
     deleting: Schema.Boolean,
     draft: Schema.NullOr(Schema.String),
     error: Schema.NullOr(Schema.String),
+    linkPath: Schema.NullOr(Schema.String),
     offers: Schema.Array(Schema.String),
     shareOpen: Schema.Boolean,
   }),
@@ -118,9 +131,11 @@ export const NotePaneNoDeps = Html.component({
   init: ($) =>
     $.set({
       confirming: false,
+      copied: false,
       deleting: false,
       draft: null,
       error: null,
+      linkPath: null,
       offers: [],
       shareOpen: false,
     }).run(MarkNoteOpened.make({ noteId: $.props.noteId })),
@@ -157,6 +172,7 @@ export const NotePaneNoDeps = Html.component({
     ClosedDeleteDialog: ($) =>
       $.model.deleting ? $.model : $.evolve({ confirming: false }),
     ClosedEditor: ($) => $.evolve({ draft: null, error: null }),
+    ClosedLink: ($) => $.evolve({ copied: false, linkPath: null }),
     ClosedShare: ($) => $.evolve({ shareOpen: false }),
     ConfirmedDelete: ($) =>
       $.model.deleting
@@ -175,6 +191,7 @@ export const NotePaneNoDeps = Html.component({
               })
             )
           ),
+    CopiedLink: ($) => $.evolve({ copied: true }),
     DismissedOffer: ($, { index }) =>
       $.evolve({ offers: (offers) => offers.filter((_, at) => at !== index) }),
     FailedDelete: ($, { reason }) =>
@@ -185,6 +202,7 @@ export const NotePaneNoDeps = Html.component({
       }),
     FailedEdit: ($, { reason }) =>
       $.evolve({ error: t.note.editFailed(reason) }),
+    FailedLink: ($, { reason }) => $.evolve({ error: reason }),
     FailedOffer: ($, { reason }) =>
       $.evolve({ error: t.note.offerFailed(reason) }),
     FailedRetranscribe: ($, { reason }) =>
@@ -218,16 +236,38 @@ export const NotePaneNoDeps = Html.component({
           })
         : $.model,
     OpenedShare: ($) => $.evolve({ error: null, shareOpen: true }),
+    PickedLink: ($) =>
+      $.evolve({ copied: false, error: null, linkPath: null, shareOpen: false })
+        .emit(NotePaneEvents.ChangedVisibility({ noteId: $.props.noteId }))
+        .run(
+          CreateShareLink.make({
+            params: { noteId: $.props.noteId },
+            payload: {},
+          }).pipe(
+            Command.match({
+              onFailure: (error) =>
+                NotePaneMessage.FailedLink({
+                  reason: t.note.linkFailed(describeFailure(error)),
+                }),
+              onSuccess: ({ path }) => NotePaneMessage.SucceededLink({ path }),
+            })
+          )
+        ),
     PickedShare: ($, { visibility }) => {
       const current = AsyncResult.isSuccess($.queries.note)
-        ? $.queries.note.value.visibility
+        ? audienceOf($.queries.note.value).value
         : null;
 
       if (current === visibility) {
         return $.evolve({ error: null, shareOpen: false });
       }
 
-      return $.evolve({ error: null, shareOpen: false })
+      return $.evolve({
+        copied: false,
+        error: null,
+        linkPath: null,
+        shareOpen: false,
+      })
         .emit(NotePaneEvents.ChangedVisibility({ noteId: $.props.noteId }))
         .run(
           SetNoteVisibility.make({
@@ -244,6 +284,17 @@ export const NotePaneNoDeps = Html.component({
           )
         );
     },
+    RequestedCopy: ($) =>
+      $.model.linkPath === null
+        ? $.model
+        : $.evolve({ error: null }).run(
+            CopyText.make({ text: linkOf($.model.linkPath) }).pipe(
+              Command.match({
+                onFailure: (reason) => NotePaneMessage.FailedLink({ reason }),
+                onSuccess: () => NotePaneMessage.CopiedLink(),
+              })
+            )
+          ),
     RequestedRetranscribe: ($) =>
       $.evolve({ error: null, offers: [] }).run(
         ReprocessNote.make({
@@ -293,6 +344,7 @@ export const NotePaneNoDeps = Html.component({
         NotePaneEvents.Deleted()
       ),
     SucceededEdit: ($, { offers }) => $.evolve({ draft: null, offers }),
+    SucceededLink: ($, { path }) => $.evolve({ linkPath: path }),
     SucceededOffer: ($, { term }) =>
       $.evolve({
         offers: (offers) => offers.filter((offer) => offer !== term),
@@ -381,14 +433,19 @@ export const NotePaneNoDeps = Html.component({
           .children(icon(h, audienceOf(note).icon, 16), audienceOf(note).label);
       }
 
-      const shared = note.visibility === "workspace";
+      const audience = audienceOf(note);
+      const shared = audience.value !== "private";
 
       const items = AUDIENCES.map((option) => ({
-        checked: option.value === note.visibility,
-        disabled: option.value === "link",
+        checked: option.value === audience.value,
         label: option.menuLabel,
         value: option.value,
       }));
+
+      const describe = (option: (typeof AUDIENCES)[number]) =>
+        option.value === "link" && note.sharedByLink
+          ? t.audience.link.descriptionOn
+          : option.description;
 
       return Menu(h, {
         key: "share",
@@ -396,7 +453,7 @@ export const NotePaneNoDeps = Html.component({
           if (Predicate.isTagged(event, "Picked")) {
             return event.value === "private" || event.value === "workspace"
               ? NotePaneMessage.PickedShare({ visibility: event.value })
-              : NotePaneMessage.ClosedShare();
+              : NotePaneMessage.PickedLink();
           }
 
           if (Predicate.isTagged(event, "RequestedOpen")) {
@@ -409,7 +466,8 @@ export const NotePaneNoDeps = Html.component({
         },
         props: {
           align: "end",
-          disabled: h.isRunning(SetNoteVisibility),
+          disabled:
+            h.isRunning(SetNoteVisibility) || h.isRunning(CreateShareLink),
           items,
           open: model.shareOpen,
         },
@@ -418,27 +476,31 @@ export const NotePaneNoDeps = Html.component({
             menu
               .trigger({
                 element: h.button.class("pill share-button").attrs({
-                  "aria-label": shared
-                    ? t.note.shareSharedToFamily
-                    : t.note.share,
+                  "aria-label": {
+                    link: t.note.shareSharedByLink,
+                    private: t.note.share,
+                    workspace: t.note.shareSharedToFamily,
+                  }[audience.value],
                   "data-active": shared ? "" : undefined,
                   type: "button",
                 }),
               })
               .children(
-                icon(h, shared ? "users" : "lock", 16),
+                icon(h, audience.icon, 16),
                 h.span
                   .class("pill-text")
-                  .children(shared ? t.note.family : t.note.share),
+                  .children(shared ? audience.short : t.note.share),
                 icon(h, "caret", 15)
               ),
             menu.positioner(h.div.class("menu-positioner")).children(
               menu.popup(h.div.class("menu share-menu")).children(
-                h.div
-                  .class("share-menu-head")
-                  .children(
-                    shared ? t.note.sharedToFamily : t.note.privateNote
-                  ),
+                h.div.class("share-menu-head").children(
+                  {
+                    link: t.note.sharedByLink,
+                    private: t.note.privateNote,
+                    workspace: t.note.sharedToFamily,
+                  }[audience.value]
+                ),
                 menu.radioGroup(h.div.class("share-menu-group")).children(
                   AUDIENCES.map((option) =>
                     menu
@@ -458,7 +520,7 @@ export const NotePaneNoDeps = Html.component({
                               .children(option.menuLabel),
                             h.span
                               .class("share-item-desc")
-                              .children(option.description)
+                              .children(describe(option))
                           ),
                         menu
                           .radioItemIndicator({
@@ -490,6 +552,36 @@ export const NotePaneNoDeps = Html.component({
           .attrs({ "aria-label": t.note.close, href: h.props.closeHref })
           .children(icon(h, "close", 22))
       );
+
+    const shareLink = () =>
+      model.linkPath === null
+        ? null
+        : h.aside
+            .class("share-link")
+            .attr("aria-label", t.note.linkField)
+            .children(
+              h.p.class("share-link-text").children(t.note.linkReady),
+              h.div.class("share-link-row").children(
+                h.input
+                  .class("share-link-input")
+                  .attrs({
+                    "aria-label": t.note.linkField,
+                    readonly: "",
+                    type: "text",
+                  })
+                  .value(linkOf(model.linkPath)),
+                h.button
+                  .class("button primary small")
+                  .attr("type", "button")
+                  .on("click", NotePaneMessage.RequestedCopy())
+                  .children(model.copied ? t.note.linkCopied : t.note.copyLink),
+                h.button
+                  .class("button small")
+                  .attr("type", "button")
+                  .on("click", NotePaneMessage.ClosedLink())
+                  .children(t.note.linkDone)
+              )
+            );
 
     const offers = () =>
       model.offers.length === 0
@@ -695,10 +787,14 @@ export const NotePaneNoDeps = Html.component({
                 .class("note-error")
                 .attr("role", "alert")
                 .children(model.error),
+          shareLink(),
           h.h1.class("note-title").children(headingOf(note).title),
           Player(h, {
             key: note.id,
-            props: { durationMs: note.durationMs, noteId: note.id },
+            props: {
+              durationMs: note.durationMs,
+              source: PlaybackSource.Note({ noteId: note.id }),
+            },
           }),
           note.tags.length === 0
             ? null
@@ -728,6 +824,7 @@ export const NotePaneNoDeps = Html.component({
 export const NotePane = NotePaneNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
+      CreateShareLink.layer,
       DeleteNote.layer,
       DiscardTranscriptEdit.layer,
       EditTranscript.layer,
@@ -744,5 +841,6 @@ export const NotePane = NotePaneNoDeps.pipe(
   ),
   Component.provide(
     MarkNoteOpened.layer.pipe(Layer.provide(NoteMarksStore.layer))
-  )
+  ),
+  Component.provide(CopyText.layer)
 );

@@ -5,6 +5,7 @@ import { Locator } from "effect/ui/testing";
 
 import { AttachAudio, AudioReport } from "../src/app/note/attach-audio.js";
 import { PlayerNoDeps } from "../src/app/note/player.js";
+import { PlaybackSource } from "../src/client/murmur-browser/queries/get-note-playback.js";
 import { makeNote } from "./fixtures.js";
 
 const note = makeNote(1, { durationMs: 24_000, recordedAt: 1_765_000_000_000 });
@@ -32,7 +33,7 @@ describe("the player", () => {
     Effect.gen(function* plays() {
       const s = yield* HtmlScene.make(PlayerNoDeps, {
         durationMs: note.durationMs,
-        noteId: note.id,
+        source: PlaybackSource.Note({ noteId: note.id }),
       });
 
       s.expect(HtmlLocator.role("button", { name: "Play" }))
@@ -60,7 +61,7 @@ describe("the player", () => {
     Effect.gen(function* speeds() {
       const s = yield* HtmlScene.make(PlayerNoDeps, {
         durationMs: note.durationMs,
-        noteId: note.id,
+        source: PlaybackSource.Note({ noteId: note.id }),
       });
 
       s.loaded("playback", playback)

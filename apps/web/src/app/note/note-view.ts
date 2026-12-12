@@ -38,8 +38,11 @@ export const AUDIENCES: readonly AudienceOption[] = [
   ANYONE_WITH_LINK,
 ];
 
+const sharedAudience = (note: Note) =>
+  note.sharedByLink ? ANYONE_WITH_LINK : FAMILY;
+
 export const audienceOf = (note: Note) =>
-  note.visibility === "private" ? ONLY_ME : FAMILY;
+  note.visibility === "private" ? ONLY_ME : sharedAudience(note);
 
 export const canChangeAudience = (note: Note, viewer: Session) =>
   note.ownerId === null ? viewer.role === "admin" : note.ownerId === viewer.id;

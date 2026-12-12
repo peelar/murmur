@@ -156,6 +156,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
           withStore(workspace, "read a device", (store) =>
             store.findDevice(id)
           ),
+        findSharedNote: (workspace, tokenSha256) =>
+          withStore(workspace, "find a shared note", (store) =>
+            store.findByShareToken(tokenSha256)
+          ),
         findUnfinished: (workspace, limit) =>
           withStore(workspace, "list unfinished notes", (store) =>
             store.findUnfinished(limit)
@@ -235,6 +239,10 @@ export const localVaultLayer = (options: LocalVaultOptions) =>
         setVisibility: (workspace, id, visibility, owner) =>
           withStore(workspace, "change a note's visibility", (store) =>
             store.setVisibility(id, visibility, owner)
+          ),
+        shareByLink: (workspace, id, link) =>
+          withStore(workspace, "share a note by link", (store) =>
+            store.shareByLink(id, link)
           ),
       });
 

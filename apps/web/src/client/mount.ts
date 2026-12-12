@@ -8,6 +8,7 @@ import "../app/styles/auth-links.css";
 import "../app/styles/tags.css";
 import "../app/styles/settings.css";
 import "../app/styles/record.css";
+import "../app/styles/share.css";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { KeyValueStore } from "effect/persistence";

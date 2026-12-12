@@ -22,6 +22,7 @@ import type {
   PersonId,
   IdempotencyKey,
   NewCapture,
+  NewShareLink,
   NoteId,
   NoteCursor,
   NotePage,
@@ -77,11 +78,13 @@ const noteColumns = (sql: SqlClient.SqlClient) => sql`
       AND COALESCE(c.created_at, t.created_at) > e.edited_at
       AND COALESCE(c.text, t.text) <> e.text
   ) AS "newTranscript",
+  EXISTS (SELECT 1 FROM share_links l WHERE l.note_id = n.id) AS "sharedByLink",
   n.visibility AS "visibility"
 `;
 
 const NoteRowSchema = Schema.Struct({
   ...NoteSchema.fields,
+  sharedByLink: Schema.BooleanFromBit,
   tags: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 
@@ -127,6 +130,17 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     Result: NoteRowSchema,
     execute: (key) =>
       sql`SELECT ${noteColumns(sql)} FROM notes n WHERE n.idempotency_key = ${key}`,
+  });
+
+  const findByShareToken = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: NoteRowSchema,
+    execute: (tokenSha256) => sql`
+      SELECT ${noteColumns(sql)}
+      FROM share_links l
+      JOIN notes n ON n.id = l.note_id
+      WHERE l.token_sha256 = ${tokenSha256}
+    `,
   });
 
   const firstPage = (limit: number, owner: OwnerFilter) =>
@@ -385,16 +399,38 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     visibility: Visibility,
     owner: Option.Option<PersonId>
   ) =>
-    Option.match(owner, {
-      onNone: () =>
-        sql`UPDATE notes SET visibility = ${visibility} WHERE id = ${id}`,
-      onSome: (ownerId) =>
-        sql`
-          UPDATE notes
-          SET visibility = ${visibility}, owner_id = COALESCE(owner_id, ${ownerId})
-          WHERE id = ${id}
-        `,
-    }).pipe(Effect.andThen(findById(id)));
+    Effect.gen(function* changeVisibility() {
+      yield* sql`DELETE FROM share_links WHERE note_id = ${id}`;
+      yield* Option.match(owner, {
+        onNone: () =>
+          sql`UPDATE notes SET visibility = ${visibility} WHERE id = ${id}`,
+        onSome: (ownerId) =>
+          sql`
+            UPDATE notes
+            SET visibility = ${visibility}, owner_id = COALESCE(owner_id, ${ownerId})
+            WHERE id = ${id}
+          `,
+      });
+
+      return yield* findById(id);
+    }).pipe(sql.withTransaction);
+
+  const shareByLink = (id: NoteId, link: NewShareLink) =>
+    Effect.gen(function* shareNoteByLink() {
+      yield* sql`UPDATE notes SET visibility = 'workspace' WHERE id = ${id}`;
+      yield* sql`
+        INSERT INTO share_links (note_id, token_sha256, created_by, created_at)
+        SELECT n.id, ${link.tokenSha256}, ${link.createdBy}, ${link.at}
+        FROM notes n
+        WHERE n.id = ${id}
+        ON CONFLICT (note_id) DO UPDATE SET
+          token_sha256 = excluded.token_sha256,
+          created_by = excluded.created_by,
+          created_at = excluded.created_at
+      `;
+
+      return yield* findById(id);
+    }).pipe(sql.withTransaction);
 
   const deleteNote = (id: NoteId) =>
     Effect.gen(function* deleteNoteRows() {
@@ -411,6 +447,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       yield* sql`DELETE FROM transcript_edits WHERE note_id = ${id}`;
       yield* sql`DELETE FROM corrections WHERE note_id = ${id}`;
       yield* sql`DELETE FROM note_states WHERE note_id = ${id}`;
+      yield* sql`DELETE FROM share_links WHERE note_id = ${id}`;
       yield* sql`DELETE FROM notes WHERE id = ${id}`;
 
       return Option.some(audioKey.value.audioKey);
@@ -572,6 +609,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
       audioKeyOf(id).pipe(Effect.map(Option.map(({ audioKey }) => audioKey))),
     findById,
     findByKey: (key: IdempotencyKey) => findByKey(key),
+    findByShareToken: (tokenSha256: string) => findByShareToken(tokenSha256),
     findDevice: (id: DeviceId) => findDeviceById(id),
     findUnfinished: (limit: number) =>
       unfinishedIds(limit).pipe(Effect.map((rows) => rows.map(({ id }) => id))),
@@ -592,6 +630,7 @@ const makeWorkspaceStore = Effect.gen(function* makeWorkspaceStore() {
     setSettings,
     setTaxonomy: replaceTaxonomy,
     setVisibility,
+    shareByLink,
   } as const;
 });
 

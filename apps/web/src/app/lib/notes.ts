@@ -48,7 +48,9 @@ export interface NoteHeading {
   readonly title: string;
 }
 
-export const headingOf = (note: Note): NoteHeading => {
+export const headingOf = (
+  note: Pick<Note, "title" | "transcript">
+): NoteHeading => {
   const title = clean(note.title);
 
   if (title !== "") {
@@ -72,4 +74,5 @@ const PROGRESS: Readonly<Record<Note["state"], string | null>> = {
   transcribing: t.progress.transcribing,
 };
 
-export const progressLabel = (note: Note) => PROGRESS[note.state];
+export const progressLabel = (note: Pick<Note, "state">) =>
+  PROGRESS[note.state];
