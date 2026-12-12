@@ -27,7 +27,7 @@ export const en = {
     search: "Search",
     searchNotes: "Search notes",
     serverDown:
-      "murmur's server didn't answer. Check the connection and reload the page.",
+      "Fonoteka's server didn't answer. Check the connection and reload the page.",
     settings: "Settings",
     signOut: "Sign out",
     somethingWentWrong: "Something went wrong showing this page.",
@@ -65,7 +65,7 @@ export const en = {
     name: "Name",
     newPassword: "New password",
     noAccount:
-      "No account? Ask whoever runs this murmur for an invitation link.",
+      "No account? Ask whoever runs this Fonoteka for an invitation link.",
     password: "Password",
     passwordHint: (min: number) => `At least ${min} characters.`,
     resetLede: "Choose a new password. You’ll be signed out everywhere else.",
@@ -112,34 +112,36 @@ export const en = {
   errors: {
     adminOnly: "Only an admin can do that.",
     archiveUnavailable:
-      "Murmur's recordings aren't answering. Try again in a moment.",
-    audioTooLarge: "This recording is larger than Murmur accepts (32 MiB).",
+      "Fonoteka's recordings aren't answering. Try again in a moment.",
+    audioTooLarge: "This recording is larger than Fonoteka accepts (32 MiB).",
     badRequest:
-      "Murmur couldn't accept that. Check the tag names and descriptions.",
+      "Fonoteka couldn't accept that. Check the tag names and descriptions.",
     cannotRemoveYourself:
       "You can't remove your own account. Ask another admin.",
     emailTaken: "That email already has an account. Sign in instead.",
     emptyAudio: "No sound was recorded. Try again.",
     httpStatus: (status: number) =>
-      `Murmur couldn't answer just now (HTTP ${status}). Try again in a moment.`,
+      `Fonoteka couldn't answer just now (HTTP ${status}). Try again in a moment.`,
     invitationEmailMismatch:
       "This invitation is for a different email address.",
     invitationNotFound:
       "This invitation link is unknown, already used, or expired. Ask an admin for a new one.",
     noteNotFound: "This note is no longer in the vault.",
-    outOfReach: "Murmur is out of reach. Check your connection and try again.",
+    outOfReach:
+      "Fonoteka is out of reach. Check your connection and try again.",
     passwordResetNotFound:
       "This reset link is unknown, already used, or expired. Ask an admin for a new one.",
     serverUnavailable:
-      "murmur's server didn't answer. Check the connection and try again.",
+      "Fonoteka's server didn't answer. Check the connection and try again.",
     sessionEnded: "Your session has ended. Sign in again.",
     shareLinkNotFound:
       "This link no longer works. Ask the person who sent it for a new one.",
     signInRefused: "That email and password don't match.",
     tooManyAttempts: "Too many attempts. Wait a few seconds and try again.",
-    vaultUnavailable: "Murmur's notes aren't answering. Try again in a moment.",
+    vaultUnavailable:
+      "Fonoteka's notes aren't answering. Try again in a moment.",
     wrongAddress:
-      "murmur refused this address. Open murmur at the address your admin shared.",
+      "Fonoteka refused this address. Open Fonoteka at the address your admin shared.",
   },
   feed: {
     fromBefore: "From before",
@@ -160,19 +162,19 @@ export const en = {
     choose: "Choose recordings",
     converting: "Converting",
     dates:
-      "Murmur uses the recording time stored inside the file. Where a file has none, it uses the file's own date and says so.",
+      "Fonoteka uses the recording time stored inside the file. Where a file has none, it uses the file's own date and says so.",
     fileDate: "file date",
     imported: "Imported",
     intro:
       "Bring in recordings you already have, such as files shared from Voice Memos. Each one becomes a private note on the day it was recorded.",
     leave: "Leave",
     leaveText:
-      "The recordings still waiting won't be imported. You can import them later; the ones already in Murmur won't be added twice.",
+      "The recordings still waiting won't be imported. You can import them later; the ones already in Fonoteka won't be added twice.",
     leaveTitle: "Stop importing?",
     needsHttps:
-      "Importing needs Murmur's HTTPS address. Open it from there to import.",
+      "Importing needs Fonoteka's HTTPS address. Open it from there to import.",
     noSound: "This recording has no sound.",
-    notAudio: "Murmur can't read this file as audio.",
+    notAudio: "Fonoteka can't read this file as audio.",
     progress: (current: number, total: number) =>
       `Importing ${current} of ${total}. Keep this page open.`,
     skipped: "Skipped",
@@ -181,8 +183,8 @@ export const en = {
     summary: (imported: number, already: number, skipped: number) =>
       `Done. Imported: ${imported}, already imported: ${already}, skipped: ${skipped}.`,
     tooLong: (minutes: number) =>
-      `Longer than ${minutes} minutes, the most Murmur keeps in one note.`,
-    unreadable: "Murmur couldn't read this file. Choose it again.",
+      `Longer than ${minutes} minutes, the most Fonoteka keeps in one note.`,
+    unreadable: "Fonoteka couldn't read this file. Choose it again.",
     uploading: "Uploading",
     waiting: "Waiting",
   },
@@ -214,7 +216,7 @@ export const en = {
     linkFailed: (reason: string) => `The link wasn't made: ${reason}`,
     linkField: "Link to this note",
     linkReady:
-      "Anyone with this link can hear this note and read its transcript. Send it to them yourself; murmur won't show it again.",
+      "Anyone with this link can hear this note and read its transcript. Send it to them yourself; Fonoteka won't show it again.",
     newTranscript: "A new transcript is ready.",
     noWords: "No words in this recording.",
     offerFailed: (reason: string) => `The dictionary didn't change: ${reason}`,
@@ -254,28 +256,28 @@ export const en = {
   record: {
     captureFailed: (reason: string) =>
       `${reason} Your recording is still here; keep it again to retry.`,
-    couldntPrepare: "Murmur couldn't prepare this recording.",
+    couldntPrepare: "Fonoteka couldn't prepare this recording.",
     downloadOriginal: "Download the original audio",
     keep: "Keep",
     keepThisNote: "Keep this note?",
     listenBack: "Listen back",
     micDenied:
-      "Murmur needs the microphone. Allow it in your browser's site settings, then try again.",
+      "Fonoteka needs the microphone. Allow it in your browser's site settings, then try again.",
     micUnavailable:
       "The microphone didn't start. Check it's connected and not in use, then try again.",
     needsHttps:
-      "Recording needs Murmur's HTTPS address. Open it from there to record.",
+      "Recording needs Fonoteka's HTTPS address. Open it from there to record.",
     newNote: "New note",
     noAudio: "No audio was recorded. Try recording again.",
     noRecorder:
       "This browser can't record audio. An up-to-date Safari, Firefox, or Chrome can.",
     noSound: "No sound reached the microphone. Try again.",
     onlyMe: "Only me",
-    overUploadLimit: "This recording exceeds Murmur's 32 MiB upload limit.",
+    overUploadLimit: "This recording exceeds Fonoteka's 32 MiB upload limit.",
     preparing: "Preparing",
     startRecording: "Start recording",
     stopRecording: "Stop recording",
-    tooLong: "This recording is longer than Murmur can keep in one note.",
+    tooLong: "This recording is longer than Fonoteka can keep in one note.",
     waitingForMicrophone: "Waiting for the microphone",
   },
   roles: {
@@ -290,7 +292,7 @@ export const en = {
     createInvitation: "Create invitation",
     deviceNamePlaceholder: "Kitchen dictaphone",
     deviceToken:
-      "Token for this device. Copy it now; Murmur can’t show it again.",
+      "Token for this device. Copy it now; Fonoteka can’t show it again.",
     devices: "Devices",
     devicesAdminNote: " You see everyone’s devices.",
     devicesNote: "A device token lets a recorder upload notes as you.",
@@ -321,7 +323,7 @@ export const en = {
   shared: {
     from: (name: string) => `${name} shared this recording with you.`,
     fromSomeone: "This recording was shared with you.",
-    kept: "Kept on a family's own murmur server.",
+    kept: "Kept on a family's own Fonoteka server.",
     title: "Shared recording",
   },
   tags: {
@@ -374,7 +376,7 @@ export const en = {
     noteCouldntShow: "This note couldn't be shown.",
     notes: "Notes",
     notesFailed:
-      "The notes didn't load. Check the connection; murmur tries again on its own.",
+      "The notes didn't load. Check the connection; Fonoteka tries again on its own.",
     olderFailed: "Older notes didn't load. ",
     recordedBy: "Recorded by",
     search: "Search",

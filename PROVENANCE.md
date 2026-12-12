@@ -1,6 +1,6 @@
 # Provenance
 
-murmur is a vendored clone of [joelhooks/rat-stack](https://github.com/joelhooks/rat-stack) (MIT), kept as the `upstream` remote. The rows below are inherited from upstream for the files murmur kept. Comments are banned in code (see AGENTS.md), so credit for borrowed code lives here.
+Fonoteka is a vendored clone of [joelhooks/rat-stack](https://github.com/joelhooks/rat-stack) (MIT), kept as the `upstream` remote. The rows below are inherited from upstream for the files Fonoteka kept. Comments are banned in code (see AGENTS.md), so credit for borrowed code lives here.
 
 | Code | Origin | Notes |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 `xstate-effect/no-inline-effect` flags an Effect created inside an inline enqueue callback or passed inline to `enq.spawn(...)`. It matches the enqueue parameter by name (`enq` or `enqueue`) and recognizes an Effect only by its root identifier `Effect`. So `enq(() => Effect.log("x"))` is reported, but an Effect from a helper (`enq(() => makeEffect())`), a renamed namespace import, or a `Stream` or `Layer` root is not. Widening it needs type information. | `scripts/oxlint-plugin-patterns.ts`, `no-hand-rolled-surface` and `no-browser-globals-on-server` in `scripts/oxlint-plugin-boundaries.ts` | [foldkit/foldkit](https://github.com/foldkit/foldkit) `packages/oxlint-plugin-foldkit` at `95fed7f`, MIT | Rule ideas translated to rat-stack's nouns and rewritten on `@oxlint/plugins`; no code copied. Mapping in `.brain/projects/rat-devtools.svx`. | | `packages/devtools` | [foldkit/foldkit](https://github.com/foldkit/foldkit) `packages/devtools-mcp` at `95fed7f`, MIT | Tool shapes, path alphabet, and summary format follow Foldkit's devtools MCP; the implementation is ours. |
 
-## murmur capability changes
+## Fonoteka capability changes
 
 D-4 extends the inherited capability contracts and HTTP projection with raw audio request and response bodies. CLI and MCP retain the same capability inputs and outputs. The changes and their rationale are recorded in [.brain/decisions.md](./.brain/decisions.md#d-4-raw-audio-bodies-are-a-capability-projection-feature).
 

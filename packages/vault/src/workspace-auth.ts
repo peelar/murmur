@@ -49,7 +49,7 @@ const makeAuthWith = (
       database: { generateId: "uuid" },
       disableOriginCheck: false,
     },
-    appName: "Murmur",
+    appName: "Fonoteka",
     basePath: AUTH_BASE_PATH,
     ...Option.match(options.baseUrl, {
       onNone: () => ({ trustedOrigins: ownOrigin }),

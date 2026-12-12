@@ -39,7 +39,7 @@ export const pl: Messages = {
     search: "Szukaj",
     searchNotes: "Szukaj w notatkach",
     serverDown:
-      "Serwer murmur nie odpowiedział. Sprawdź połączenie i odśwież stronę.",
+      "Serwer Fonoteki nie odpowiedział. Sprawdź połączenie i odśwież stronę.",
     settings: "Ustawienia",
     signOut: "Wyloguj się",
     somethingWentWrong: "Coś poszło nie tak przy wyświetlaniu tej strony.",
@@ -77,7 +77,7 @@ export const pl: Messages = {
     name: "Imię",
     newPassword: "Nowe hasło",
     noAccount:
-      "Nie masz konta? Poproś osobę, która prowadzi ten murmur, o link z zaproszeniem.",
+      "Nie masz konta? Poproś osobę, która prowadzi tę Fonotekę, o link z zaproszeniem.",
     password: "Hasło",
     passwordHint: (min: number) => `Co najmniej ${characters(min)}.`,
     resetLede: "Wybierz nowe hasło. Pozostałe urządzenia zostaną wylogowane.",
@@ -129,25 +129,25 @@ export const pl: Messages = {
   errors: {
     adminOnly: "Tylko administrator może to zrobić.",
     archiveUnavailable:
-      "Nagrania Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
-    audioTooLarge: "To nagranie jest większe, niż Murmur przyjmuje (32 MiB).",
-    badRequest: "Murmur nie mógł tego przyjąć. Sprawdź nazwy i opisy tagów.",
+      "Nagrania Fonoteki nie odpowiadają. Spróbuj ponownie za chwilę.",
+    audioTooLarge: "To nagranie jest większe, niż Fonoteka przyjmuje (32 MiB).",
+    badRequest: "Fonoteka nie mogła tego przyjąć. Sprawdź nazwy i opisy tagów.",
     cannotRemoveYourself:
       "Nie możesz usunąć własnego konta. Poproś innego administratora.",
     emailTaken: "Ten adres e-mail ma już konto. Zaloguj się.",
     emptyAudio: "Nic nie zostało nagrane. Spróbuj ponownie.",
     httpStatus: (status: number) =>
-      `Murmur nie mógł teraz odpowiedzieć (HTTP ${status}). Spróbuj ponownie za chwilę.`,
+      `Fonoteka nie mogła teraz odpowiedzieć (HTTP ${status}). Spróbuj ponownie za chwilę.`,
     invitationEmailMismatch: "To zaproszenie jest dla innego adresu e-mail.",
     invitationNotFound:
       "Ten link z zaproszeniem jest nieznany, już użyty lub wygasł. Poproś administratora o nowy.",
     noteNotFound: "Tej notatki już nie ma.",
     outOfReach:
-      "Murmur jest poza zasięgiem. Sprawdź połączenie i spróbuj ponownie.",
+      "Fonoteka jest poza zasięgiem. Sprawdź połączenie i spróbuj ponownie.",
     passwordResetNotFound:
       "Ten link do zmiany hasła jest nieznany, już użyty lub wygasł. Poproś administratora o nowy.",
     serverUnavailable:
-      "Serwer murmur nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
+      "Serwer Fonoteki nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
     sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie.",
     shareLinkNotFound:
       "Ten link już nie działa. Poproś osobę, która go wysłała, o nowy.",
@@ -155,9 +155,9 @@ export const pl: Messages = {
     tooManyAttempts:
       "Zbyt wiele prób. Odczekaj kilka sekund i spróbuj ponownie.",
     vaultUnavailable:
-      "Notatki Murmura nie odpowiadają. Spróbuj ponownie za chwilę.",
+      "Notatki Fonoteki nie odpowiadają. Spróbuj ponownie za chwilę.",
     wrongAddress:
-      "murmur odrzucił ten adres. Otwórz murmur pod adresem udostępnionym przez administratora.",
+      "Fonoteka odrzuciła ten adres. Otwórz Fonotekę pod adresem udostępnionym przez administratora.",
   },
   feed: {
     fromBefore: "Wspomnienie",
@@ -178,19 +178,19 @@ export const pl: Messages = {
     choose: "Wybierz nagrania",
     converting: "Konwertowanie",
     dates:
-      "Murmur bierze czas nagrania zapisany w pliku. Gdy plik go nie ma, bierze datę samego pliku i to zaznacza.",
+      "Fonoteka bierze czas nagrania zapisany w pliku. Gdy plik go nie ma, bierze datę samego pliku i to zaznacza.",
     fileDate: "data pliku",
     imported: "Zaimportowane",
     intro:
       "Dodaj nagrania, które już masz, na przykład pliki udostępnione z Notatek głosowych. Każde stanie się prywatną notatką w dniu, w którym je nagrano.",
     leave: "Wyjdź",
     leaveText:
-      "Nagrania, które jeszcze czekają, nie zostaną zaimportowane. Możesz zaimportować je później; te, które już są w Murmurze, nie dodadzą się drugi raz.",
+      "Nagrania, które jeszcze czekają, nie zostaną zaimportowane. Możesz zaimportować je później; te, które już są w Fonotece, nie dodadzą się drugi raz.",
     leaveTitle: "Przerwać import?",
     needsHttps:
-      "Import działa tylko pod adresem HTTPS Murmura. Otwórz go tam, aby importować.",
+      "Import działa tylko pod adresem HTTPS Fonoteki. Otwórz go tam, aby importować.",
     noSound: "To nagranie nie zawiera dźwięku.",
-    notAudio: "Murmur nie potrafi odczytać tego pliku jako dźwięku.",
+    notAudio: "Fonoteka nie potrafi odczytać tego pliku jako dźwięku.",
     progress: (current: number, total: number) =>
       `Importuję ${current} z ${total}. Nie zamykaj tej strony.`,
     skipped: "Pominięte",
@@ -199,8 +199,8 @@ export const pl: Messages = {
     summary: (imported: number, already: number, skipped: number) =>
       `Gotowe. Zaimportowane: ${imported}, już zaimportowane: ${already}, pominięte: ${skipped}.`,
     tooLong: (minutes: number) =>
-      `Dłuższe niż ${minutes} min, a tyle najwyżej Murmur mieści w jednej notatce.`,
-    unreadable: "Murmur nie mógł odczytać tego pliku. Wybierz go ponownie.",
+      `Dłuższe niż ${minutes} min, a tyle najwyżej Fonoteka mieści w jednej notatce.`,
+    unreadable: "Fonoteka nie mogła odczytać tego pliku. Wybierz go ponownie.",
     uploading: "Przesyłanie",
     waiting: "Czeka",
   },
@@ -233,7 +233,7 @@ export const pl: Messages = {
     linkFailed: (reason: string) => `Nie utworzono linku: ${reason}`,
     linkField: "Link do tej notatki",
     linkReady:
-      "Każdy, kto ma ten link, może odsłuchać tę notatkę i przeczytać jej transkrypcję. Wyślij go samodzielnie; murmur nie pokaże go ponownie.",
+      "Każdy, kto ma ten link, może odsłuchać tę notatkę i przeczytać jej transkrypcję. Wyślij go samodzielnie; Fonoteka nie pokaże go ponownie.",
     newTranscript: "Jest nowa transkrypcja.",
     noWords: "W tym nagraniu nie ma słów.",
     offerFailed: (reason: string) => `Słownik się nie zmienił: ${reason}`,
@@ -273,17 +273,17 @@ export const pl: Messages = {
   record: {
     captureFailed: (reason: string) =>
       `${reason} Nagranie wciąż tu jest; zachowaj je ponownie, aby spróbować jeszcze raz.`,
-    couldntPrepare: "Murmur nie mógł przygotować tego nagrania.",
+    couldntPrepare: "Fonoteka nie mogła przygotować tego nagrania.",
     downloadOriginal: "Pobierz oryginalne nagranie",
     keep: "Zachowaj",
     keepThisNote: "Zachować tę notatkę?",
     listenBack: "Odsłuchaj",
     micDenied:
-      "Murmur potrzebuje mikrofonu. Zezwól na niego w ustawieniach witryny w przeglądarce i spróbuj ponownie.",
+      "Fonoteka potrzebuje mikrofonu. Zezwól na niego w ustawieniach witryny w przeglądarce i spróbuj ponownie.",
     micUnavailable:
       "Mikrofon się nie uruchomił. Sprawdź, czy jest podłączony i nieużywany, i spróbuj ponownie.",
     needsHttps:
-      "Nagrywanie działa tylko pod adresem HTTPS Murmura. Otwórz go tam, aby nagrywać.",
+      "Nagrywanie działa tylko pod adresem HTTPS Fonoteki. Otwórz go tam, aby nagrywać.",
     newNote: "Nowa notatka",
     noAudio: "Nic nie nagrano. Spróbuj nagrać ponownie.",
     noRecorder:
@@ -291,12 +291,12 @@ export const pl: Messages = {
     noSound: "Do mikrofonu nie dotarł żaden dźwięk. Spróbuj ponownie.",
     onlyMe: "Tylko ja",
     overUploadLimit:
-      "To nagranie przekracza limit przesyłania Murmura (32 MiB).",
+      "To nagranie przekracza limit przesyłania Fonoteki (32 MiB).",
     preparing: "Przygotowywanie",
     startRecording: "Zacznij nagrywać",
     stopRecording: "Zatrzymaj nagrywanie",
     tooLong:
-      "To nagranie jest za długie, by Murmur zmieścił je w jednej notatce.",
+      "To nagranie jest za długie, by Fonoteka zmieściła je w jednej notatce.",
     waitingForMicrophone: "Czekam na mikrofon",
   },
   roles: {
@@ -311,7 +311,7 @@ export const pl: Messages = {
     createInvitation: "Utwórz zaproszenie",
     deviceNamePlaceholder: "Dyktafon w kuchni",
     deviceToken:
-      "Token tego urządzenia. Skopiuj go teraz; Murmur nie pokaże go ponownie.",
+      "Token tego urządzenia. Skopiuj go teraz; Fonoteka nie pokaże go ponownie.",
     devices: "Urządzenia",
     devicesAdminNote: " Widzisz urządzenia wszystkich osób.",
     devicesNote:
@@ -344,7 +344,7 @@ export const pl: Messages = {
   shared: {
     from: (name: string) => `${name} udostępnia Ci to nagranie.`,
     fromSomeone: "To nagranie zostało Ci udostępnione.",
-    kept: "Przechowywane na własnym serwerze murmur pewnej rodziny.",
+    kept: "Przechowywane w Fonotece na własnym serwerze pewnej rodziny.",
     title: "Udostępnione nagranie",
   },
   tags: {
@@ -399,7 +399,7 @@ export const pl: Messages = {
     noteCouldntShow: "Nie można wyświetlić tej notatki.",
     notes: "Notatki",
     notesFailed:
-      "Notatki się nie wczytały. Sprawdź połączenie; murmur sam spróbuje ponownie.",
+      "Notatki się nie wczytały. Sprawdź połączenie; Fonoteka sama spróbuje ponownie.",
     olderFailed: "Starsze notatki się nie wczytały. ",
     recordedBy: "Nagrane przez",
     search: "Szukaj",

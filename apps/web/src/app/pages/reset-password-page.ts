@@ -66,7 +66,7 @@ export const ResetPasswordPageNoDeps = Html.component({
   view: (h, model) =>
     h.main.class("auth").children(
       h.div.class("auth-card").children(
-        h.h1.class("wordmark").children("murmur"),
+        h.h1.class("wordmark").children("Fonoteka"),
         h.p.class("auth-note").children(t.auth.resetLede),
         h.form
           .class("auth-form")

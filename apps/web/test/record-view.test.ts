@@ -85,9 +85,9 @@ describe("the record sheet", () => {
           .toBeDisabled()
           .expect(onlyMe)
           .toBeDisabled()
-          .fail(KeepTake, "Murmur is out of reach.")
+          .fail(KeepTake, "Fonoteka is out of reach.")
           .expect(alert)
-          .toHaveText(t.record.captureFailed("Murmur is out of reach."))
+          .toHaveText(t.record.captureFailed("Fonoteka is out of reach."))
           .click(keep)
           .expectExact(KeepTake);
 

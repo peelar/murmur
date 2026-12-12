@@ -85,7 +85,7 @@ export const authenticateSession = Effect.fn("authenticateSession")(
       .pipe(Effect.orDie);
 
     if (Option.isNone(person)) {
-      return yield* refuse("Sign in to Murmur to continue.");
+      return yield* refuse("Sign in to Fonoteka to continue.");
     }
 
     return {

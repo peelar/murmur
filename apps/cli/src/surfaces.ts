@@ -48,7 +48,7 @@ export const deviceAuth = {
   tag: CurrentWorkspace,
 };
 
-export const http = toHttpApi("Murmur", noteCapabilities, {
+export const http = toHttpApi("Fonoteka", noteCapabilities, {
   provide: [deviceAuth],
 });
 

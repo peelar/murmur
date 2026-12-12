@@ -1,4 +1,4 @@
-# Developing Murmur
+# Developing Fonoteka
 
 For installation and server configuration, see [Self-hosting](docs/self-hosting.md).
 
@@ -6,7 +6,7 @@ For installation and server configuration, see [Self-hosting](docs/self-hosting.
 
 Read [AGENTS.md](AGENTS.md) for repository rules, [VISION.md](VISION.md) for intent, and [.brain/spec.md](.brain/spec.md) for the product spec. Record architectural decisions and their reversal conditions in [.brain/decisions.md](.brain/decisions.md).
 
-Murmur builds on [rat-stack](https://ratstack.sh), using Effect, XState, and Alchemy. Exact stack versions live in the workspace manifests and must stay pinned.
+Fonoteka builds on [rat-stack](https://ratstack.sh), using Effect, XState, and Alchemy. Exact stack versions live in the workspace manifests and must stay pinned.
 
 ## Set up
 
@@ -76,6 +76,6 @@ Follow [.changeset/README.md](.changeset/README.md). User-visible changes use a 
 
 ## Upstream
 
-murmur is a vendored clone of `joelhooks/rat-stack` (remote `upstream`). Pull fixes with `git fetch upstream` and cherry-pick; murmur's changes to upstream packages are listed in `.brain/decisions.md`.
+Fonoteka is a vendored clone of `joelhooks/rat-stack` (remote `upstream`). Pull fixes with `git fetch upstream` and cherry-pick; Fonoteka's changes to upstream packages are listed in `.brain/decisions.md`.
 
 [README](README.md) · [Self-hosting](docs/self-hosting.md)

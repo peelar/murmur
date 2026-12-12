@@ -116,9 +116,9 @@ describe("the import page", () => {
           .toHaveAttribute("href", new RegExp(`/n/${noteId}`, "u"));
         converting(2);
 
-        s.fail(PrepareRecording, "Murmur can't read this file as audio.")
+        s.fail(PrepareRecording, "Fonoteka can't read this file as audio.")
           .expect(row("shopping.m4a"))
-          .toHaveText(/Skipped.*Murmur can't read this file as audio\./u);
+          .toHaveText(/Skipped.*Fonoteka can't read this file as audio\./u);
         converting(3);
 
         s.resolve(PrepareRecording, key)

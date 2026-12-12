@@ -24,7 +24,7 @@ jobs:
       - uses: changesets/action@v1
         with:
           version: pnpm run version
-          title: Release Murmur
-          commit: Version Murmur
+          title: Release Fonoteka
+          commit: Version Fonoteka
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

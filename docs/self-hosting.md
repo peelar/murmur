@@ -1,12 +1,12 @@
-# Self-hosting Murmur
+# Self-hosting Fonoteka
 
-Run Murmur on your own server, connect a speech provider, then use the browser through Tailscale. Recordings and the vault database live in your data directory. Audio goes to your configured speech provider; transcripts and tag descriptions go to your classifier if you enable one. Both providers can run locally, and the Docker Compose install below runs the speech provider on the same machine.
+Run Fonoteka on your own server, connect a speech provider, then use the browser through Tailscale. Recordings and the vault database live in your data directory. Audio goes to your configured speech provider; transcripts and tag descriptions go to your classifier if you enable one. Both providers can run locally, and the Docker Compose install below runs the speech provider on the same machine.
 
 ## Install
 
 ### Docker Compose with local transcription
 
-[`compose.yaml`](../compose.yaml) runs Murmur with [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. Audio and transcripts stay on that machine. You need Docker with Compose 2.24 or newer and about 5 GB of disk: 4 GB of images and a 500 MB speech model.
+[`compose.yaml`](../compose.yaml) runs Fonoteka with [Speaches](https://github.com/speaches-ai/speaches), a Whisper server, on the same machine. Audio and transcripts stay on that machine. You need Docker with Compose 2.24 or newer and about 5 GB of disk: 4 GB of images and a 500 MB speech model.
 
 ```sh
 mkdir murmur && cd murmur
@@ -15,7 +15,7 @@ docker compose up -d --wait
 docker compose logs murmur
 ```
 
-The first start downloads the multilingual model `Systran/faster-whisper-small` into the `speech-models` volume, then starts Murmur with it. The Speaches port is not published; only Murmur reaches it. This install needs no API key, so skip [Connect a speech provider](#connect-a-speech-provider). Murmur listens on `127.0.0.1:3000` of the host only; to open it from other devices, follow [Open the browser](#open-the-browser).
+The first start downloads the multilingual model `Systran/faster-whisper-small` into the `speech-models` volume, then starts Fonoteka with it. The Speaches port is not published; only Fonoteka reaches it. This install needs no API key, so skip [Connect a speech provider](#connect-a-speech-provider). Fonoteka listens on `127.0.0.1:3000` of the host only; to open it from other devices, follow [Open the browser](#open-the-browser).
 
 Put settings in a `.env` file beside `compose.yaml` and run `docker compose up -d --wait` again. Every `MURMUR_` variable in this guide works there, including the provider keys under [Choose optional processing modules](#choose-optional-processing-modules):
 
@@ -24,7 +24,7 @@ MURMUR_WEB_URL=https://murmur.example.com
 MURMUR_TRANSCRIBER_LANGUAGES=en,pl
 ```
 
-`--wait` returns once Murmur answers its health check. When Murmur rejects a setting it keeps restarting, and `--wait` fails with `container murmur-murmur-1 is unhealthy`. Run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d --wait` again. Without `--wait`, Compose reports the container as started either way.
+`--wait` returns once Fonoteka answers its health check. When Fonoteka rejects a setting it keeps restarting, and `--wait` fails with `container murmur-murmur-1 is unhealthy`. Run `docker compose logs murmur`: the error names the variable and what it expects. Fix `.env` and run `docker compose up -d --wait` again. Without `--wait`, Compose reports the container as started either way.
 
 To use a larger model, set `MURMUR_TRANSCRIBER_MODEL` in `.env` and change the model name at the end of the `speech-model` service to match. To use a hosted provider instead, set `MURMUR_TRANSCRIBER_URL`, `MURMUR_TRANSCRIBER_API_KEY`, and `MURMUR_TRANSCRIBER_MODEL`, and set `MURMUR_TRANSCRIBER_DICTIONARY=keyterms` if the model supports keyterms (see [the dictionary](#send-the-dictionary-to-the-speech-model)).
 
@@ -87,16 +87,16 @@ Without a transcriber, recordings remain saved in the `captured` state. They can
 
 ## Open the browser
 
-Murmur has accounts. Nobody can sign up on their own: the first account is created from a setup link, and everyone else joins from an invitation link.
+Fonoteka has accounts. Nobody can sign up on their own: the first account is created from a setup link, and everyone else joins from an invitation link.
 
-On the machine that runs Murmur, `http://localhost:3000` works without the first two steps: browsers allow the microphone on `localhost`. Every other device needs them.
+On the machine that runs Fonoteka, `http://localhost:3000` works without the first two steps: browsers allow the microphone on `localhost`. Every other device needs them.
 
-1. Put Murmur behind HTTPS. Microphone recording needs it. Any reverse proxy on the host that terminates HTTPS and forwards to `http://127.0.0.1:3000` works; which one, and who can reach it, is your choice. Two examples:
+1. Put Fonoteka behind HTTPS. Microphone recording needs it. Any reverse proxy on the host that terminates HTTPS and forwards to `http://127.0.0.1:3000` works; which one, and who can reach it, is your choice. Two examples:
 
    - [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) with a domain that points at the host gets a certificate by itself: `caddy reverse-proxy --from murmur.example.com --to 127.0.0.1:3000`. Anyone who can reach that domain sees the sign-in page.
-   - [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) keeps Murmur inside your tailnet: `tailscale serve --bg http://127.0.0.1:3000`. The first time, Tailscale may ask you to enable HTTPS certificates for your tailnet. It prints the address, such as `https://your-server.your-tailnet.ts.net`; `tailscale serve status` shows it again. Only devices signed in to your tailnet can open it, so each person you invite needs Tailscale on their phone or computer.
+   - [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) keeps Fonoteka inside your tailnet: `tailscale serve --bg http://127.0.0.1:3000`. The first time, Tailscale may ask you to enable HTTPS certificates for your tailnet. It prints the address, such as `https://your-server.your-tailnet.ts.net`; `tailscale serve status` shows it again. Only devices signed in to your tailnet can open it, so each person you invite needs Tailscale on their phone or computer.
 
-2. Tell Murmur its address, so sign-in cookies, origin checks, and links use it. With Docker Compose, add it to `.env`; for a release install, export it:
+2. Tell Fonoteka its address, so sign-in cookies, origin checks, and links use it. With Docker Compose, add it to `.env`; for a release install, export it:
 
    ```sh
    export MURMUR_WEB_URL=https://murmur.example.com
@@ -104,22 +104,22 @@ On the machine that runs Murmur, `http://localhost:3000` works without the first
 
    Once it is set, `http://localhost:3000` redirects to that address.
 
-   Session cookies are signed with `MURMUR_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`). Leave it unset and Murmur generates one into `<MURMUR_DATA_DIR>/auth-secret` on first start. Changing it signs everyone out.
+   Session cookies are signed with `MURMUR_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`). Leave it unset and Fonoteka generates one into `<MURMUR_DATA_DIR>/auth-secret` on first start. Changing it signs everyone out.
 
 3. Start the server. While the workspace has no accounts, it prints a one-time link to the server log (valid for 24 hours, replaced on restart). Open it and choose your name, email, and password; that account is the admin. On a headless machine, `node murmur/dist/cli.js invitePerson --role admin` prints a link too.
-4. Invite others from **Settings → People**. Each invitation is a link that works once for seven days, optionally only for one email address. Send it yourself; Murmur sends no email.
+4. Invite others from **Settings → People**. Each invitation is a link that works once for seven days, optionally only for one email address. Send it yourself; Fonoteka sends no email.
 
 Notes captured by a person are private by default: only you can read them, admins included. Untick **Only me** before keeping a recording, or open **Share** on a note's page and choose **Share to family**, to share it with everyone who has an account. Everyone registers their own recorders under **Account → Devices**; a device uploads as the person who registered it. Admins edit the workspace tags and dictionary under **Settings**.
 
-To let someone without an account hear one note, choose **Share to anyone with a link** in the same menu and send them the address. It opens only that note: the recording, its title, summary, and transcript. Making a link also shares the note with everyone who has an account. Murmur shows the address once and keeps only a fingerprint of it, so copy it before you close the panel. A note has one link at a time: choosing the option again makes a new address and the old one stops working, and choosing **Share to family** or **Only me** switches the link off. The address starts with the address you opened Murmur at, so the person you send it to must be able to reach your server. With Tailscale Serve that means a device signed in to your tailnet; a link for someone outside it needs Murmur published beyond the tailnet, for example with [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) or a reverse proxy, and that exposes the sign-in page to the internet too.
+To let someone without an account hear one note, choose **Share to anyone with a link** in the same menu and send them the address. It opens only that note: the recording, its title, summary, and transcript. Making a link also shares the note with everyone who has an account. Fonoteka shows the address once and keeps only a fingerprint of it, so copy it before you close the panel. A note has one link at a time: choosing the option again makes a new address and the old one stops working, and choosing **Share to family** or **Only me** switches the link off. The address starts with the address you opened Fonoteka at, so the person you send it to must be able to reach your server. With Tailscale Serve that means a device signed in to your tailnet; a link for someone outside it needs Fonoteka published beyond the tailnet, for example with [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) or a reverse proxy, and that exposes the sign-in page to the internet too.
 
 When someone forgets their password, an admin chooses **Reset password** next to them in **Settings → People** and sends them the one-time link (valid for 24 hours; it signs them out everywhere). If you are the only admin and locked out, run `node murmur/dist/cli.js listPeople` and `node murmur/dist/cli.js issuePasswordReset --personId <id>` on the server.
 
 Choose **Record**, allow microphone access, then stop and preview. **Keep** saves the recording and opens its note while processing continues. **Discard** removes the unsent recording. A failed upload keeps the recording available for retry. Unsent recordings live only in the open page; download one before leaving if you want to keep it without uploading.
 
-To bring in recordings you already have, open the account menu and choose **Import recordings**. Pick the audio files (for example, memos shared out of Apple Voice Memos as `.m4a`; `.mp3`, `.wav`, `.ogg`, and `.flac` work too), check the date shown beside each, and choose **Start import**. Murmur uses the recording time stored inside an `.m4a` file; for a file without one it uses the file's own date and marks it "file date". Each file becomes a private note of yours on that day and is transcribed like any other. The browser converts and uploads one file at a time, so keep the page open; if you leave or the connection drops, choose the same files again and Murmur adds only the ones it does not have. A file that is not audio, has no sound, or is longer than 17 minutes is skipped with the reason and the rest continue. Like recording, importing needs Murmur's HTTPS address.
+To bring in recordings you already have, open the account menu and choose **Import recordings**. Pick the audio files (for example, memos shared out of Apple Voice Memos as `.m4a`; `.mp3`, `.wav`, `.ogg`, and `.flac` work too), check the date shown beside each, and choose **Start import**. Fonoteka uses the recording time stored inside an `.m4a` file; for a file without one it uses the file's own date and marks it "file date". Each file becomes a private note of yours on that day and is transcribed like any other. The browser converts and uploads one file at a time, so keep the page open; if you leave or the connection drops, choose the same files again and Fonoteka adds only the ones it does not have. A file that is not audio, has no sound, or is longer than 17 minutes is skipped with the reason and the rest continue. Like recording, importing needs Fonoteka's HTTPS address.
 
-To delete a saved note and its recording, open it and choose the trash icon. Murmur asks for confirmation. Deletion is permanent.
+To delete a saved note and its recording, open it and choose the trash icon. Fonoteka asks for confirmation. Deletion is permanent.
 
 ## Choose optional processing modules
 
@@ -192,12 +192,12 @@ Restart the server after changing the list. A malformed list prevents startup.
 
 ## Send the dictionary to the speech model
 
-Murmur sends the words in **Settings → Dictionary** with every transcription request, so the model spells them as written. `MURMUR_TRANSCRIBER_DICTIONARY` says how:
+Fonoteka sends the words in **Settings → Dictionary** with every transcription request, so the model spells them as written. `MURMUR_TRANSCRIBER_DICTIONARY` says how:
 
 - `prompt` (the default) sends the terms as a Whisper prompt, `Ignaś, Ezra, Gabi.`. Speaches, other Whisper servers, and OpenAI's `whisper-1` read it. Whisper reads only the last couple of hundred tokens of a prompt, so with a very long dictionary the first words may be dropped.
 - `keyterms` sends a `keyterms[]` field instead. Set it for hosted models that support keyterms, such as Voxtral through OpenRouter; some hosted models ignore a prompt or copy it into the transcript. Whisper servers accept `keyterms[]` and ignore it.
 
-If the provider refuses the field, Murmur logs a warning and transcribes the note without the dictionary.
+If the provider refuses the field, Fonoteka logs a warning and transcribes the note without the dictionary.
 
 ## Speech filtering and empty transcripts
 
@@ -257,7 +257,7 @@ Set `TOKEN` to the issued token. For a remote client, use your server's HTTPS ad
 
 ## Export the vault as files
 
-Murmur keeps titles, transcripts, and tags in SQLite and names recordings by ID. To get a folder you can read without Murmur, in a file manager or as an Obsidian vault, export it:
+Fonoteka keeps titles, transcripts, and tags in SQLite and names recordings by ID. To get a folder you can read without Fonoteka, in a file manager or as an Obsidian vault, export it:
 
 ```sh
 node murmur/dist/cli.js exportVault /path/to/export --yes
@@ -278,7 +278,7 @@ The date and time are when the note was recorded, in UTC. The Markdown file star
 
 Use the same data directory and workspace settings as the server; the server can keep running. Without `--yes` the command asks for confirmation, and refuses when it cannot ask. It ends by printing how many notes it wrote, where, and any note it skipped with the reason. Add `--json` for machine-readable output.
 
-Run it again into the same directory to update it: the same notes get the same files, and a note whose title changed is renamed. The hidden `.murmur-export` folder is how the export remembers each note's file name; leave it in place. Files of notes you have since deleted in Murmur stay in the folder; export into an empty directory when you want an exact copy. The vault remains the system of record: editing exported files changes nothing in Murmur.
+Run it again into the same directory to update it: the same notes get the same files, and a note whose title changed is renamed. The hidden `.murmur-export` folder is how the export remembers each note's file name; leave it in place. Files of notes you have since deleted in Fonoteka stay in the folder; export into an empty directory when you want an exact copy. The vault remains the system of record: editing exported files changes nothing in Fonoteka.
 
 For Docker, mount the directory to export into and run the command in a separate container:
 
@@ -311,7 +311,7 @@ node murmur/dist/cli.js --help
 
 `MURMUR_DATA_DIR` defaults to `./data`. Each workspace has a SQLite database and an audio directory under `workspaces/<workspaceId>/`. `MURMUR_WORKSPACE` defaults to `default`; keep it consistent across the server and operator commands.
 
-Stop Murmur before copying the whole data directory for a backup. Docker stores it in the `murmur-data` volume used above. Keep the database and recordings together when restoring.
+Stop Fonoteka before copying the whole data directory for a backup. Docker stores it in the `murmur-data` volume used above. Keep the database and recordings together when restoring.
 
 ## Current limits
 

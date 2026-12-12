@@ -94,7 +94,7 @@ export const SharedNotePageNoDeps = Html.component({
     return h.main
       .class("shared")
       .children(
-        h.p.class("wordmark shared-wordmark").children("murmur"),
+        h.p.class("wordmark shared-wordmark").children("Fonoteka"),
         body,
         h.p.class("shared-foot").children(t.shared.kept)
       );

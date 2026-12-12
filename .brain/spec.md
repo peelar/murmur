@@ -1,6 +1,6 @@
-# murmur v1 spec
+# Fonoteka v1 spec
 
-murmur is an API-first voice-note vault. A client records a thought and sends the audio. The server stores it, transcribes it, classifies it, and links it to related notes. Any client can read the vault back over HTTP or MCP.
+Fonoteka is an API-first voice-note vault. A client records a thought and sends the audio. The server stores it, transcribes it, classifies it, and links it to related notes. Any client can read the vault back over HTTP or MCP.
 
 Decisions referenced as D-n live in [decisions.md](./decisions.md).
 

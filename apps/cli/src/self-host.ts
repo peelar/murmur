@@ -295,7 +295,7 @@ export const selfHostFromConfig = Layer.unwrap(
     if (Redacted.value(authSecret).length < MIN_SECRET_LENGTH) {
       return yield* Effect.die(
         new Error(
-          `MURMUR_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters. Generate one with \`openssl rand -hex 32\`, or unset it to let Murmur keep one in the data directory.`
+          `MURMUR_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters. Generate one with \`openssl rand -hex 32\`, or unset it to let Fonoteka keep one in the data directory.`
         )
       );
     }

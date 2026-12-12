@@ -4,7 +4,7 @@ Run `pnpm changeset` for a user-visible change and select `@murmur/cli`. Use pat
 
 Internal refactors, tests, CI, and contributor documentation that preserve application behavior may use the `skip changeset` PR label instead. Label changes rerun the PR check.
 
-Merging changesets into `main` opens or updates **Release Murmur**. Review and merge that version PR after all changes for the release have landed. `pnpm run version` generates the changelog and synchronizes release versions; `pnpm check:version` rejects drift. GitHub's workflow token does not trigger PR workflows, so run CI on `changeset-release/main` with the CI workflow's manual trigger before merging a bot-created version PR.
+Merging changesets into `main` opens or updates **Release Fonoteka**. Review and merge that version PR after all changes for the release have landed. `pnpm run version` generates the changelog and synchronizes release versions; `pnpm check:version` rejects drift. GitHub's workflow token does not trigger PR workflows, so run CI on `changeset-release/main` with the CI workflow's manual trigger before merging a bot-created version PR.
 
 Create and push `v<version>` at the merged version commit. The Release workflow checks the version, builds and tests, and creates a draft GitHub release with a Linux x64 archive and checksum. Inspect the artifacts before publishing. The package requires Linux x64 compatible with Ubuntu 24.04 and Node >=24.18.0. Extract it, set server configuration, then run `node murmur/dist/cli.js serve`. It includes production dependencies and the browser assets when available.
 

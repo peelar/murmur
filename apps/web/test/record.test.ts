@@ -124,12 +124,12 @@ describe("the recorder", () => {
         ready(s).send(RecorderMessage.ClickedKeep()).expectExact(KeepTake);
         const first = s.pending[0]?.command.args;
 
-        s.fail(KeepTake, "Murmur is out of reach.");
+        s.fail(KeepTake, "Fonoteka is out of reach.");
         assert.deepStrictEqual(
           s.model.phase,
           RecorderPhase.Ready({
             capturing: false,
-            error: t.record.captureFailed("Murmur is out of reach."),
+            error: t.record.captureFailed("Fonoteka is out of reach."),
             key,
             onlyMe: true,
             recordedAt,

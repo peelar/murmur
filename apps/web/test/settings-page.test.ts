@@ -37,7 +37,7 @@ describe("the app's settings", () => {
 
       s.loaded("session", alex)
         .expectNone()
-        .expect(HtmlLocator.role("link", { name: "murmur" }))
+        .expect(HtmlLocator.role("link", { name: "Fonoteka" }))
         .toExist()
         .expect(tabs)
         .toExist()

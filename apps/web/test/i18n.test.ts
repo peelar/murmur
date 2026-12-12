@@ -21,7 +21,7 @@ const Language = Schema.Literals([
 
 describe("choosing a language", () => {
   it.effect.prop(
-    "always lands on a language murmur has, and a saved choice wins",
+    "always lands on a language Fonoteka has, and a saved choice wins",
     {
       chosen: Schema.NullOr(LocaleSchema),
       preferred: Schema.Array(Language),
@@ -38,7 +38,7 @@ describe("choosing a language", () => {
       })
   );
 
-  it.effect("follows the first browser language murmur has", () =>
+  it.effect("follows the first browser language Fonoteka has", () =>
     Effect.sync(() => {
       expect(resolveLocale(null, ["de-DE", "pl-PL", "en-US"])).toBe("pl");
       expect(resolveLocale(null, ["en-US", "pl"])).toBe("en");

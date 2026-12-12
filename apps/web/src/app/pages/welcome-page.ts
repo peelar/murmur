@@ -122,7 +122,7 @@ export const WelcomePageNoDeps = Html.component({
 
     return h.main.class("auth").children(
       h.div.class("auth-card").children(
-        h.h1.class("wordmark").children("murmur"),
+        h.h1.class("wordmark").children("Fonoteka"),
         h.p
           .class("auth-note")
           .children(

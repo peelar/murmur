@@ -58,7 +58,7 @@ export const SignInPageNoDeps = Html.component({
   view: (h, model) =>
     h.main.class("auth").children(
       h.div.class("auth-card").children(
-        h.h1.class("wordmark").children("murmur"),
+        h.h1.class("wordmark").children("Fonoteka"),
         h.form
           .class("auth-form")
           .on("submit", SignInPageMessage.SubmittedForm())

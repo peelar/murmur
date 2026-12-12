@@ -4,7 +4,7 @@ For a non-trivial task, start with `skills/rat-stack-mode`.
 
 This file is the repo law for agents and contributors. Read `VISION.md` for intent and `.brain/spec.md` for the product spec before planning substantial work. `.brain/decisions.md` records every decision and what would reverse it; add an entry when you make one. `VISION.md` does not override this file.
 
-murmur is a child of [rat-stack](https://ratstack.sh). Upstream lives at the `upstream` git remote. The playbooks in `skills/` are upstream's; where they cite a path that murmur cut (for example `packages/database`), read it with `git show upstream/main:<path>`.
+Fonoteka is a child of [rat-stack](https://ratstack.sh). Upstream lives at the `upstream` git remote. The playbooks in `skills/` are upstream's; where they cite a path that Fonoteka cut (for example `packages/database`), read it with `git show upstream/main:<path>`.
 
 ## Stack contract
 
@@ -28,7 +28,7 @@ The base Effect plugin owns diagnostic severity. Child tsconfigs may add exact `
 | Package | Path | Role |
 | --- | --- | --- |
 | `@murmur/capability` | `packages/capability` | `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit` projections (from upstream); `defineHttpApi` and `implementHttpApi` split an HTTP API's definition from its handlers (D-53) |
-| `@murmur/core` | `packages/core` | murmur contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
+| `@murmur/core` | `packages/core` | Fonoteka contracts, domain schemas, ports (`Vault`, `People`, `AudioArchive`, `Transcriber`, `Classifier`, `Summarizer`, `Corrector`), handlers, the note-processing machine |
 | `@murmur/vault` | `packages/vault` | `Vault` and `People` adapters on `effect/sql` + `@effect/sql-sqlite-node`: one SQLite file per workspace in an `RcMap`, migrations, Better Auth over Drizzle on the same connection (D-45), shared behaviour suite |
 | `@murmur/audio` | `packages/audio` | `AudioArchive` adapter on the local file system: atomic writes, SHA-256, key validation |
 | `@murmur/classify` | `packages/classify` | Jev System One adapter for the tag-only `Classifier` port |
@@ -102,7 +102,7 @@ No pull requests: commit or merge straight to `main` (fast-forward where possibl
 ## Architecture
 
 - Dependency direction: `apps/*` → cartridges (`packages/vault`, …) → `packages/core` → `packages/capability` → Effect/XState. `rat-stack-boundaries/no-cross-layer-imports` and `no-core-adapters` enforce it.
-- `packages/capability` is upstream code. murmur changes it only through recorded decisions (first: D-4 raw audio bodies). Keep changes small so upstream fixes still merge.
+- `packages/capability` is upstream code. Fonoteka changes it only through recorded decisions (first: D-4 raw audio bodies). Keep changes small so upstream fixes still merge.
 - `apps/cli/src/surfaces.ts` is the only place projections are instantiated. `apps/cli/src/cli.ts` is the self-host composition root.
 - Reference shapes: `packages/core/src/config-service.ts` (config), `packages/core/src/process-machine.ts` (lifecycle), `packages/core/src/processing-steps.ts` (service captured by actors).
 - HTTP routes come from `http` on the contract. A route with `body` takes raw bytes; auth is the `deviceAuth` hook in `apps/cli/src/surfaces.ts`.

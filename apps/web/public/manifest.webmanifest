@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "murmur",
-  "short_name": "murmur",
+  "name": "Fonoteka",
+  "short_name": "Fonoteka",
   "description": "Say it now. Find it later.",
   "start_url": "/",
   "scope": "/",

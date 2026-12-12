@@ -76,7 +76,7 @@ const topBar = <M>(
       h.a
         .class("wordmark")
         .attr("href", AppRoute.Home.href())
-        .children("murmur"),
+        .children("Fonoteka"),
       query === null
         ? h.span.class("spacer")
         : h.search.class("search").children(
@@ -186,7 +186,7 @@ export const AppNoDeps = Html.component({
   },
 }).make({
   head: () => [
-    Head.titleTemplate((title) => `${title} · murmur`),
+    Head.titleTemplate((title) => `${title} · Fonoteka`),
     HtmlHead.lang(locale),
   ],
   init: ($) => ({
@@ -233,7 +233,7 @@ export const AppNoDeps = Html.component({
           h.div
             .class("auth-card")
             .children(
-              h.h1.class("wordmark").children("murmur"),
+              h.h1.class("wordmark").children("Fonoteka"),
               h.p(t.app.notFound),
               h.a.attr("href", AppRoute.Home.href()).children(t.app.goToNotes)
             )
@@ -269,7 +269,7 @@ export const AppNoDeps = Html.component({
             h.div
               .class("auth-card")
               .children(
-                h.h1.class("wordmark").children("murmur"),
+                h.h1.class("wordmark").children("Fonoteka"),
                 h.p.attr("role", "alert").children(t.app.serverDown)
               )
           ),

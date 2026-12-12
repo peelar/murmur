@@ -26,7 +26,7 @@ const Main = Layer.suspend(() => {
 
   if (root === null) {
     throw new Error(
-      "murmur's page is missing its root element. Reload the page."
+      "Fonoteka's page is missing its root element. Reload the page."
     );
   }
 

@@ -113,7 +113,7 @@ const refused = (
   );
 
 const MISSING_CONFIDENCE =
-  "The speech provider did not return a confidence for each segment, so Murmur cannot choose between languages. Set MURMUR_TRANSCRIBER_LANGUAGES to one language, or leave it unset.";
+  "The speech provider did not return a confidence for each segment, so Fonoteka cannot choose between languages. Set MURMUR_TRANSCRIBER_LANGUAGES to one language, or leave it unset.";
 
 const fit = (body: typeof ScoredBody.Type) => {
   const segments = body.segments ?? [];

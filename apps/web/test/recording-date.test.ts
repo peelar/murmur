@@ -92,7 +92,7 @@ const memo = (...boxes: readonly Uint8Array[]) =>
     type: "audio/mp4",
   });
 
-describe("the date murmur gives an imported recording", () => {
+describe("the date Fonoteka gives an imported recording", () => {
   it.effect("is the creation time in a version 0 movie header", () =>
     Effect.gen(function* reads() {
       const file = memo(
@@ -187,7 +187,7 @@ describe("the date murmur gives an imported recording", () => {
   );
 });
 
-describe("the length murmur reads before decoding a recording", () => {
+describe("the length Fonoteka reads before decoding a recording", () => {
   it.effect("is the movie header's duration over its timescale", () =>
     Effect.gen(function* reads() {
       const hour = memo(

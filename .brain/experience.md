@@ -2,9 +2,9 @@
 
 Status: accepted by the owner (2026-12-09) as D-52. This replaces the screens, stack, and phases in [web-ui-plan.md](./web-ui-plan.md). The design language there (colour, type, shape, motion, voice) still holds.
 
-## What murmur is
+## What Fonoteka is
 
-A self-hosted home for voice notes. You record on a phone, a browser, or a recorder you built. murmur keeps the audio, transcribes it, tags it, and holds it on your own server. A note is private to you or shared with the people in your workspace, and you can send a single note to someone who has no account.
+A self-hosted home for voice notes. You record on a phone, a browser, or a recorder you built. Fonoteka keeps the audio, transcribes it, tags it, and holds it on your own server. A note is private to you or shared with the people in your workspace, and you can send a single note to someone who has no account.
 
 It serves two kinds of note equally: a thought on a walk, and a memory worth keeping, such as something a child said.
 
@@ -33,7 +33,7 @@ One person first, a household second. Each person records to their own private s
 | Settings | Account, recorders, and for admins people and tags. Each recorder has a default audience. |
 | Sign in, welcome, reset | As they are today. |
 
-Navigation is one top bar: the murmur wordmark (home), search, and Record. The avatar opens a menu with Settings and Sign out.
+Navigation is one top bar: the Fonoteka wordmark (home), search, and Record. The avatar opens a menu with Settings and Sign out.
 
 ## Finding a note
 
